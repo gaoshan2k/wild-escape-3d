@@ -54,7 +54,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.arc(toX(-92), toY(118), Math.max(4, 13 * scale), 0, Math.PI * 2);
   ctx.fill();
 
-  // Sandy Coastline & Deep Ocean (East)
+  // Sandy Coastline & 5 Distinct Ocean Biomes (East)
   ctx.fillStyle = '#e7cf93';
   ctx.beginPath();
   ctx.moveTo(w, 0);
@@ -65,15 +65,56 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#187ca3';
+  // Clip to Ocean region so all 5 Ocean Biomes hug the winding coastline seamlessly!
+  ctx.save();
   ctx.beginPath();
   ctx.moveTo(w, 0);
-  for (let z = -210; z <= 210; z += 12) {
+  for (let z = -210; z <= 210; z += 10) {
     ctx.lineTo(toX(getCoastlineX(z) + 1), toY(z));
   }
   ctx.lineTo(w, h);
   ctx.closePath();
+  ctx.clip();
+
+  // 1) Vibrant Coral Reef (Central-North Shallows)
+  ctx.fillStyle = '#1fa8c4';
+  ctx.fillRect(0, toY(-62), w, 107 * scale);
+  // 2) Giant Kelp Forest (Central-South Shallows)
+  ctx.fillStyle = '#167a63';
+  ctx.fillRect(0, toY(45), w, 85 * scale);
+  // 3) Frozen Arctic Sea (North)
+  ctx.fillStyle = '#7ac5e0';
+  ctx.fillRect(0, toY(-215), w, 153 * scale);
+  // 4) Shipwreck Lagoon (South)
+  ctx.fillStyle = '#208088';
+  ctx.fillRect(0, toY(130), w, 85 * scale);
+  // 5) Bioluminescent Abyss Trench (Far-East Outer Deep Sea)
+  ctx.fillStyle = '#0c2345';
+  ctx.beginPath();
+  ctx.moveTo(w, toY(-62));
+  for (let z = -62; z <= 130; z += 12) {
+    ctx.lineTo(toX(getCoastlineX(z) + 64), toY(z));
+  }
+  ctx.lineTo(w, toY(130));
+  ctx.closePath();
   ctx.fill();
+
+  // Visual biome markers inside the ocean (Icebergs, Coral dots, Shipwreck hull, Abyss glow!)
+  ctx.fillStyle = '#eef8ff';
+  for (const [ix, iz] of [[112, -92], [144, -116], [176, -88], [122, -148], [162, -158]]) {
+    ctx.beginPath();
+    ctx.arc(toX(ix), toY(iz), Math.max(2.5, 4.5 * scale), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#7a4b26';
+  ctx.fillRect(toX(127), toY(154), Math.max(5, 10 * scale), Math.max(9, 17 * scale));
+  ctx.fillStyle = '#4ef7ff';
+  for (const [ax, az] of [[164, -36], [182, -12], [176, 30], [188, 42], [170, 68], [186, 92]]) {
+    ctx.beginPath();
+    ctx.arc(toX(ax), toY(az), Math.max(2, 3.2 * scale), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   // Ocean Pier
   ctx.fillStyle = '#9c6e44';
@@ -118,7 +159,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.lineTo(toX(0), toY(8));
   ctx.stroke();
 
-  // 4. 3D City Zoo Compound + Inner Enclosure + Live Spotlights!
+  // 4. Expanded High-Security 3D City Zoo Compound + 4 Other Habitats + Inner Enclosure + 6 Live Spotlights!
   ctx.fillStyle = 'rgba(130,136,134,0.88)';
   ctx.fillRect(
     toX(ZOO_BOUNDS.minX),
@@ -134,7 +175,36 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     (ZOO_BOUNDS.maxX - ZOO_BOUNDS.minX) * scale,
     (ZOO_BOUNDS.maxZ - ZOO_BOUNDS.minZ) * scale
   );
-  // Inner enclosure
+  // 4 Hostile Neighboring Zoo Habitats (Lion Savanna, Cougar Canyon, Python Jungle, Dragon Ice)
+  if (state.zoo.habitats) {
+    for (const hab of state.zoo.habitats) {
+      ctx.fillStyle = hab.mapColor;
+      ctx.fillRect(
+        toX(hab.minX),
+        toY(hab.minZ),
+        (hab.maxX - hab.minX) * scale,
+        (hab.maxZ - hab.minZ) * scale
+      );
+      ctx.strokeStyle = 'rgba(40,40,40,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        toX(hab.minX),
+        toY(hab.minZ),
+        (hab.maxX - hab.minX) * scale,
+        (hab.maxZ - hab.minZ) * scale
+      );
+    }
+  }
+  // Territorial Zoo Habitat Animals (orange danger dots)
+  if (state.zoo.zooAnimals) {
+    ctx.fillStyle = '#ff6b2b';
+    for (const za of state.zoo.zooAnimals) {
+      ctx.beginPath();
+      ctx.arc(toX(za.pos.x), toY(za.pos.z), mode === 'mini' ? 2.6 : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Inner Holding Enclosure
   ctx.fillStyle = '#5e9145';
   ctx.fillRect(
     toX(ZOO_BOUNDS.enclosureMinX),
@@ -213,13 +283,17 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
       { text: '🛣️ LITTLE STREETS', x: -16, z: 34, col: '#ffffff' },
       { text: '🌲 BIG FOREST', x: -118, z: -72, col: '#eefbe8' },
       { text: '✨ FREEDOM SANCTUARY', x: -118, z: -140, col: '#7affcb' },
-      { text: '❄️ SNOW PLACES', x: 75, z: -115, col: '#1c3b57' },
-      { text: '🏜️ GOLDEN DESERT', x: -102, z: 145, col: '#4a290b' },
-      { text: '🌊 DEEP OCEAN', x: 148, z: 5, col: '#e8fbff' },
-      { text: '🦁 CITY ZOO', x: 29, z: 93, col: '#ffe878' },
+      { text: '❄️ SNOW PLACES', x: 42, z: -115, col: '#eef8ff' },
+      { text: '🏜️ GOLDEN DESERT', x: -102, z: 145, col: '#ffe9b8' },
+      { text: '🦁 MAX-SEC CITY ZOO', x: 22, z: 131, col: '#ffe878' },
+      { text: '🧊 ARCTIC SEA', x: 145, z: -125, col: '#e8fbff' },
+      { text: '🪸 CORAL REEF', x: 112, z: -8, col: '#b8fffa' },
+      { text: '🌿 KELP FOREST', x: 112, z: 86, col: '#a8ffcf' },
+      { text: '🏴‍☠️ SHIPWRECK', x: 145, z: 172, col: '#ffe399' },
+      { text: '🌌 ABYSS TRENCH', x: 172, z: 34, col: '#70f7ff' },
     ];
     for (const lb of labels) {
-      ctx.fillStyle = 'rgba(10,16,22,0.52)';
+      ctx.fillStyle = 'rgba(10,16,22,0.62)';
       const m = ctx.measureText(lb.text);
       const lx = toX(lb.x);
       const ly = toY(lb.z);
@@ -235,7 +309,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(-state.playerYaw + Math.PI);
-  ctx.fillStyle = state.isBurrowed ? '#d98a4a' : state.isUnderwater ? '#4df2ff' : '#ffffff';
+  ctx.fillStyle = state.isBurrowed ? '#d98a4a' : state.isUnderwater ? '#4df2ff' : state.isCrouching ? '#c084fc' : '#ffffff';
   ctx.strokeStyle = '#111820';
   ctx.lineWidth = 2;
   ctx.beginPath();

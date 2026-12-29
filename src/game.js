@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANIMALS, getAnimalSpec, buildAnimalModel, animateAnimal } from './animals.js';
-import { createWorld, WATER_LEVEL, getBiomeLabel } from './world.js';
+import { createWorld, WATER_LEVEL, getBiomeLabel, isOceanBiome } from './world.js';
 import { createZooPreyAndSky, ZOO_BOUNDS, isInsideZoo, isInsideEnclosure } from './zoo_and_prey.js';
 import { createCityServer, SHELTER_BOUNDS, isInsideShelter } from './city_server.js';
 import { createNPCManager } from './owners.js';
@@ -94,6 +94,7 @@ export class WildEscapeGame {
     this.isFlying = false;
     this.isUnderwater = false;
     this.isBurrowed = false;
+    this.isCrouching = false;
 
     this.hearts = 3;
     this.maxHearts = 3;
@@ -114,6 +115,7 @@ export class WildEscapeGame {
     this.invulnTimer = 0;
     this.speedBoostTimer = 0;
     this.ragdollTimer = 0;
+    this.zooRagdollCompleted = false;
     this.blackoutTimer = 0;
     this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown'
     this.spotlightLockout = 0;
@@ -246,6 +248,8 @@ export class WildEscapeGame {
     this.camPitch = 0.34;
     this.wasInZoo = false;
     this.wasInShelter = false;
+    this.isCrouching = false;
+    this.zooRagdollCompleted = false;
 
     this.ui.onToast(`🐾 You're inside your Owner's House! Watch out for Owners, Dart Zookeepers, Brown-Uniform Hunters & water (5s drown for land animals)!`, 'info');
     this.ui.onModeChanged('playing');
@@ -268,6 +272,7 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.isCrouching = false;
     this.drownTimer = 0;
 
     if (this.nestMesh) {
@@ -416,16 +421,35 @@ export class WildEscapeGame {
         }
       }
     }
-    if (hitCount + adopterHits > 0) {
-      this.stunnedCount += hitCount + adopterHits;
-      this.ui.onToast(`💥 ${this.spec.attackName}! Stunned ${hitCount + adopterHits} pursuer${hitCount + adopterHits > 1 ? 's' : ''}!`, 'success');
+    const zooAnimalHits = this.activeServer === 'wildlands' ? this.zoo.stunZooAnimals(strikePos, radius, stunDur) : 0;
+    if (hitCount + adopterHits + zooAnimalHits > 0) {
+      this.stunnedCount += hitCount + adopterHits + zooAnimalHits;
+      this.ui.onToast(
+        `💥 ${this.spec.attackName}! Stunned ${hitCount + adopterHits + zooAnimalHits} enemy${hitCount + adopterHits + zooAnimalHits > 1 ? ' enemies' : ''}!`,
+        'success'
+      );
     }
 
-    // Smash open the Zoo Enclosure Gate (Wildlands) OR Pet Shelter Kennel Gate (Big City)!
-    if (this.activeServer === 'wildlands' && !this.zoo.isEnclosureGateOpen() && Math.hypot(this.playerPos.x - 29, this.playerPos.z - 64) < 5.5) {
-      this.zoo.setEnclosureGateOpen(true);
-      this.spawnParticles(new THREE.Vector3(29, 1.4, 64), 0xb57b3d, 20, 6);
-      this.ui.onToast('🔓 Smashed open the Zoo Enclosure Gate! Now dodge the sweeping Spotlights!', 'success');
+    // Smash open the Reinforced Zoo Inner Gate (2 hits) & Heavy Outer Exit Gate (3 hits), OR Pet Shelter Kennel Gate!
+    if (this.activeServer === 'wildlands') {
+      const gateRes = this.zoo.damageGates(this.playerPos, 5.5);
+      if (gateRes) {
+        const gx = 22;
+        const gz = gateRes.which === 'inner' ? 86 : 52;
+        this.spawnParticles(new THREE.Vector3(gx, 1.8, gz), gateRes.which === 'inner' ? 0xb57b3d : 0xffe066, 20, 6);
+        if (gateRes.broken) {
+          if (gateRes.which === 'inner') {
+            this.ui.onToast('🔓 Smashed the Inner Zoo Cage Gate! Watch out for 6 Spotlights & hostile Zoo Habitats — reach the North Exit Gate!', 'success');
+          } else {
+            this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Crouch (C) before walking out so Zookeepers won\'t shoot you!', 'success');
+          }
+        } else {
+          this.ui.onToast(
+            `🔨 ${gateRes.which === 'inner' ? 'Inner Zoo Gate' : 'Heavy Outer Security Gate'} cracked! (${gateRes.remaining} more hit${gateRes.remaining > 1 ? 's' : ''} to break!)`,
+            'info'
+          );
+        }
+      }
     }
     if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
       this.cityServer.setKennelOpen(true);
@@ -735,6 +759,25 @@ export class WildEscapeGame {
   }
 
   /**
+   * Stealth Crouch — press C or the Crouch button to duck low so Zookeepers, Owners & Hunters won't notice you!
+   */
+  toggleCrouch(forceOff = false) {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.isCrouching || forceOff) {
+      if (!this.isCrouching) return;
+      this.isCrouching = false;
+      if (!forceOff) this.ui.onToast('🐾 Stood back up! Guards can spot you again.', 'info');
+      return;
+    }
+    if (this.isBurrowed || this.isUnderwater || this.isFlying) {
+      this.ui.onToast('⬇️ Crouch works on the ground — land or surface first!', 'info');
+      return;
+    }
+    this.isCrouching = true;
+    this.ui.onToast('🤫 Crouching low! Zookeepers, Owners & Hunters won\'t notice you!', 'success');
+  }
+
+  /**
    * Burrow underground — ONLY land animals can burrow! Stay underground as long as you want!
    */
   toggleBurrow(forceSurface = false) {
@@ -777,6 +820,7 @@ export class WildEscapeGame {
 
     this.isBurrowed = true;
     this.isFlying = false;
+    this.isCrouching = false;
     if (this.activeServer === 'wildlands') this.world.spawnBurrowMound(this.playerPos.x, this.playerPos.z);
     this.spawnParticles(this.playerPos, 0x5c3d24, 24, 5.5);
     this.playerPos.y = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) - 2.6;
@@ -813,10 +857,11 @@ export class WildEscapeGame {
     }
 
     this.isUnderwater = true;
+    this.isCrouching = false;
     this.playerPos.y = Math.max(activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) + 0.4, WATER_LEVEL - 2.2);
     this.spawnParticles(this.playerPos, 0x7af4ff, 22, 5);
     sound.playSplash();
-    this.ui.onToast(`🌊 Breathing underwater as ${this.spec.name}! Explore coral reefs, fish & the Sunken Pearl!`, 'success');
+    this.ui.onToast(`🌊 Breathing underwater as ${this.spec.name}! Explore 5 Ocean Biomes: Arctic Sea, Coral Reef, Kelp Forest, Shipwreck Lagoon & Bioluminescent Abyss!`, 'success');
   }
 
   exitUnderwater() {
@@ -1018,11 +1063,12 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.isCrouching = false;
     this.drownTimer = 0;
-    this.ragdollTimer = 4.6;
+    this.ragdollTimer = this.zooRagdollCompleted ? 0 : 2.6;
     this.blackoutTimer = 2.6;
     this.blackoutAction = 'zoo';
-    this.spotlightLockout = 4.5;
+    this.spotlightLockout = 5.5;
     this.npcManager.clearDarts();
 
     if (reason === 'spotlight') {
@@ -1030,7 +1076,13 @@ export class WildEscapeGame {
       this.ui.onBlackout(true, '🚨 SPOTTED BY ZOO SPOTLIGHT!', 'Guards caught you and put you right back inside the Zoo Enclosure...');
     } else {
       sound.playTranquilized();
-      this.ui.onBlackout(true, '💉 TRANQUILIZED BY ZOOKEEPER!', 'Everything fades to black... Waking up inside the City Zoo as a ragdoll...');
+      this.ui.onBlackout(
+        true,
+        '💉 TRANQUILIZED BY ZOOKEEPER!',
+        this.zooRagdollCompleted
+          ? 'Everything fades to black... Waking up inside the City Zoo (no more ragdoll)...'
+          : 'Everything fades to black... Waking up inside the City Zoo as a ragdoll for 5 seconds...'
+      );
     }
   }
 
@@ -1039,6 +1091,7 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.isCrouching = false;
     this.drownTimer = 0;
     this.ragdollTimer = 3.2;
     this.blackoutTimer = 2.9;
@@ -1059,6 +1112,7 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.isCrouching = false;
     this.drownTimer = 0;
     this.blackoutTimer = 2.5;
     this.blackoutAction = 'adopted';
@@ -1075,6 +1129,7 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.isCrouching = false;
     this.drownTimer = 0;
     this.blackoutTimer = 2.2;
     this.blackoutAction = 'drown';
@@ -1100,8 +1155,13 @@ export class WildEscapeGame {
       this.playerVel.set((Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4);
       this.zoo.setEnclosureGateOpen(false);
       this.wasInZoo = true;
-      this.ragdollTimer = 2.3;
-      this.ui.onToast('🦁 Woke up in the CITY ZOO as a ragdoll! Attack the wooden gate (or burrow/fly out) & dodge Spotlights!', 'warn');
+      if (this.zooRagdollCompleted) {
+        this.ragdollTimer = 0;
+        this.ui.onToast('🦁 Woke up on your feet in the CITY ZOO (no more ragdoll)! Zookeepers won\'t shoot inside — Crouch (C) when you walk out!', 'info');
+      } else {
+        this.ragdollTimer = 5.0;
+        this.ui.onToast('🦁 Woke up in the CITY ZOO as a ragdoll for 5s! Zookeepers won\'t shoot inside the zoo — Crouch (C) to sneak out!', 'warn');
+      }
     } else if (act === 'shelter') {
       this.switchServer('city', SHELTER_BOUNDS.kennelPos.clone(), true);
       this.cityServer.setKennelOpen(false);
@@ -1203,6 +1263,30 @@ export class WildEscapeGame {
   // =========================================================================
   // MAIN GAME LOOP
   // =========================================================================
+  handleZooHabitatAttack(za) {
+    if (this.mode !== 'playing' || this.invulnTimer > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    this.invulnTimer = 2.0;
+    this.hearts = Math.max(0, this.hearts - 1);
+    sound.playHurt();
+    this.spawnParticles(this.playerPos, 0xff4d4d, 16, 5);
+    const dx = this.playerPos.x - za.pos.x;
+    const dz = this.playerPos.z - za.pos.z;
+    const len = Math.max(0.01, Math.hypot(dx, dz));
+    this.playerVel.x = (dx / len) * 15;
+    this.playerVel.z = (dz / len) * 15;
+    this.playerVel.y = 6.2;
+
+    if (this.hearts <= 0) {
+      this.mode = 'lost';
+      this.ui.onModeChanged('lost');
+    } else {
+      this.ui.onToast(
+        `💢 Territorial Zoo ${za.spec.name} attacked you inside ${za.habitat.name}! (${this.hearts} hearts left — Attack back or run!)`,
+        'warn'
+      );
+    }
+  }
+
   animate() {
     requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
@@ -1221,10 +1305,21 @@ export class WildEscapeGame {
       // Keep subterranean burrow chamber synced even when burrowing in Big City Server!
       this.world.update(0, this.elapsed, this.playerPos, this.isBurrowed, unlocked);
     }
-    const envState = this.zoo.update(dt, this.elapsed, this.playerPos, this.isBurrowed, this.isUnderwater, timeFrozen, isWildlands);
+    const envState = this.zoo.update(
+      dt,
+      this.elapsed,
+      this.playerPos,
+      this.isBurrowed,
+      this.isUnderwater,
+      timeFrozen,
+      isWildlands,
+      this.isCrouching,
+      (za) => this.handleZooHabitatAttack(za),
+      (za) => this.ui.onSpeech(`⚠️ Territorial Zoo ${za.spec.name} spotted you in ${za.habitat.name}!`)
+    );
 
     if (!isWildlands && this.mode === 'playing') {
-      const hidden = this.isBurrowed || this.isUnderwater || this.ragdollTimer > 0 || this.blackoutTimer > 0;
+      const hidden = this.isBurrowed || this.isUnderwater || this.isCrouching || this.ragdollTimer > 0 || this.blackoutTimer > 0;
       this.cityServer.update(
         dt,
         this.elapsed,
@@ -1237,10 +1332,26 @@ export class WildEscapeGame {
       );
     }
 
-    // Fog & Atmosphere transitions (Time Stop / Underwater / Burrow / Day-Night)
+    // Fog & Atmosphere transitions (Per-Ocean-Biome Underwater / Burrow / Time Stop / Day-Night)
     if (this.isUnderwater) {
-      this.scene.fog.color.setHex(0x136f8a);
-      this.scene.fog.density = 0.032;
+      const ob = this.activeServer === 'wildlands' ? this.world.getBiomeAt(this.playerPos.x, this.playerPos.z) : 'ocean_reef';
+      if (ob === 'ocean_arctic') {
+        this.scene.fog.color.setHex(0x1f6b85);
+        this.scene.fog.density = 0.028;
+      } else if (ob === 'ocean_kelp') {
+        this.scene.fog.color.setHex(0x146958);
+        this.scene.fog.density = 0.032;
+      } else if (ob === 'ocean_shipwreck') {
+        this.scene.fog.color.setHex(0x1a7278);
+        this.scene.fog.density = 0.030;
+      } else if (ob === 'ocean_abyss') {
+        this.scene.fog.color.setHex(0x091d3b);
+        this.scene.fog.density = 0.038;
+      } else {
+        // Vibrant Coral Reef bright crystal turquoise
+        this.scene.fog.color.setHex(0x158ca8);
+        this.scene.fog.density = 0.026;
+      }
     } else if (this.isBurrowed) {
       this.scene.fog.color.setHex(0x362214);
       this.scene.fog.density = 0.065;
@@ -1319,6 +1430,7 @@ export class WildEscapeGame {
         packName: this.packManager.getPackName(),
         packCount: this.packManager.members.length,
         conquestCount: this.packManager.conqueredZones.size,
+        conquestTotal: CONQUEST_ZONES.length,
         hasNest: !!this.nestPos,
         nearNest: !!this.nestPos && this.nestServer === this.activeServer && Math.hypot(this.playerPos.x - this.nestPos.x, this.playerPos.z - this.nestPos.z) < 7.0,
         nestPos: this.nestServer === this.activeServer ? this.nestPos : null,
@@ -1327,7 +1439,9 @@ export class WildEscapeGame {
         isBurrowed: this.isBurrowed,
         isUnderwater: this.isUnderwater,
         isFlying: this.isFlying,
+        isCrouching: this.isCrouching,
         isRagdoll: this.ragdollTimer > 0,
+        ragdollTimer: this.ragdollTimer,
         drownTimer: this.drownTimer,
         timeStopTimer: this.timeStopTimer,
         nearWater: depth > 0.25,
@@ -1431,7 +1545,9 @@ export class WildEscapeGame {
       zoneId = 'city';
     } else {
       const b = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
-      if (b === 'house' || b === 'neighborhood' || b === 'forest' || b === 'snow' || b === 'desert') {
+      if (isOceanBiome(b) || b === 'beach') {
+        zoneId = 'ocean';
+      } else if (b === 'house' || b === 'neighborhood' || b === 'forest' || b === 'snow' || b === 'desert') {
         zoneId = b;
       } else {
         zoneId = 'neighborhood';
@@ -1439,7 +1555,7 @@ export class WildEscapeGame {
     }
     const zoneDef = CONQUEST_ZONES.find((z) => z.id === zoneId) || CONQUEST_ZONES[0];
     const activeWorld = this.getActiveWorld();
-    const flagPos = new THREE.Vector3(this.playerPos.x, activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z), this.playerPos.z);
+    const flagPos = new THREE.Vector3(this.playerPos.x, Math.max(WATER_LEVEL, activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z)), this.playerPos.z);
     const planted = this.packManager.plantConquestFlag(zoneId, flagPos, this.activeServer);
     if (!planted) {
       this.ui.onToast(`🚩 Your Pack already conquered ${zoneDef.name}! Travel to another biome or Big City Server!`, 'info');
@@ -1452,7 +1568,7 @@ export class WildEscapeGame {
     sound.playVictory();
     const total = this.packManager.conqueredZones.size;
     if (total >= CONQUEST_ZONES.length) {
-      this.ui.onToast(`👑 WORLD CONQUERED!! "${this.packManager.getPackName()}" rules ALL 6 territories!`, 'success');
+      this.ui.onToast(`👑 WORLD CONQUERED!! "${this.packManager.getPackName()}" rules ALL ${CONQUEST_ZONES.length} territories!`, 'success');
     } else {
       this.ui.onToast(`🚩 CONQUERED ${zoneDef.name}! (${total}/${CONQUEST_ZONES.length} Territories ruled by "${this.packManager.getPackName()}")`, 'success');
     }
@@ -1475,7 +1591,13 @@ export class WildEscapeGame {
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.speedBoostTimer > 0) this.speedBoostTimer -= dt;
     if (this.spotlightLockout > 0) this.spotlightLockout -= dt;
-    if (this.ragdollTimer > 0) this.ragdollTimer = Math.max(0, this.ragdollTimer - dt);
+    if (this.ragdollTimer > 0) {
+      this.ragdollTimer = Math.max(0, this.ragdollTimer - dt);
+      if (this.ragdollTimer <= 0 && this.wasInZoo && !this.zooRagdollCompleted && this.blackoutTimer <= 0) {
+        this.zooRagdollCompleted = true;
+        this.ui.onToast('🐾 Woke up after 5s of ragdoll! You will no longer become ragdoll in the zoo — press Crouch (C) to sneak past guards!', 'success');
+      }
+    }
 
     if (this.decoyTimer > 0) {
       this.decoyTimer -= dt;
@@ -1505,12 +1627,16 @@ export class WildEscapeGame {
     const rawLen = Math.hypot(moveX, moveZ);
     const inputLen = Math.min(1, rawLen);
     let speedRatio = 0;
+    if (this.isFlying || this.isBurrowed || this.isUnderwater) {
+      this.isCrouching = false;
+    }
     const baseSpeed =
       this.spec.speed *
       (this.speedBoostTimer > 0 ? 1.55 : 1.0) *
       (this.isBurrowed ? 0.92 : 1.0) *
       (this.isUnderwater ? 1.2 : 1.0) *
-      (this.isFlying ? 1.38 : 1.0);
+      (this.isFlying ? 1.38 : 1.0) *
+      (this.isCrouching ? 0.58 : 1.0);
 
     if (rawLen > 0.05) {
       const sinC = Math.sin(this.camYaw);
@@ -1675,10 +1801,13 @@ export class WildEscapeGame {
       1.0;
     const owlSlowFactor = this.spec.id === 'owl' && this.specialActiveTimer > 0 ? 0.45 : 1.0;
 
+    const playerInZoo = this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z);
     this.npcManager.update(dt, this.elapsed, {
       playerPos: this.playerPos,
       playerBurrowed: this.isBurrowed,
       playerUnderwater: this.isUnderwater,
+      playerCrouching: this.isCrouching,
+      playerInZoo,
       stealthFactor,
       owlSlowFactor,
       decoyPos: this.decoyPos,
@@ -1763,6 +1892,7 @@ export class WildEscapeGame {
       isFlying: this.isFlying,
       isUnderwater: this.isUnderwater,
       isBurrowed: this.isBurrowed,
+      isCrouching: this.isCrouching,
       attackTimer: this.attackAnimTimer,
       specialTimer: this.specialActiveTimer,
       ragdollTimer: this.ragdollTimer,
@@ -1861,6 +1991,7 @@ export class WildEscapeGame {
       if (e.code === 'KeyF') this.triggerAttack();
       if (e.code === 'KeyE') this.triggerSpecial();
       if (e.code === 'KeyB') this.toggleBurrow();
+      if (e.code === 'KeyC' && !this.isFlying && !this.isUnderwater) this.toggleCrouch();
       if (e.code === 'KeyV' || e.code === 'KeyU') this.toggleUnderwaterDive();
       if (e.code === 'KeyN') this.buildOrHatchNest();
       if (e.code === 'KeyM') this.toggleMap();

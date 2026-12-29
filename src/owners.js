@@ -262,21 +262,21 @@ export function createNPCManager(scene, world) {
         new THREE.Vector3(12, 0, -24),
       ],
     },
-    // Zookeeper 3: Guarding the Zoo Courtyard Perimeter!
+    // Zookeeper 3: Guarding right outside the Expanded Zoo North Exit Gate (won't shoot while you're inside the zoo — shoots if you walk out un-crouched!)
     {
       server: 'wildlands',
       role: 'zookeeper',
-      name: 'Zoo Guard',
+      name: 'Zoo Gate Guard',
       shirtColor: 0x9e8c58,
       pantsColor: 0x4f462e,
       hatColor: 0x736339,
-      speed: 5.8,
-      visionRange: 22,
+      speed: 6.4,
+      visionRange: 26,
       waypoints: [
-        new THREE.Vector3(17, 0, 59),
-        new THREE.Vector3(41, 0, 59),
-        new THREE.Vector3(41, 0, 80),
-        new THREE.Vector3(17, 0, 80),
+        new THREE.Vector3(6, 0, 48),
+        new THREE.Vector3(38, 0, 48),
+        new THREE.Vector3(38, 0, 42),
+        new THREE.Vector3(6, 0, 42),
       ],
     },
     // BROWN-UNIFORM HUNTER 1: Forest & Little Streets Patrol (Capture Net -> Pet Shelter!)
@@ -470,6 +470,8 @@ export function createNPCManager(scene, world) {
     playerPos,
     playerBurrowed,
     playerUnderwater,
+    playerCrouching = false,
+    playerInZoo = false,
     stealthFactor,
     owlSlowFactor,
     decoyPos,
@@ -514,7 +516,10 @@ export function createNPCManager(scene, world) {
       npc.rig.body.rotation.x = 0;
       npc.rig.body.rotation.z = 0;
 
-      const hidden = playerBurrowed || playerUnderwater || ragdollActive;
+      // While crouching, burrowed, underwater, or ragdolling, guards won't notice you!
+      // Also, once you are inside the Zoo, Zookeepers will NOT target or shoot you — only once you walk out!
+      const zooSafeFromZookeeper = npc.role === 'zookeeper' && playerInZoo;
+      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
       const effectiveVision = npc.visionRange * stealthFactor;
       const tooHigh = playerPos.y > npc.pos.y + 13;
@@ -561,7 +566,7 @@ export function createNPCManager(scene, world) {
       }
 
       let aiming = false;
-      if (npc.role === 'zookeeper' && npc.alerted && targetPos === playerPos && distPlayer < npc.visionRange) {
+      if (npc.role === 'zookeeper' && !playerInZoo && !playerCrouching && npc.alerted && targetPos === playerPos && distPlayer < npc.visionRange) {
         aiming = true;
         npc.rig.arms[1].rotation.x = -Math.PI / 2 + 0.12;
         if (distPlayer < 12) moveSpeed *= 0.35;

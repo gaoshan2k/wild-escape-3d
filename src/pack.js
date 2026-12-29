@@ -8,6 +8,7 @@ export const CONQUEST_ZONES = [
   { id: 'forest', name: 'Big Forest', server: 'wildlands', icon: '🌲' },
   { id: 'snow', name: 'Snow Places', server: 'wildlands', icon: '❄️' },
   { id: 'desert', name: 'Golden Desert', server: 'wildlands', icon: '🏜️' },
+  { id: 'ocean', name: 'Ocean Biomes', server: 'wildlands', icon: '🌊' },
   { id: 'city', name: 'Big City Server', server: 'city', icon: '🏙️' },
 ];
 
@@ -23,7 +24,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
   const conqueredZones = new Set();
   const flags = []; // 3D planted conquest flags
 
-  // Spawn 10 roaming recruitable 3D Wild NPC Animals across Wildlands & Big City!
+  // Spawn roaming recruitable 3D Wild NPC Animals across Wildlands, Ocean Coast & Big City!
   const wildSpawns = [
     { animalId: 'fox', server: 'wildlands', x: -18, z: 18 },
     { animalId: 'dog', server: 'wildlands', x: 18, z: 22 },
@@ -37,6 +38,8 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     { animalId: 'bat', server: 'city', x: -20, z: 26 },
     { animalId: 'crow', server: 'city', x: 22, z: 36 },
     { animalId: 'otter', server: 'wildlands', x: 64, z: 18 },
+    { animalId: 'seal', server: 'wildlands', x: 76, z: -64 },
+    { animalId: 'snake', server: 'wildlands', x: 70, z: 76 },
   ];
 
   const badgeMat = new THREE.MeshBasicMaterial({ color: 0x63f5be });

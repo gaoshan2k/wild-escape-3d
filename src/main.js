@@ -131,7 +131,7 @@ const game = new WildEscapeGame(canvas, {
     $('hud-prey').textContent = `${s.preyCaught}`;
     $('hud-babies').textContent = `${s.babyCount || 0}`;
     $('hud-pack').textContent = `${s.packCount || 0}`;
-    $('hud-conquest').textContent = `${s.conquestCount || 0}/6`;
+    $('hud-conquest').textContent = `${s.conquestCount || 0}/${s.conquestTotal || 7}`;
     $('btn-pack-label').textContent = s.packStarted ? `Pack (${s.packCount})` : 'Start Pack';
     $('hud-biome').textContent = s.biomeLabel;
     $('hud-dayphase').textContent = s.dayPhase;
@@ -169,7 +169,7 @@ const game = new WildEscapeGame(canvas, {
 
     const statusEl = $('hud-status-pill');
     if (s.isRagdoll) {
-      statusEl.textContent = '💫 RAGDOLL (Waking up!)';
+      statusEl.textContent = `💫 RAGDOLL (Waking up in ${Math.max(0, s.ragdollTimer || 0).toFixed(1)}s)`;
       statusEl.className = 'status-pill danger';
     } else if (stopped) {
       statusEl.textContent = '⏱️ TIME FROZEN (Hamster God Mode)';
@@ -180,6 +180,9 @@ const game = new WildEscapeGame(canvas, {
     } else if (s.isUnderwater) {
       statusEl.textContent = '🌊 UNDERWATER (Breathing Underwater)';
       statusEl.className = 'status-pill aqua';
+    } else if (s.isCrouching) {
+      statusEl.textContent = '🤫 CROUCHING (Hidden from Guards!)';
+      statusEl.className = 'status-pill stealth';
     } else if (s.isFlying) {
       statusEl.textContent = '🪽 FLYING HIGH';
       statusEl.className = 'status-pill sky';
@@ -193,6 +196,8 @@ const game = new WildEscapeGame(canvas, {
 
     $('btn-attack-cd').textContent = s.attackCd > 0 ? `${s.attackCd.toFixed(1)}s` : 'F';
     $('btn-special-cd').textContent = s.specialCd > 0 ? `${s.specialCd.toFixed(1)}s` : 'E';
+    $('btn-crouch-label').textContent = s.isCrouching ? 'Stand Up' : 'Crouch';
+    $('btn-crouch').classList.toggle('active-toggle', !!s.isCrouching);
     $('btn-burrow-label').textContent = s.isBurrowed ? 'Surface Up' : 'Burrow';
     $('btn-burrow').classList.toggle('active-toggle', s.isBurrowed);
     $('btn-dive-label').textContent = s.isUnderwater ? 'Surface' : 'Dive Underwater';
@@ -227,6 +232,7 @@ $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
 $('btn-attack').addEventListener('click', () => game.triggerAttack());
 $('btn-special').addEventListener('click', () => game.triggerSpecial());
+$('btn-crouch').addEventListener('click', () => game.toggleCrouch());
 $('btn-burrow').addEventListener('click', () => game.toggleBurrow());
 $('btn-dive').addEventListener('click', () => game.toggleUnderwaterDive());
 $('btn-nest').addEventListener('click', () => game.buildOrHatchNest());

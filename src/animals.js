@@ -2045,6 +2045,7 @@ export function animateAnimal(rig, {
   attackTimer,
   specialTimer,
   ragdollTimer = 0,
+  isCrouching = false,
   animalId,
 }) {
   const { bodyPivot, torso, head, legs, flippers, wings, tail, ears, cheeks, tongue, flightHalo, style, baseHeight } = rig;
@@ -2055,9 +2056,14 @@ export function animateAnimal(rig, {
     torso.scale.set(1 + breath, 1 + breath * 0.8, 1);
   }
 
-  // Reset rotations smoothly
+  // Reset rotations & crouch scale smoothly
   bodyPivot.rotation.set(0, 0, 0);
+  bodyPivot.scale.set(1, 1, 1);
   bodyPivot.position.y = baseHeight;
+  if (head) {
+    head.rotation.z = 0;
+    head.rotation.x = 0;
+  }
 
   if (flightHalo) {
     flightHalo.visible = isFlying || isUnderwater;
@@ -2096,6 +2102,13 @@ export function animateAnimal(rig, {
   legs.forEach((l) => {
     l.hip.rotation.z = 0;
   });
+
+  // Stealth Crouch posture: ducks low & flattens close to the ground so guards won't notice you!
+  if (isCrouching && !isFlying && !isUnderwater && !isBurrowed) {
+    bodyPivot.position.y = baseHeight * 0.56;
+    bodyPivot.scale.set(1.06, 0.72, 1.06);
+    bodyPivot.rotation.x = 0.08;
+  }
 
   const moving = speedRatio > 0.06;
   const freq = style === 'hamster' ? 18 : style === 'rabbit' ? 11 : 10.5;
