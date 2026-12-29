@@ -458,6 +458,7 @@ html, body {
 
 .action-btn.attack { border-color: rgba(255, 168, 76, 0.55); }
 .action-btn.special { border-color: rgba(94, 242, 181, 0.55); }
+.action-btn.time-freeze { border-color: rgba(56, 232, 255, 0.72); }
 .action-btn.crouch { border-color: rgba(192, 132, 252, 0.65); }
 .action-btn.burrow { border-color: rgba(217, 148, 86, 0.6); }
 .action-btn.dive { border-color: rgba(74, 224, 255, 0.55); }
@@ -467,6 +468,12 @@ html, body {
   background: rgba(46, 168, 138, 0.86);
   border-color: #9effd8;
   box-shadow: 0 0 18px rgba(78, 242, 176, 0.45);
+}
+
+.action-btn.time-freeze.active-toggle {
+  background: rgba(8, 145, 178, 0.9);
+  border-color: #a5f3fc;
+  box-shadow: 0 0 20px rgba(56, 232, 255, 0.65);
 }
 
 .action-btn.crouch.active-toggle {
@@ -479,6 +486,38 @@ html, body {
   background: rgba(124, 58, 237, 0.86);
   border-color: #e9d5ff;
   color: #faf5ff;
+}
+
+.mom-grab-banner {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(165, 22, 54, 0.95), rgba(112, 14, 48, 0.95));
+  border: 2px solid #ff8fa3;
+  box-shadow: 0 10px 30px rgba(180, 20, 60, 0.55);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.mom-grab-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.mom-freeze-btn {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  border-color: #a5f3fc;
+  color: #fff;
+  padding: 6px 12px;
+  font-size: 12.5px;
 }
 
 .action-btn.locked {

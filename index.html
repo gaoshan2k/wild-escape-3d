@@ -93,7 +93,14 @@
         <span id="drown-text">🌊 DROWNING IN 5.0s! Get back to dry land!</span>
         <div class="drown-track"><div id="drown-fill" class="drown-fill"></div></div>
       </div>
-      <div id="timestop-banner" class="timestop-banner hidden">⏱️ TIME STOPPED!!</div>
+      <div id="timestop-banner" class="timestop-banner hidden">⏱️ TIME FROZEN!!</div>
+      <div id="mom-grab-banner" class="mom-grab-banner hidden">
+        <span>👩 MOM GRABBED YOU! You cannot get out!</span>
+        <div class="mom-grab-actions">
+          <button id="btn-mom-freeze" class="mini-btn mom-freeze-btn">⏱️ Freeze Time (T) to Escape</button>
+          <button id="btn-mom-restart" class="mini-btn">🔄 Restart Escape</button>
+        </div>
+      </div>
       <div id="speech-banner" class="speech-banner"></div>
       <div id="toast-banner" class="toast-banner"></div>
     </div>
@@ -133,7 +140,7 @@
       </div>
 
       <div class="controls-hint">
-        Touch Joystick / WASD: Move · Drag Screen: Camera · C: Crouch Stealth · P: Pack &amp; Conquest · N: Nest · M: Map
+        Touch Joystick / WASD: Move · Drag Screen: Camera · T: Freeze Time · C: Crouch Stealth · P: Pack &amp; Conquest · N: Nest · M: Map
       </div>
       <div class="action-bar">
         <button id="btn-attack" class="action-btn attack">
@@ -146,6 +153,12 @@
           <span class="kbd" id="btn-special-cd">E</span>
           <span class="act-icon">✨</span>
           <span class="act-label" id="btn-special-label">Special</span>
+        </button>
+
+        <button id="btn-freeze-time" class="action-btn time-freeze">
+          <span class="kbd" id="btn-freeze-time-cd">T</span>
+          <span class="act-icon">⏱️</span>
+          <span class="act-label" id="btn-freeze-time-label">Freeze Time</span>
         </button>
 
         <button id="btn-crouch" class="action-btn crouch">
@@ -211,7 +224,7 @@
       <!-- Start a Pack Section -->
       <div id="pack-start-section" class="pack-start-section">
         <p class="pack-desc">
-          Start your own Animal Pack! Invite roaming 3D NPC animals (or summon allies), fight side-by-side with <strong>0 friendly-fire damage</strong>, and work together to <strong>conquer all 6 territories of the world!</strong>
+          Start your own Animal Pack! Invite roaming 3D NPC animals (or summon allies), fight side-by-side with <strong>0 friendly-fire damage</strong>, and work together to <strong>conquer all 13 territories of the massive 10× world!</strong>
         </p>
         <div class="pack-input-row">
           <input id="pack-name-input" type="text" maxlength="26" value="Wild Legends" placeholder="Enter your Pack name..." />
@@ -240,7 +253,7 @@
 
         <div class="pack-section-block conquest-block">
           <div class="pack-subhead">
-            <span>👑 World Conquest (<strong id="pack-conquest-count">0/6</strong> Territories)</span>
+            <span>👑 World Conquest (<strong id="pack-conquest-count">0/13</strong> Territories)</span>
             <button id="btn-conquer-zone" class="primary-cta conquer-btn">🚩 Conquer Current Territory!</button>
           </div>
           <div id="conquest-zone-list" class="conquest-zone-list"></div>

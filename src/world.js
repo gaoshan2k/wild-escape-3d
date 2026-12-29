@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createEnvTexture } from './textures.js';
 
-export const WORLD_RADIUS = 205;
+// 10x bigger world area (1,300 x 1,300 vs previous 410 x 410)!
+export const WORLD_RADIUS = 650;
 export const WATER_LEVEL = -0.35;
 
 /**
- * Deterministic biome classification at any (x, z) coordinate.
+ * Deterministic biome classification across all 17 Wildlands biomes (12 Land + 5 Ocean).
  */
 export function isOceanBiome(biome) {
   return typeof biome === 'string' && biome.startsWith('ocean');
@@ -16,29 +17,39 @@ export function getBiomeAt(x, z) {
   const coastX = getCoastlineX(z);
   if (x > coastX + 2) {
     const intoOcean = x - coastX;
-    if (z < -62) return 'ocean_arctic';
-    if (z >= 130) return 'ocean_shipwreck';
-    if (intoOcean >= 64) return 'ocean_abyss';
-    if (z < 45) return 'ocean_reef';
+    if (z < -210) return 'ocean_arctic';
+    if (z >= 340) return 'ocean_shipwreck';
+    if (intoOcean >= 200) return 'ocean_abyss';
+    if (z < 95) return 'ocean_reef';
     return 'ocean_kelp';
   }
-  if (x > coastX - 10) return 'beach';
-  if (x >= -58 && x <= 56 && z >= -24 && z <= 42) return 'neighborhood';
-  if (z < -18 && x >= 10) return 'snow';
-  if (z < -18 && x < 10) return 'forest';
-  if (z > 38 && x < 54) return 'desert';
-  if (x < -58 && z <= 38 && z >= -18) return 'forest';
-  return 'neighborhood';
+  if (x > coastX - 16) return 'beach';
+  if (x >= -62 && x <= 62 && z >= -26 && z <= 44) return 'neighborhood';
+  if (x < -210 && z < -190) return 'volcano';
+  if (x >= -210 && x < 10 && z < -220) return 'mushroom';
+  if (x >= 10 && z < -250) return 'crystal';
+  if (x >= 10 && z < -22) return 'snow';
+  if (x < -220 && z < 150) return 'jungle';
+  if (x < -210 && z >= 150) return 'savanna';
+  if (x >= -210 && z >= 280) return 'sakura';
+  if (z > 38) return 'desert';
+  return 'forest';
 }
 
 export function getBiomeLabel(biome) {
   switch (biome) {
-    case 'house': return 'Owner\'s House';
-    case 'neighborhood': return 'Little Streets';
-    case 'forest': return 'Big Forest';
-    case 'snow': return 'Snow Places';
-    case 'desert': return 'Golden Desert';
-    case 'beach': return 'Sandy Coast';
+    case 'house': return '🏠 Owner\'s House';
+    case 'neighborhood': return '🛣️ Little Streets';
+    case 'forest': return '🌲 Big Forest';
+    case 'snow': return '❄️ Snow Places';
+    case 'desert': return '🏜️ Golden Desert';
+    case 'beach': return '🏖️ Sandy Coast';
+    case 'volcano': return '🌋 Volcanic Caldera';
+    case 'jungle': return '🌴 Tropical Rainforest';
+    case 'mushroom': return '🍄 Mushroom Highlands';
+    case 'savanna': return '🦒 Golden Savanna';
+    case 'sakura': return '🌸 Cherry Blossom Valley';
+    case 'crystal': return '🔮 Crystal Cavern Peaks';
     case 'ocean_arctic': return '🧊 Frozen Arctic Sea';
     case 'ocean_reef': return '🪸 Vibrant Coral Reef';
     case 'ocean_kelp': return '🌿 Giant Kelp Forest';
@@ -49,72 +60,101 @@ export function getBiomeLabel(biome) {
   }
 }
 
-/**
- * Winding eastern coastline X coordinate as a function of Z.
- */
-export function getCoastlineX(z) {
-  return 72 + Math.sin(z * 0.024) * 14 + Math.cos(z * 0.055) * 6;
+export const ADOPTION_BOUNDS = {
+  minX: -102,
+  maxX: -70,
+  minZ: 42,
+  maxZ: 68,
+  kennelPos: new THREE.Vector3(-94, 0.35, 58),
+  doorX: -86,
+  doorZ: 42,
+};
+
+export function isInsideMainAdoption(x, z) {
+  return (
+    x >= ADOPTION_BOUNDS.minX &&
+    x <= ADOPTION_BOUNDS.maxX &&
+    z >= ADOPTION_BOUNDS.minZ &&
+    z <= ADOPTION_BOUNDS.maxZ
+  );
 }
 
 /**
- * Smooth terrain heightfield covering flat house/streets, rolling forest/snow hills,
- * desert dunes, and sloping multi-biome ocean seabed + Abyss Trench.
+ * Winding eastern coastline X coordinate as a function of Z across the 10x bigger map.
+ */
+export function getCoastlineX(z) {
+  return 155 + Math.sin(z * 0.011) * 28 + Math.cos(z * 0.026) * 12;
+}
+
+/**
+ * Smooth terrain heightfield covering flat house/streets/town/adoption/zoo, all 12 land biomes,
+ * towering volcano caldera, and sloping 5-biome ocean seabed + Abyss Trench.
  */
 export function getTerrainHeight(x, z) {
-  // Keep house + immediate yard + main little streets clean and flat
+  // Keep house + expanded Town streets + connected Pet Adoption Center clean and flat
   const flatDist = Math.max(
-    Math.abs(x) - 46,
-    Math.abs(z - 8) - 28
+    Math.abs(x) - 115,
+    Math.abs(z - 12) - 56
   );
-  const flatBlend = THREE.MathUtils.clamp(flatDist / 24, 0, 1);
+  const flatBlend = THREE.MathUtils.clamp(flatDist / 26, 0, 1);
 
   // Coastline & Ocean seabed slope
   const coastX = getCoastlineX(z);
-  if (x > coastX - 10) {
+  if (x > coastX - 16) {
     const intoOcean = x - coastX;
     if (intoOcean >= 0) {
-      let depth = Math.min(6.4, intoOcean * 0.17 + Math.sin(x * 0.12) * 0.35 + Math.cos(z * 0.1) * 0.35);
+      let depth = Math.min(7.2, intoOcean * 0.08 + Math.sin(x * 0.06) * 0.4 + Math.cos(z * 0.06) * 0.4);
       // Bioluminescent Abyss Trench drops deeply in the far-east outer sea!
-      if (intoOcean > 52 && z > -70 && z < 138) {
-        const xBlend = THREE.MathUtils.clamp((intoOcean - 52) / 22, 0, 1);
+      if (intoOcean > 175 && z > -220 && z < 350) {
+        const xBlend = THREE.MathUtils.clamp((intoOcean - 175) / 48, 0, 1);
         const zBlend =
-          THREE.MathUtils.clamp((z + 70) / 18, 0, 1) *
-          THREE.MathUtils.clamp((138 - z) / 18, 0, 1);
-        depth += xBlend * zBlend * 5.4;
+          THREE.MathUtils.clamp((z + 220) / 36, 0, 1) *
+          THREE.MathUtils.clamp((350 - z) / 36, 0, 1);
+        depth += xBlend * zBlend * 6.5;
       }
       return -0.35 - depth;
     } else {
-      // Gentle sandy beach approach
-      const t = (intoOcean + 10) / 10; // 0..1
+      const t = (intoOcean + 16) / 16; // 0..1
       return THREE.MathUtils.lerp(0.35 * flatBlend, -0.3, t);
     }
   }
 
   let h = 0;
+  const coastFade = THREE.MathUtils.clamp((coastX - 20 - x) / 28, 0, 1);
+  const zooDist = Math.max(Math.abs(x - 22) - 38, Math.abs(z - 88) - 40);
+  const zooFade = THREE.MathUtils.clamp(zooDist / 16, 0, 1);
 
-  // Forest rolling hills (NW)
-  if (x < 18 && z < -12) {
-    const w = THREE.MathUtils.clamp((-12 - z) / 26, 0, 1) * THREE.MathUtils.clamp((18 - x) / 24, 0, 1);
-    h += w * (Math.sin(x * 0.045) * Math.cos(z * 0.045) * 3.2 + Math.sin(x * 0.11 + z * 0.09) * 0.9 + 1.2);
+  // Forest / Jungle rolling terrain (West & NW)
+  if (x < 18 && z < 40) {
+    const w = THREE.MathUtils.clamp((40 - z) / 34, 0, 1) * THREE.MathUtils.clamp((18 - x) / 26, 0, 1);
+    h += w * (Math.sin(x * 0.025) * Math.cos(z * 0.025) * 4.2 + Math.sin(x * 0.06 + z * 0.05) * 1.4 + 1.4);
   }
 
-  // Snow alpine hills (NE)
-  if (x > 4 && z < -14) {
-    const w = THREE.MathUtils.clamp((-14 - z) / 28, 0, 1) * THREE.MathUtils.clamp((x - 4) / 26, 0, 1);
-    const coastFade = THREE.MathUtils.clamp((coastX - 14 - x) / 20, 0, 1);
-    h += w * coastFade * (3.5 + Math.sin(x * 0.05) * 2.8 + Math.cos(z * 0.06) * 2.4 + Math.sin((x + z) * 0.08) * 1.1);
+  // Volcanic Caldera massive basalt ridge (Far-NW around -420, -400)
+  const volcDist = Math.hypot(x + 420, z + 400);
+  if (volcDist < 170) {
+    const vt = 1 - volcDist / 170;
+    h += vt * vt * 16.0;
+    if (volcDist < 34) {
+      h -= (1 - volcDist / 34) * 7.5; // Volcanic caldera crater dip!
+    }
   }
 
-  // Desert rolling sand dunes (SW), flattened cleanly under the expanded City Zoo compound (-14..58, 50..126)
-  if (z > 34 && x < coastX - 12) {
-    const zooDist = Math.max(Math.abs(x - 22) - 36, Math.abs(z - 88) - 38);
-    const zooFade = THREE.MathUtils.clamp(zooDist / 14, 0, 1);
-    const w = THREE.MathUtils.clamp((z - 34) / 26, 0, 1);
-    const coastFade = THREE.MathUtils.clamp((coastX - 14 - x) / 22, 0, 1);
-    // Keep oasis depression slightly lower at (-92, 118)
+  // Snow & Crystal Cavern Peaks (NE & Far-NE)
+  if (x > 4 && z < -18) {
+    const w = THREE.MathUtils.clamp((-18 - z) / 30, 0, 1) * THREE.MathUtils.clamp((x - 4) / 28, 0, 1);
+    const crystalBoost = z < -240 ? THREE.MathUtils.clamp((-240 - z) / 60, 0, 1) * 5.0 : 0;
+    h += w * coastFade * (3.6 + crystalBoost + Math.sin(x * 0.032) * 3.4 + Math.cos(z * 0.035) * 3.0);
+  }
+
+  // Desert / Savanna / Sakura rolling plains (South & SW)
+  if (z > 34 && x < coastX - 16) {
+    const w = THREE.MathUtils.clamp((z - 34) / 28, 0, 1);
     const oasisDist = Math.hypot(x + 92, z - 118);
     const oasisDip = oasisDist < 18 ? -(1 - oasisDist / 18) * 2.2 : 0;
-    h += zooFade * (w * coastFade * (1.8 + Math.sin(x * 0.055 + Math.sin(z * 0.03) * 2) * 2.2 + Math.cos(z * 0.04) * 1.2) + oasisDip);
+    const koiDist = Math.hypot(x + 50, z - 465);
+    const koiDip = koiDist < 22 ? -(1 - koiDist / 22) * 2.2 : 0;
+    h += zooFade * (w * coastFade * (1.9 + Math.sin(x * 0.03 + Math.sin(z * 0.02) * 2) * 2.4 + Math.cos(z * 0.025) * 1.4) + oasisDip + koiDip);
   }
 
   return h * flatBlend;
@@ -125,7 +165,8 @@ export function getWaterDepthAt(x, z) {
   const coastX = getCoastlineX(z);
   const inOcean = x > coastX - 2;
   const inOasis = Math.hypot(x + 92, z - 118) < 12.5;
-  if ((inOcean || inOasis) && groundY < WATER_LEVEL) {
+  const inKoiPond = Math.hypot(x + 50, z - 465) < 16;
+  if ((inOcean || inOasis || inKoiPond) && groundY < WATER_LEVEL) {
     return WATER_LEVEL - groundY;
   }
   return 0;
@@ -148,8 +189,8 @@ export function createWorld(scene, skyScene = scene) {
   const animatedTokens = [];
   const burrowMounds = [];
 
-  // 1. SKY DOME + ATMOSPHERE
-  const skyGeo = new THREE.SphereGeometry(420, 32, 20);
+  // 1. SKY DOME + ATMOSPHERE (Scaled for 10x bigger 1,300 x 1,300 world!)
+  const skyGeo = new THREE.SphereGeometry(1150, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -183,28 +224,28 @@ export function createWorld(scene, skyScene = scene) {
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyScene.add(skyDome);
 
-  // Fluffy 3D clouds drifting overhead
+  // Fluffy 3D clouds drifting overhead across the huge 10x sky
   const cloudGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
-  const cloudGeo = new THREE.SphereGeometry(1, 12, 10);
-  for (let i = 0; i < 28; i++) {
+  const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
+  for (let i = 0; i < 42; i++) {
     const cg = new THREE.Group();
-    const angle = (i / 28) * Math.PI * 2;
-    const dist = 50 + (i % 5) * 38;
-    cg.position.set(Math.cos(angle) * dist, 58 + (i % 4) * 9, Math.sin(angle) * dist);
+    const angle = (i / 42) * Math.PI * 2;
+    const dist = 70 + (i % 7) * 85;
+    cg.position.set(Math.cos(angle) * dist, 72 + (i % 4) * 14, Math.sin(angle) * dist);
     for (let p = 0; p < 4; p++) {
       const puff = new THREE.Mesh(cloudGeo, cloudMat);
-      puff.position.set((p - 1.5) * 4.5, (p % 2) * 1.4, (p % 3 - 1) * 2.2);
-      puff.scale.set(6.5 + (p % 2) * 2.5, 3.2, 4.8);
+      puff.position.set((p - 1.5) * 6.5, (p % 2) * 1.8, (p % 3 - 1) * 3.0);
+      puff.scale.set(9.5 + (p % 2) * 3.5, 4.2, 6.8);
       cg.add(puff);
     }
     cloudGroup.add(cg);
   }
   skyScene.add(cloudGroup);
 
-  // 2. CONTINUOUS VERTEX-COLORED MULTI-BIOME TERRAIN MESH
-  const terrainSize = 440;
-  const segs = 112;
+  // 2. CONTINUOUS VERTEX-COLORED 10x MULTI-BIOME TERRAIN MESH (1,380 x 1,380!)
+  const terrainSize = 1380;
+  const segs = 160;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -219,47 +260,50 @@ export function createWorld(scene, skyScene = scene) {
     posAttr.setY(i, y);
 
     const coastX = getCoastlineX(z);
-    const noise = (Math.sin(x * 0.17) * Math.cos(z * 0.19) + 1) * 0.5;
+    const noise = (Math.sin(x * 0.09) * Math.cos(z * 0.11) + 1) * 0.5;
+    const b = getBiomeAt(x, z);
 
-    if (x > coastX + 2) {
-      const intoOcean = x - coastX;
-      if (z < -62) {
-        // Frozen Arctic Sea: pale glacial ice-blue seabed
-        cTmp.setHex(0x88b8cf).lerp(new THREE.Color(0x528099), noise * 0.45);
-      } else if (z >= 130) {
-        // Shipwreck Lagoon: warm amber-sunken sand
-        cTmp.setHex(0xc9a568).lerp(new THREE.Color(0x7c7454), noise * 0.45);
-      } else if (intoOcean >= 64) {
-        // Bioluminescent Abyss Trench: dark volcanic basalt floor
-        cTmp.setHex(0x182538).lerp(new THREE.Color(0x0f1a2b), noise * 0.5);
-      } else if (z < 45) {
-        // Vibrant Coral Reef: sunlit turquoise-gold coral sand
-        cTmp.setHex(0xe0cb96).lerp(new THREE.Color(0x73c2be), noise * 0.4);
-      } else {
-        // Giant Kelp Forest: lush mossy emerald seabed
-        cTmp.setHex(0x4a8260).lerp(new THREE.Color(0x2c5c49), noise * 0.5);
-      }
-    } else if (x > coastX - 11) {
-      // Golden sandy beach
+    if (b === 'ocean_arctic') {
+      cTmp.setHex(0x88b8cf).lerp(new THREE.Color(0x528099), noise * 0.45);
+    } else if (b === 'ocean_shipwreck') {
+      cTmp.setHex(0xc9a568).lerp(new THREE.Color(0x7c7454), noise * 0.45);
+    } else if (b === 'ocean_abyss') {
+      cTmp.setHex(0x182538).lerp(new THREE.Color(0x0f1a2b), noise * 0.5);
+    } else if (b === 'ocean_reef') {
+      cTmp.setHex(0xe0cb96).lerp(new THREE.Color(0x73c2be), noise * 0.4);
+    } else if (b === 'ocean_kelp') {
+      cTmp.setHex(0x4a8260).lerp(new THREE.Color(0x2c5c49), noise * 0.5);
+    } else if (b === 'beach') {
       cTmp.setHex(0xe5cd94).lerp(new THREE.Color(0xd9bc7e), noise * 0.35);
-    } else if (z > 36 && x < coastX - 11) {
-      // Warm Golden Desert
+    } else if (b === 'volcano') {
+      const craterDist = Math.hypot(x + 420, z + 400);
+      if (craterDist < 34) {
+        cTmp.setHex(0xff521b); // Glowing molten lava caldera floor!
+      } else {
+        cTmp.setHex(0x2e2a2c).lerp(new THREE.Color(0x4f342d), noise * 0.55);
+      }
+    } else if (b === 'jungle') {
+      cTmp.setHex(0x1f6b36).lerp(new THREE.Color(0x2e8a42), noise * 0.5);
+    } else if (b === 'mushroom') {
+      cTmp.setHex(0x5c4273).lerp(new THREE.Color(0x3f6e62), noise * 0.45);
+    } else if (b === 'crystal') {
+      cTmp.setHex(0xd2e4f7).lerp(new THREE.Color(0xa68fe0), noise * 0.42);
+    } else if (b === 'savanna') {
+      cTmp.setHex(0xc99c47).lerp(new THREE.Color(0xa87c32), noise * 0.45);
+    } else if (b === 'sakura') {
+      cTmp.setHex(0x7ec26b).lerp(new THREE.Color(0xf2b6cc), noise * 0.35);
+    } else if (b === 'desert') {
       const oasisD = Math.hypot(x + 92, z - 118);
       if (oasisD < 14) {
         cTmp.setHex(0x699e4e);
       } else {
         cTmp.setHex(0xe3b86d).lerp(new THREE.Color(0xcf934a), noise * 0.45);
       }
-    } else if (z < -18 && x > 10) {
-      // Crisp Snow Places
-      const snowBlend = THREE.MathUtils.clamp((x - 10) / 14, 0, 1) * THREE.MathUtils.clamp((-18 - z) / 14, 0, 1);
-      cTmp.setHex(0x558c44).lerp(new THREE.Color(0xeef5fb), snowBlend);
-      if (snowBlend > 0.6) cTmp.lerp(new THREE.Color(0xd3e4f2), noise * 0.25);
-    } else if (z < -18 || x < -55) {
-      // Deep lush Big Forest
+    } else if (b === 'snow') {
+      cTmp.setHex(0xeef5fb).lerp(new THREE.Color(0xd3e4f2), noise * 0.3);
+    } else if (b === 'forest') {
       cTmp.setHex(0x3a6e32).lerp(new THREE.Color(0x53843e), noise * 0.5);
     } else {
-      // Neighborhood manicured yard grass
       cTmp.setHex(0x5ea348).lerp(new THREE.Color(0x74b556), noise * 0.35);
     }
 
@@ -279,9 +323,9 @@ export function createWorld(scene, skyScene = scene) {
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // 3. ANIMATED SHIMMERING OCEAN + DESERT OASIS WATER SURFACE
+  // 3. ANIMATED SHIMMERING 10x OCEAN + DESERT OASIS + SAKURA KOI POND
   const waterTex = createEnvTexture('water');
-  waterTex.repeat.set(22, 26);
+  waterTex.repeat.set(48, 66);
   const waterMat = new THREE.MeshPhysicalMaterial({
     map: waterTex,
     color: 0x1e9cc4,
@@ -292,18 +336,23 @@ export function createWorld(scene, skyScene = scene) {
     opacity: 0.78,
     side: THREE.DoubleSide,
   });
-  const oceanGeo = new THREE.PlaneGeometry(190, 440, 40, 60);
+  const oceanGeo = new THREE.PlaneGeometry(580, 1380, 44, 72);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMesh = new THREE.Mesh(oceanGeo, waterMat);
-  oceanMesh.position.set(148, WATER_LEVEL, 0);
+  oceanMesh.position.set(400, WATER_LEVEL, 0);
   oceanMesh.receiveShadow = true;
   scene.add(oceanMesh);
 
-  // Desert Oasis Pond
+  // Desert Oasis Pond & Cherry Blossom Koi Pond
   const oasisWater = new THREE.Mesh(new THREE.CircleGeometry(12.5, 28), waterMat);
   oasisWater.rotation.x = -Math.PI / 2;
   oasisWater.position.set(-92, WATER_LEVEL, 118);
   scene.add(oasisWater);
+
+  const koiWater = new THREE.Mesh(new THREE.CircleGeometry(16, 28), waterMat);
+  koiWater.rotation.x = -Math.PI / 2;
+  koiWater.position.set(-50, WATER_LEVEL, 465);
+  scene.add(koiWater);
 
   // 4. THE ENTIRE 3D OWNER'S HOUSE (4 FURNISHED ROOMS + OPEN DOORS + SMART ROOF!)
   const houseGroup = new THREE.Group();
@@ -542,12 +591,13 @@ export function createWorld(scene, skyScene = scene) {
     }
   }
 
-  // Main East-West Neighborhood Street (runs from West Forest edge all the way to the Ocean Beach!)
-  addStreet(4, 26, 128, 9.2, true);
-  // North-South West Avenue (into Big Forest & down to Desert)
-  addStreet(-44, 2, 8.6, 76, false);
-  // North-South East Avenue (into Snow Places & South Coast)
-  addStreet(44, 2, 8.6, 76, false);
+  // Expanded Town Street Grid (Bigger Town connecting House, 16 Realistic Houses, Pet Adoption Center & Coast!)
+  addStreet(4, 26, 232, 9.4, true); // Main East-West Town Boulevard (-112..+120)
+  addStreet(0, -34, 186, 8.8, true); // North Town Avenue (-93..+93)
+  addStreet(-44, 4, 8.8, 108, false); // West Avenue
+  addStreet(-96, 10, 8.6, 96, false); // Adoption West Avenue
+  addStreet(44, 2, 8.8, 96, false); // East Avenue
+  addStreet(96, 4, 8.6, 108, false); // Coastal Town Avenue
 
   // Crosswalk right in front of the Owner's House
   for (let s = -3; s <= 3; s++) {
@@ -556,11 +606,11 @@ export function createWorld(scene, skyScene = scene) {
     scene.add(bar);
   }
 
-  // Streetlamps, Mailboxes, Cute Neighbor Cottages & Parked 3D Cars
+  // Streetlamps along the expanded Town Boulevard
   const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2f353b, roughness: 0.45, metalness: 0.65 });
   const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffd275, emissiveIntensity: 1.1 });
 
-  for (const lx of [-34, -14, 14, 34, 56]) {
+  for (const lx of [-86, -60, -34, -14, 14, 34, 60, 86, 110]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.2, 8), lampPostMat);
     pole.position.set(lx, 3.1, 19.6);
     pole.castShadow = true;
@@ -569,35 +619,206 @@ export function createWorld(scene, skyScene = scene) {
     scene.add(pole, lantern);
   }
 
-  // Neighbor Cottages along the Little Streets
+  // 16 REALISTIC DETAILED 3D HOUSES across the Expanded Town (porches, steps, chimneys, glowing mullioned windows, shrubs & driveways!)
+  const winGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xbde4fa,
+    emissive: 0xffdf99,
+    emissiveIntensity: 0.42,
+    roughness: 0.18,
+    metalness: 0.2,
+  });
+  const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.72 });
+  const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2d6e35, roughness: 0.92 });
+  const stoneStepMat = new THREE.MeshStandardMaterial({ color: 0xa6a39c, roughness: 0.88 });
+  const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xf0c248, metalness: 0.85, roughness: 0.25 });
+
   const cottages = [
-    { x: -34, z: 4, w: 11, d: 9, color: 0xe6d5b8, roof: 0x4b6a82 },
-    { x: 34, z: 4, w: 11, d: 9, color: 0xd9e3d5, roof: 0x7c4a3a },
-    { x: -18, z: 39, w: 12, d: 9, color: 0xf0dfd1, roof: 0x5c5368 },
-    { x: 18, z: 39, w: 12, d: 9, color: 0xe4e8d3, roof: 0x3b6e5c },
+    // Inner Neighborhood Homes
+    { x: -34, z: 4, w: 12, d: 9.5, color: 0xe8d8be, roof: 0x4b6a82, faceZ: 1 },
+    { x: 34, z: 4, w: 12, d: 9.5, color: 0xd9e3d5, roof: 0x7c4a3a, faceZ: 1 },
+    { x: -18, z: 40, w: 13, d: 9.5, color: 0xf0dfd1, roof: 0x5c5368, faceZ: -1 },
+    { x: 18, z: 40, w: 13, d: 9.5, color: 0xe4e8d3, roof: 0x3b6e5c, faceZ: -1 },
+    // West Town Suburbs (connecting toward Pet Adoption Center!)
+    { x: -66, z: 4, w: 13, d: 10, color: 0xf2e6d5, roof: 0x6b4438, faceZ: 1 },
+    { x: -82, z: -12, w: 12, d: 9.5, color: 0xdde6ed, roof: 0x3b5973, faceZ: 1 },
+    { x: -66, z: -18, w: 12, d: 9.5, color: 0xede0c8, roof: 0x6e543a, faceZ: -1 },
+    { x: -32, z: -50, w: 13, d: 10, color: 0xf5ebd8, roof: 0x7a4236, faceZ: 1 },
+    { x: 0, z: -50, w: 14, d: 10, color: 0xdfe8dc, roof: 0x466353, faceZ: 1 },
+    { x: 30, z: -50, w: 13, d: 10, color: 0xe8dfd5, roof: 0x535e75, faceZ: 1 },
+    // East Town & Coastal Homes (leading out toward Ocean Beach!)
+    { x: 66, z: 4, w: 13, d: 10, color: 0xf4e8d4, roof: 0x486e82, faceZ: 1 },
+    { x: 66, z: -18, w: 12, d: 9.5, color: 0xe6ddd0, roof: 0x784839, faceZ: -1 },
+    { x: 66, z: 40, w: 13, d: 10, color: 0xdce6e8, roof: 0x3a647a, faceZ: -1 },
+    { x: 82, z: -50, w: 12, d: 9.5, color: 0xf0e5d1, roof: 0x69503b, faceZ: 1 },
+    { x: 114, z: 4, w: 12, d: 9.5, color: 0xedf2f5, roof: 0x3b7899, faceZ: 1 },
+    { x: 114, z: 40, w: 12, d: 9.5, color: 0xf5e9d6, roof: 0x874e38, faceZ: -1 },
   ];
+
   for (const c of cottages) {
     const g = new THREE.Group();
     g.position.set(c.x, 0, c.z);
+
+    // Stone Foundation Base
+    const found = new THREE.Mesh(new THREE.BoxGeometry(c.w + 0.5, 0.55, c.d + 0.5), stoneStepMat);
+    found.position.y = 0.27;
+    found.receiveShadow = true;
+
+    // Main House Siding Walls
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(c.w, 5.2, c.d),
-      new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.85 })
+      new THREE.BoxGeometry(c.w, 5.4, c.d),
+      new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.84 })
     );
-    body.position.y = 2.6;
+    body.position.y = 3.2;
     body.castShadow = true;
     body.receiveShadow = true;
-    const r = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.78, 3.8, 4),
+
+    // Overhanging Pitched Gable/Hipped Shingle Roof + Brick Chimney
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.78, 4.1, 4),
       new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.82 })
     );
-    r.position.y = 7.1;
-    r.rotation.y = Math.PI / 4;
-    r.castShadow = true;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.8, 0.25), trimMat);
-    door.position.set(0, 1.4, c.z > 26 ? -c.d / 2 : c.d / 2);
-    g.add(body, r, door);
+    roof.position.y = 7.9;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 1.3), new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 }));
+    chimney.position.set(c.w * 0.24, 8.2, -c.d * 0.16);
+
+    // Realistic Front Porch, Steps, Columns & Wooden Door with Brass Knob!
+    const fz = c.faceZ * (c.d / 2);
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.45, 2.0), stoneStepMat);
+    porch.position.set(0, 0.25, fz + c.faceZ * 1.0);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.25, 2.2), new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.8 }));
+    awning.position.set(0, 3.55, fz + c.faceZ * 1.05);
+    for (const px of [-1.9, 1.9]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 3.1, 6), whiteTrimMat);
+      col.position.set(px, 1.95, fz + c.faceZ * 1.85);
+      g.add(col);
+    }
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.1, 0.22), whiteTrimMat);
+    doorFrame.position.set(0, 2.0, fz + c.faceZ * 0.04);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.85, 0.26), trimMat);
+    door.position.set(0, 1.92, fz + c.faceZ * 0.06);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), brassKnobMat);
+    knob.position.set(0.52, 1.85, fz + c.faceZ * 0.21);
+
+    // Framed Glowing Glass Windows on Front & Sides + Manicured Front Shrubs!
+    for (const wx of [-c.w * 0.31, c.w * 0.31]) {
+      const wf = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.75, 0.2), whiteTrimMat);
+      wf.position.set(wx, 3.25, fz + c.faceZ * 0.04);
+      const wg = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.42, 0.24), winGlassMat);
+      wg.position.set(wx, 3.25, fz + c.faceZ * 0.06);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), shrubMat);
+      bush.scale.set(1.3, 0.85, 1.0);
+      bush.position.set(wx, 0.65, fz + c.faceZ * 0.95);
+      g.add(wf, wg, bush);
+    }
+
+    g.add(found, body, roof, chimney, porch, awning, doorFrame, door, knob);
     scene.add(g);
-    addBoxCollider(colliders, c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, 6.0, 'cottage');
+    addBoxCollider(colliders, c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, 6.2, 'cottage');
+  }
+
+  // === CONNECTED MAIN-WORLD 3D PET ADOPTION CENTER (x: -102..-70, z: 42..68) ===
+  // Connected directly to the Main-World Town Boulevard so you can smash out & escape right into the 10x Main World!
+  const mainAdoptionRoof = new THREE.Group();
+  scene.add(mainAdoptionRoof);
+  const adoptionFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(32.4, 0.24, 26.4),
+    new THREE.MeshStandardMaterial({ map: floorTex, color: 0xebe3d5, roughness: 0.68 })
+  );
+  adoptionFloor.position.set(-86, 0.14, 55);
+  adoptionFloor.receiveShadow = true;
+  scene.add(adoptionFloor);
+
+  const adoptionWallMat = new THREE.MeshStandardMaterial({ color: 0xf4eee6, roughness: 0.82 });
+  const adoptionSignMat = new THREE.MeshStandardMaterial({ color: 0x2e8bc0, roughness: 0.55 });
+  const adoptionCageMat = new THREE.MeshStandardMaterial({ color: 0x3b444f, metalness: 0.72, roughness: 0.35 });
+
+  function addAdoptionWall(x1, z1, x2, z2, height = 5.4, mat = adoptionWallMat, tag = 'wall') {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.55), mat);
+    m.position.set((x1 + x2) / 2, height / 2 + 0.14, (z1 + z2) / 2);
+    m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    addBoxCollider(colliders, Math.min(x1, x2) - 0.35, Math.max(x1, x2) + 0.35, Math.min(z1, z2) - 0.35, Math.max(z1, z2) + 0.35, height, tag);
+  }
+  // Open Front Exit Doorway facing North onto Town Boulevard (x: -89.5..-82.5, z = 42)!
+  addAdoptionWall(-102, 42, -89.5, 42);
+  addAdoptionWall(-82.5, 42, -70, 42);
+  addAdoptionWall(-102, 68, -70, 68);
+  addAdoptionWall(-102, 42, -102, 68);
+  addAdoptionWall(-70, 42, -70, 68);
+
+  const adoptionSign = new THREE.Mesh(new THREE.BoxGeometry(14, 1.8, 0.6), adoptionSignMat);
+  adoptionSign.position.set(-86, 6.2, 41.8);
+  scene.add(adoptionSign);
+
+  const adoptionRoofMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(33.6, 0.5, 27.6),
+    new THREE.MeshStandardMaterial({ color: 0x2e8bc0, roughness: 0.72 })
+  );
+  adoptionRoofMesh.position.set(-86, 5.75, 55);
+  mainAdoptionRoof.add(adoptionRoofMesh);
+
+  // Breakable Adoption Kennel Cage inside Main-World Pet Adoption Center (x: -100..-88, z: 53..65)
+  addAdoptionWall(-100, 53, -96.2, 53, 2.5, adoptionCageMat, 'fence');
+  addAdoptionWall(-91.8, 53, -88, 53, 2.5, adoptionCageMat, 'fence');
+  addAdoptionWall(-88, 53, -88, 65, 2.5, adoptionCageMat, 'fence');
+
+  const mainKennelDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(4.2, 2.4, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0xd99b38, roughness: 0.6 })
+  );
+  mainKennelDoor.position.set(-94, 1.35, 53);
+  scene.add(mainKennelDoor);
+  const mainKennelCollider = { minX: -96.3, maxX: -91.7, minZ: 52.6, maxZ: 53.4, height: 2.5, tag: 'fence' };
+  colliders.push(mainKennelCollider);
+
+  let mainAdoptionKennelOpen = false;
+  function setMainAdoptionKennelOpen(open) {
+    mainAdoptionKennelOpen = open;
+    mainKennelDoor.visible = !open;
+    mainKennelCollider.height = open ? -10 : 2.5;
+  }
+
+  // 2 Roaming 3D Adopters inside the Connected Main-World Pet Adoption Center!
+  const mainAdoptionAdopters = [];
+  const adopterSpecs = [
+    { name: 'Pet Adopter (Sarah)', shirt: 0xd95f8a, x: -78, z: 52, wps: [[-78, 48], [-78, 62], [-86, 58], [-86, 48]] },
+    { name: 'Pet Adopter (David)', shirt: 0x3b8c6e, x: -86, z: 48, wps: [[-94, 48], [-78, 48], [-78, 56], [-94, 56]] },
+  ];
+  for (const ad of adopterSpecs) {
+    const ag = new THREE.Group();
+    const aTorso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.4), new THREE.MeshStandardMaterial({ color: ad.shirt, roughness: 0.78 }));
+    aTorso.position.y = 1.4;
+    const aHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf0c29e, roughness: 0.72 }));
+    aHead.position.y = 2.15;
+    const aLegs = [];
+    for (const s of [-0.18, 0.18]) {
+      const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.65, 5, 8), new THREE.MeshStandardMaterial({ color: 0x34495e, roughness: 0.85 }));
+      l.position.set(s, 0.52, 0);
+      ag.add(l);
+      aLegs.push(l);
+    }
+    const heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: 0xff69b4 }));
+    heart.position.y = 2.75;
+    ag.add(aTorso, aHead, heart);
+    ag.position.set(ad.x, 0.25, ad.z);
+    scene.add(ag);
+    mainAdoptionAdopters.push({
+      name: ad.name,
+      mesh: ag,
+      legs: aLegs,
+      heart,
+      pos: new THREE.Vector3(ad.x, 0.25, ad.z),
+      waypoints: ad.wps.map(([wx, wz]) => new THREE.Vector3(wx, 0.25, wz)),
+      wpIndex: 1,
+      stunTimer: 0,
+      cooldown: 0,
+    });
   }
 
   // Cute 3D Parked Cars on the Little Streets
@@ -1421,12 +1642,298 @@ export function createWorld(scene, skyScene = scene) {
     dynamicFish.push({ mesh: fg, centerX, centerZ, radius, depth, speed: 0.45 + (f % 5) * 0.16, phase: f * 1.1 });
   }
 
-  // 8. SCATTERED NATURAL BOULDERS ACROSS FOREST & COAST
-  for (let r = 0; r < 45; r++) {
-    const x = -175 + rand() * 235;
-    const z = -175 + rand() * 340;
+  // =========================================================================
+  // 8. SIX BRAND-NEW 3D BIOMES ACROSS THE 10x BIGGER (1,300 x 1,300) WORLD!
+  // =========================================================================
+
+  // 8A) 🌋 VOLCANIC CALDERA (Far-NW: x < -210, z < -190) — Giant Molten Lava Crater + Obsidian Basalt Spires!
+  {
+    const vx = -420;
+    const vz = -400;
+    const vy = getTerrainHeight(vx, vz);
+    const lavaPoolMat = new THREE.MeshStandardMaterial({
+      color: 0xff5a1a,
+      emissive: 0xff3b00,
+      emissiveIntensity: 1.5,
+      roughness: 0.25,
+    });
+    const lavaPool = new THREE.Mesh(new THREE.CircleGeometry(32, 28), lavaPoolMat);
+    lavaPool.rotation.x = -Math.PI / 2;
+    lavaPool.position.set(vx, vy + 0.6, vz);
+    scene.add(lavaPool);
+
+    // Towering Jagged Basalt Spires around the Volcanic Caldera (Instanced!)
+    const spireCoords = [];
+    for (let i = 0; i < 64; i++) {
+      const sx = -610 + rand() * 380;
+      const sz = -610 + rand() * 395;
+      if (Math.hypot(sx - vx, sz - vz) < 36) continue;
+      spireCoords.push({ x: sx, z: sz, s: 1.2 + rand() * 2.6, r: rand() * Math.PI });
+    }
+    const spireInst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 12, 6), basaltMat, spireCoords.length);
+    const magmaTipInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.1, 0), magmaMat, Math.min(20, spireCoords.length));
+    spireCoords.forEach((sp, idx) => {
+      const sy = getTerrainHeight(sp.x, sp.z);
+      dummy.position.set(sp.x, sy + 5.2 * sp.s, sp.z);
+      dummy.scale.set(sp.s, sp.s, sp.s);
+      dummy.rotation.set(0, sp.r, 0);
+      dummy.updateMatrix();
+      spireInst.setMatrixAt(idx, dummy.matrix);
+      if (idx < 20) {
+        dummy.position.set(sp.x + 2.8, sy + 0.8, sp.z);
+        dummy.scale.setScalar(1.0 + (idx % 3) * 0.45);
+        dummy.updateMatrix();
+        magmaTipInst.setMatrixAt(idx, dummy.matrix);
+      }
+    });
+    scene.add(spireInst, magmaTipInst);
+  }
+
+  // 8B) 🌴 TROPICAL RAINFOREST JUNGLE (Far-West: x < -220, -190 <= z < 150) — Towering Canopy Trees + Stepped Jungle Temple!
+  {
+    const jungleLeafMat = new THREE.MeshStandardMaterial({ color: 0x16783a, roughness: 0.85 });
+    const jSpots = [];
+    for (let i = 0; i < 150; i++) {
+      const jx = -610 + rand() * 370;
+      const jz = -180 + rand() * 320;
+      if (Math.hypot(jx + 410, jz + 20) < 28) continue; // Temple clearing!
+      jSpots.push({ x: jx, z: jz, s: 1.25 + rand() * 1.35, r: rand() * Math.PI });
+    }
+    const jTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.95, 11, 7), barkMat, jSpots.length);
+    const jTopInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(4.8, 1), jungleLeafMat, jSpots.length);
+    jSpots.forEach((s, idx) => {
+      const jy = getTerrainHeight(s.x, s.z);
+      dummy.position.set(s.x, jy + 5.2 * s.s, s.z);
+      dummy.scale.setScalar(s.s);
+      dummy.rotation.set(0, s.r, 0);
+      dummy.updateMatrix();
+      jTrunkInst.setMatrixAt(idx, dummy.matrix);
+      dummy.position.set(s.x, jy + 11.2 * s.s, s.z);
+      dummy.scale.set(s.s * 1.25, s.s * 0.65, s.s * 1.25);
+      dummy.updateMatrix();
+      jTopInst.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(jTrunkInst, jTopInst);
+
+    // Ancient Stepped 3D Jungle Stone Pyramid Temple at (-410, -20)
+    const tx = -410;
+    const tz = -20;
+    const ty = getTerrainHeight(tx, tz);
+    const templeMat = new THREE.MeshStandardMaterial({ color: 0x6b7562, roughness: 0.92 });
+    const temple = new THREE.Group();
+    temple.position.set(tx, ty, tz);
+    for (let tier = 0; tier < 4; tier++) {
+      const sz = 24 - tier * 5;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(sz, 3.2, sz), templeMat);
+      box.position.y = 1.6 + tier * 3.1;
+      temple.add(box);
+    }
+    scene.add(temple);
+  }
+
+  // 8C) 🍄 GLOWING MUSHROOM HIGHLANDS (Far-North: -210 <= x < 10, z < -220) — Giant Walk-Under 3D Mushrooms!
+  {
+    const mStemMat = new THREE.MeshStandardMaterial({ color: 0xf2ebd9, roughness: 0.85 });
+    const mRedMat = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x5c0c14, emissiveIntensity: 0.35, roughness: 0.55 });
+    const mGlowMat = new THREE.MeshStandardMaterial({ color: 0x45f7e8, emissive: 0x16b8c4, emissiveIntensity: 0.9, roughness: 0.35 });
+    const mSpots = [];
+    for (let i = 0; i < 110; i++) {
+      const mx = -200 + rand() * 200;
+      const mz = -610 + rand() * 375;
+      mSpots.push({ x: mx, z: mz, s: 1.1 + rand() * 2.1, glow: i % 3 === 0 });
+    }
+    const redCount = mSpots.filter((m) => !m.glow).length;
+    const glowCount = mSpots.length - redCount;
+    const mStemInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.05, 6.4, 8), mStemMat, mSpots.length);
+    const mRedCapInst = new THREE.InstancedMesh(new THREE.SphereGeometry(3.4, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mRedMat, redCount);
+    const mGlowCapInst = new THREE.InstancedMesh(new THREE.SphereGeometry(3.2, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mGlowMat, glowCount);
+    let ri = 0;
+    let gi = 0;
+    mSpots.forEach((m, idx) => {
+      const my = getTerrainHeight(m.x, m.z);
+      dummy.position.set(m.x, my + 3.0 * m.s, m.z);
+      dummy.scale.setScalar(m.s);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      mStemInst.setMatrixAt(idx, dummy.matrix);
+      dummy.position.set(m.x, my + 6.1 * m.s, m.z);
+      dummy.updateMatrix();
+      if (m.glow) {
+        mGlowCapInst.setMatrixAt(gi++, dummy.matrix);
+      } else {
+        mRedCapInst.setMatrixAt(ri++, dummy.matrix);
+      }
+    });
+    scene.add(mStemInst, mRedCapInst, mGlowCapInst);
+  }
+
+  // 8D) 🦒 GOLDEN SAVANNA (Far-SW: x < -210, z >= 150) — Flat-Topped Acacia Trees & Red Termite Mounds!
+  {
+    const acaciaLeafMat = new THREE.MeshStandardMaterial({ color: 0x628c32, roughness: 0.88 });
+    const savSpots = [];
+    for (let i = 0; i < 95; i++) {
+      const sx = -610 + rand() * 385;
+      const sz = 165 + rand() * 445;
+      savSpots.push({ x: sx, z: sz, s: 1.0 + rand() * 1.15, r: rand() * Math.PI });
+    }
+    const aTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.58, 7.2, 7), barkMat, savSpots.length);
+    const aTopInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(4.8, 2.8, 1.15, 9), acaciaLeafMat, savSpots.length);
+    const moundInst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 4.4, 7), redRockMat, 28);
+    savSpots.forEach((s, idx) => {
+      const sy = getTerrainHeight(s.x, s.z);
+      dummy.position.set(s.x, sy + 3.4 * s.s, s.z);
+      dummy.scale.setScalar(s.s);
+      dummy.rotation.set(0, s.r, 0.08);
+      dummy.updateMatrix();
+      aTrunkInst.setMatrixAt(idx, dummy.matrix);
+      dummy.position.set(s.x, sy + 7.1 * s.s, s.z);
+      dummy.rotation.set(0, s.r, 0);
+      dummy.updateMatrix();
+      aTopInst.setMatrixAt(idx, dummy.matrix);
+      if (idx < 28) {
+        dummy.position.set(s.x + 6.5, sy + 2.0, s.z - 4.5);
+        dummy.scale.setScalar(0.8 + (idx % 3) * 0.35);
+        dummy.updateMatrix();
+        moundInst.setMatrixAt(idx, dummy.matrix);
+      }
+    });
+    scene.add(aTrunkInst, aTopInst, moundInst);
+  }
+
+  // 8E) 🌸 CHERRY BLOSSOM VALLEY (Far-South: -210 <= x <= coastX-18, z >= 280) — Pink Sakura Trees & Vermilion Torii Gate!
+  {
+    const sakuraPinkMat = new THREE.MeshStandardMaterial({ color: 0xffa6c9, roughness: 0.78 });
+    const sakuraDarkMat = new THREE.MeshStandardMaterial({ color: 0x4f342c, roughness: 0.9 });
+    const toriiRedMat = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.55 });
+    const sSpots = [];
+    for (let i = 0; i < 120; i++) {
+      const sx = -200 + rand() * 320;
+      const sz = 292 + rand() * 320;
+      if (sx > getCoastlineX(sz) - 24) continue;
+      if (Math.hypot(sx + 50, sz - 465) < 26) continue; // Koi pond & Torii clearing
+      sSpots.push({ x: sx, z: sz, s: 1.0 + rand() * 1.1, r: rand() * Math.PI });
+    }
+    const sTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.62, 5.8, 7), sakuraDarkMat, sSpots.length);
+    const sCanopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(3.8, 1), sakuraPinkMat, sSpots.length);
+    sSpots.forEach((s, idx) => {
+      const sy = getTerrainHeight(s.x, s.z);
+      dummy.position.set(s.x, sy + 2.8 * s.s, s.z);
+      dummy.scale.setScalar(s.s);
+      dummy.rotation.set(0, s.r, 0);
+      dummy.updateMatrix();
+      sTrunkInst.setMatrixAt(idx, dummy.matrix);
+      dummy.position.set(s.x, sy + 6.4 * s.s, s.z);
+      dummy.scale.set(s.s * 1.25, s.s * 0.85, s.s * 1.25);
+      dummy.updateMatrix();
+      sCanopyInst.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(sTrunkInst, sCanopyInst);
+
+    // Sculpted Vermilion 3D Japanese Torii Gate next to the Koi Pond (-50, 438)
+    const tx = -50;
+    const tz = 438;
+    const ty = getTerrainHeight(tx, tz);
+    const torii = new THREE.Group();
+    torii.position.set(tx, ty, tz);
+    for (const s of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 10.5, 10), toriiRedMat);
+      pillar.position.set(s * 4.2, 5.25, 0);
+      torii.add(pillar);
+    }
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.0, 1.1), toriiRedMat);
+    topBeam.position.y = 10.4;
+    const lowBeam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.72, 0.8), toriiRedMat);
+    lowBeam.position.y = 8.4;
+    torii.add(topBeam, lowBeam);
+    scene.add(torii);
+  }
+
+  // 8F) 🔮 CRYSTAL CAVERN PEAKS (Far-NE: x >= 10, z < -250) — Giant Glowing Amethyst & Cyan Crystal Prisms!
+  {
+    const amethystMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb85cff,
+      emissive: 0x6218b8,
+      emissiveIntensity: 0.75,
+      roughness: 0.14,
+      clearcoat: 1.0,
+    });
+    const cyanCrystalMat = new THREE.MeshPhysicalMaterial({
+      color: 0x52f2ff,
+      emissive: 0x109cb8,
+      emissiveIntensity: 0.75,
+      roughness: 0.14,
+      clearcoat: 1.0,
+    });
+    const cSpots = [];
+    for (let i = 0; i < 88; i++) {
+      const cx = 18 + rand() * 130;
+      const cz = -610 + rand() * 345;
+      if (cx > getCoastlineX(cz) - 22) continue;
+      cSpots.push({ x: cx, z: cz, s: 1.1 + rand() * 2.4, tilt: (rand() - 0.5) * 0.45, cyan: i % 2 === 0 });
+    }
+    const cAme = cSpots.filter((c) => !c.cyan);
+    const cCya = cSpots.filter((c) => c.cyan);
+    const ameInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.8, 0), amethystMat, cAme.length);
+    const cyaInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.8, 0), cyanCrystalMat, cCya.length);
+    cAme.forEach((c, idx) => {
+      const cy = getTerrainHeight(c.x, c.z);
+      dummy.position.set(c.x, cy + 2.8 * c.s, c.z);
+      dummy.scale.set(c.s * 0.75, c.s * 2.2, c.s * 0.75);
+      dummy.rotation.set(c.tilt, idx, c.tilt * 0.7);
+      dummy.updateMatrix();
+      ameInst.setMatrixAt(idx, dummy.matrix);
+    });
+    cCya.forEach((c, idx) => {
+      const cy = getTerrainHeight(c.x, c.z);
+      dummy.position.set(c.x, cy + 2.8 * c.s, c.z);
+      dummy.scale.set(c.s * 0.75, c.s * 2.2, c.s * 0.75);
+      dummy.rotation.set(-c.tilt, idx, c.tilt * 0.7);
+      dummy.updateMatrix();
+      cyaInst.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(ameInst, cyaInst);
+  }
+
+  // 8G) EXTRA OUTER 10x OCEAN BIOME LANDMARKS (Colossal Arctic Icebergs, Deep Abyss Vents & Outer Shipwreck!)
+  {
+    // Giant Arctic Sea Icebergs far North (z: -240..-560)
+    for (const [ix, iz, sc] of [[240, -280, 2.8], [380, -340, 3.4], [520, -290, 3.1], [290, -460, 3.6], [460, -510, 3.2]]) {
+      const g = new THREE.Group();
+      g.position.set(ix, WATER_LEVEL, iz);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(5.5 * sc, 9.5 * sc, 6), iceMat);
+      peak.position.y = 4.2 * sc;
+      const shelf = new THREE.Mesh(new THREE.CylinderGeometry(6.0 * sc, 6.8 * sc, 1.8, 7), snowCapMat);
+      shelf.position.y = 0.4;
+      g.add(peak, shelf);
+      scene.add(g);
+    }
+    // Outer Shipwreck Lagoon Galleon Marker at (310, 440)
+    const sx = 310;
+    const sz = 440;
+    const sy = getTerrainHeight(sx, sz);
+    const outerHull = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.2, 24), porchMat);
+    outerHull.position.set(sx, sy + 2.2, sz);
+    outerHull.rotation.set(0.15, 0.45, -0.2);
+    scene.add(outerHull);
+
+    // Far-East Bioluminescent Abyss Trench Giant Glowing Vents (x: 410..560)
+    for (const [vx, vz] of [[420, -80], [490, 30], [440, 160], [540, 240], [470, -140]]) {
+      const vy = getTerrainHeight(vx, vz);
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 3.2, 7.2, 8), basaltMat);
+      ch.position.set(vx, vy + 3.4, vz);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.65, 8), magmaMat);
+      core.position.set(vx, vy + 7.1, vz);
+      scene.add(ch, core);
+    }
+  }
+
+  // 8H. SCATTERED NATURAL BOULDERS ACROSS FOREST & COAST
+  for (let r = 0; r < 50; r++) {
+    const x = -220 + rand() * 340;
+    const z = -220 + rand() * 440;
     if (x > -52 && x < 54 && z > -24 && z < 44) continue;
-    if (x > getCoastlineX(z) - 4) continue;
+    if (x > -16 && x < 60 && z > 48 && z < 128) continue;
+    if (x > getCoastlineX(z) - 6) continue;
     const y = getTerrainHeight(x, z);
     const s = 0.8 + rand() * 1.7;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
@@ -1476,15 +1983,21 @@ export function createWorld(scene, skyScene = scene) {
   sanctuaryGroup.add(beaconBeam);
   scene.add(sanctuaryGroup);
 
-  // 10. GOLDEN ESCAPE TOKENS (Collect any 3 to unlock Wild Freedom Sanctuary!)
+  // 10. GOLDEN ESCAPE TOKENS ACROSS ALL 17 BIOMES (Collect any 3 to unlock Wild Freedom Sanctuary!)
   const tokenDefs = [
     { id: 'street', label: 'Little Street Key', biome: 'Little Streets', x: 30, z: 26, underwater: false },
     { id: 'forest', label: 'Big Forest Relic', biome: 'Big Forest', x: -88, z: -72, underwater: false },
     { id: 'snow', label: 'Snow Peak Crystal', biome: 'Snow Places', x: 64, z: -84, underwater: false },
     { id: 'desert', label: 'Desert Oasis Emblem', biome: 'Golden Desert', x: -86, z: 105, underwater: false },
-    { id: 'ocean', label: 'Coral Reef Pearl (Aquatic Only!)', biome: 'Vibrant Coral Reef', x: 112, z: 24, underwater: true },
-    { id: 'shipwreck', label: 'Sunken Pirate Crown (Shipwreck Lagoon!)', biome: 'Shipwreck Lagoon', x: 132, z: 162, underwater: true },
-    { id: 'abyss', label: 'Abyssal Star Pearl (Bioluminescent Abyss!)', biome: 'Bioluminescent Abyss', x: 176, z: 30, underwater: true },
+    { id: 'ocean', label: 'Coral Reef Pearl (Aquatic Only!)', biome: 'Vibrant Coral Reef', x: 205, z: 24, underwater: true },
+    { id: 'shipwreck', label: 'Sunken Pirate Crown (Shipwreck Lagoon!)', biome: 'Shipwreck Lagoon', x: 310, z: 440, underwater: true },
+    { id: 'abyss', label: 'Abyssal Star Pearl (Bioluminescent Abyss!)', biome: 'Bioluminescent Abyss', x: 440, z: 30, underwater: true },
+    { id: 'volcano', label: 'Volcanic Magma Core', biome: 'Volcanic Caldera', x: -375, z: -380, underwater: false },
+    { id: 'jungle', label: 'Jungle Temple Idol', biome: 'Tropical Rainforest', x: -410, z: -42, underwater: false },
+    { id: 'mushroom', label: 'Glowing Spore Crown', biome: 'Mushroom Highlands', x: -105, z: -380, underwater: false },
+    { id: 'savanna', label: 'Savanna Sun Relic', biome: 'Golden Savanna', x: -390, z: 340, underwater: false },
+    { id: 'sakura', label: 'Sakura Blossom Charm', biome: 'Cherry Blossom Valley', x: -50, z: 438, underwater: false },
+    { id: 'crystal', label: 'Crystal Peak Prism', biome: 'Crystal Cavern Peaks', x: 85, z: -390, underwater: false },
   ];
 
   const tokenMat = new THREE.MeshStandardMaterial({
@@ -1617,10 +2130,13 @@ export function createWorld(scene, skyScene = scene) {
     waterTex.offset.x = elapsed * 0.035;
     waterTex.offset.y = Math.sin(elapsed * 0.35) * 0.08;
 
+    // Keep sky dome centered on player across the massive 10x world!
+    skyDome.position.set(playerPos.x, 0, playerPos.z);
+
     // Gentle cloud drift
     cloudGroup.rotation.y = elapsed * 0.004;
 
-    // Smart house roof cutaway so you can see all 4 rooms clearly when inside!
+    // Smart house & Main-World Pet Adoption Center roof cutaways!
     const insideHouse =
       playerPos.x >= -14.8 &&
       playerPos.x <= 14.8 &&
@@ -1628,6 +2144,9 @@ export function createWorld(scene, skyScene = scene) {
       playerPos.z <= 8.8 &&
       playerPos.y < 5.6;
     houseRoofGroup.visible = !insideHouse;
+
+    const insideAdopt = isInsideMainAdoption(playerPos.x, playerPos.z) && playerPos.y < 5.6;
+    mainAdoptionRoof.visible = !insideAdopt;
 
     // Underwater fish swimming circles
     for (const f of dynamicFish) {
@@ -1694,9 +2213,9 @@ export function createWorld(scene, skyScene = scene) {
     portalMat.opacity = unlocked ? 0.55 + Math.sin(elapsed * 4) * 0.16 : 0.12;
     beaconBeam.material.opacity = unlocked ? 0.3 + Math.sin(elapsed * 3) * 0.08 : 0.0;
 
-    // Snowflakes follow player when inside Snow Places or above-water Frozen Arctic Sea!
+    // Snowflakes follow player in Snow Places, Crystal Cavern Peaks, or above-water Frozen Arctic Sea!
     const curBiome = getBiomeAt(playerPos.x, playerPos.z);
-    const inSnow = (curBiome === 'snow' || (curBiome === 'ocean_arctic' && playerPos.y > WATER_LEVEL - 0.1)) && !isBurrowed;
+    const inSnow = (curBiome === 'snow' || curBiome === 'crystal' || (curBiome === 'ocean_arctic' && playerPos.y > WATER_LEVEL - 0.1)) && !isBurrowed;
     snowPoints.visible = inSnow;
     if (inSnow) {
       snowPoints.position.set(playerPos.x, Math.max(0, playerPos.y - 2), playerPos.z);
@@ -1713,6 +2232,39 @@ export function createWorld(scene, skyScene = scene) {
     burrowChamber.visible = isBurrowed;
     if (isBurrowed) {
       burrowChamber.position.set(playerPos.x, playerPos.y, playerPos.z);
+    }
+  }
+
+  function updateMainAdoptionAdopters(dt, elapsed, playerPos, playerHidden, timeFrozen, onAdopted) {
+    if (timeFrozen) return;
+    for (const ad of mainAdoptionAdopters) {
+      ad.heart.rotation.y = elapsed * 2.4;
+      if (ad.cooldown > 0) ad.cooldown -= dt;
+      if (ad.stunTimer > 0) {
+        ad.stunTimer -= dt;
+        continue;
+      }
+      const inCenter = isInsideMainAdoption(playerPos.x, playerPos.z) && !playerHidden;
+      const goal = inCenter && Math.hypot(playerPos.x - ad.pos.x, playerPos.z - ad.pos.z) < 16 ? playerPos : ad.waypoints[ad.wpIndex];
+      const dx = goal.x - ad.pos.x;
+      const dz = goal.z - ad.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1.2) {
+        const spd = inCenter ? 4.8 : 2.8;
+        ad.pos.x = THREE.MathUtils.clamp(ad.pos.x + (dx / dist) * spd * dt, ADOPTION_BOUNDS.minX + 1.4, ADOPTION_BOUNDS.maxX - 1.4);
+        ad.pos.z = THREE.MathUtils.clamp(ad.pos.z + (dz / dist) * spd * dt, ADOPTION_BOUNDS.minZ + 1.4, ADOPTION_BOUNDS.maxZ - 1.4);
+        ad.mesh.rotation.y = Math.atan2(dx, dz);
+        const sw = Math.sin(elapsed * 7) * 0.45;
+        ad.legs[0].rotation.x = sw;
+        ad.legs[1].rotation.x = -sw;
+      } else if (!inCenter) {
+        ad.wpIndex = (ad.wpIndex + 1) % ad.waypoints.length;
+      }
+      ad.mesh.position.copy(ad.pos);
+      if (inCenter && ad.cooldown <= 0 && Math.hypot(playerPos.x - ad.pos.x, playerPos.z - ad.pos.z) < 2.15) {
+        ad.cooldown = 6.0;
+        if (onAdopted) onAdopted(ad);
+      }
     }
   }
 
@@ -1743,7 +2295,6 @@ export function createWorld(scene, skyScene = scene) {
           pos.x += (dx / dist) * push;
           pos.z += (dz / dist) * push;
         } else {
-          // Inside box: push out along shortest axis
           const dl = Math.abs(pos.x - box.minX);
           const dr = Math.abs(box.maxX - pos.x);
           const dt = Math.abs(pos.z - box.minZ);
@@ -1763,6 +2314,10 @@ export function createWorld(scene, skyScene = scene) {
     tokens,
     sanctuaryPos,
     cottages,
+    mainAdoptionAdopters,
+    setMainAdoptionKennelOpen,
+    isMainAdoptionKennelOpen: () => mainAdoptionKennelOpen,
+    updateMainAdoptionAdopters,
     spawnBurrowMound,
     resolveCollisions,
     update,

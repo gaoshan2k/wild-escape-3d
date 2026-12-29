@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANIMALS, getAnimalSpec, buildAnimalModel, animateAnimal } from './animals.js';
-import { createWorld, WATER_LEVEL, getBiomeLabel, isOceanBiome } from './world.js';
+import { createWorld, WATER_LEVEL, getBiomeLabel, isOceanBiome, ADOPTION_BOUNDS, isInsideMainAdoption } from './world.js';
 import { createZooPreyAndSky, ZOO_BOUNDS, isInsideZoo, isInsideEnclosure } from './zoo_and_prey.js';
 import { createCityServer, SHELTER_BOUNDS, isInsideShelter } from './city_server.js';
 import { createNPCManager } from './owners.js';
@@ -28,9 +28,9 @@ export class WildEscapeGame {
     this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0042);
+    this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0020);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 520);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 1250);
 
     // Lighting rig
     this.hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x5c6e46, 0.85);
@@ -104,7 +104,11 @@ export class WildEscapeGame {
     this.stunnedCount = 0;
     this.escapedZooCount = 0;
     this.wasInZoo = false;
+    this.hasEscapedZoo = false;
     this.wasInShelter = false;
+    this.wasInMainAdoption = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.freeRoamAfterWin = false;
 
     // Timers & Abilities
@@ -247,11 +251,15 @@ export class WildEscapeGame {
     this.camYaw = 0.25;
     this.camPitch = 0.34;
     this.wasInZoo = false;
+    this.hasEscapedZoo = false;
     this.wasInShelter = false;
+    this.wasInMainAdoption = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.isCrouching = false;
     this.zooRagdollCompleted = false;
 
-    this.ui.onToast(`🐾 You're inside your Owner's House! Watch out for Owners, Dart Zookeepers, Brown-Uniform Hunters & water (5s drown for land animals)!`, 'info');
+    this.ui.onToast(`🐾 Escaping your Owner's House! Watch out for Mom (she won't let go unless you Freeze Time!), 2 Brown-Uniform Hunters & 17 huge biomes!`, 'info');
     this.ui.onModeChanged('playing');
   }
 
@@ -260,8 +268,8 @@ export class WildEscapeGame {
   }
 
   /**
-   * Switches between the Wildlands Server (House, Forest, Snow, Desert, Ocean, Zoo)
-   * and the completely separate Big City Server (Skyscrapers, Downtown Avenues, Pet Shelter)!
+   * Switches between the Wildlands Server (House, Expanded Town, Connected Pet Adoption, 17 Biomes, Max-Sec Zoo)
+   * and the completely separate 4x Bigger Big City Server!
    */
   switchServer(targetServer, customPos = null, silent = false) {
     this.activeServer = targetServer;
@@ -273,6 +281,8 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.drownTimer = 0;
 
     if (this.nestMesh) {
@@ -328,7 +338,7 @@ export class WildEscapeGame {
   // CORE ACTIONS: ATTACK, SPECIAL, HAMSTER COSMIC POWERS, BURROW, DIVE
   // =========================================================================
   triggerAttack() {
-    if (this.mode !== 'playing' || this.attackCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.attackCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
 
     this.attackCooldown = this.spec.attackCooldown;
     this.attackAnimTimer = 0.45;
@@ -411,14 +421,13 @@ export class WildEscapeGame {
       this.spec.id === 'snake' || this.spec.id === 'owl' || this.spec.id === 'bat' || this.spec.id === 'hedgehog' ? 5.5 :
       4.2;
     const hitCount = this.npcManager.stunNearby(strikePos, radius, stunDur);
-    // Also stun Pet Shelter Adopters if in City Server!
+    // Also stun Pet Shelter / Main Adoption Adopters!
     let adopterHits = 0;
-    if (this.activeServer === 'city') {
-      for (const ad of this.cityServer.adopters) {
-        if (Math.hypot(ad.pos.x - strikePos.x, ad.pos.z - strikePos.z) <= radius) {
-          ad.stunTimer = Math.max(ad.stunTimer, stunDur);
-          adopterHits++;
-        }
+    const activeAdopters = this.activeServer === 'city' ? this.cityServer.adopters : this.world.mainAdoptionAdopters;
+    for (const ad of activeAdopters) {
+      if (Math.hypot(ad.pos.x - strikePos.x, ad.pos.z - strikePos.z) <= radius) {
+        ad.stunTimer = Math.max(ad.stunTimer, stunDur);
+        adopterHits++;
       }
     }
     const zooAnimalHits = this.activeServer === 'wildlands' ? this.zoo.stunZooAnimals(strikePos, radius, stunDur) : 0;
@@ -430,7 +439,8 @@ export class WildEscapeGame {
       );
     }
 
-    // Smash open the Reinforced Zoo Inner Gate (2 hits) & Heavy Outer Exit Gate (3 hits), OR Pet Shelter Kennel Gate!
+    // Smash open the Reinforced Zoo Inner Gate (2 hits) & Heavy Outer Exit Gate (3 hits),
+    // Connected Main-World Pet Adoption Kennel, OR Big City Pet Shelter Kennel!
     if (this.activeServer === 'wildlands') {
       const gateRes = this.zoo.damageGates(this.playerPos, 5.5);
       if (gateRes) {
@@ -450,6 +460,11 @@ export class WildEscapeGame {
           );
         }
       }
+      if (!this.world.isMainAdoptionKennelOpen() && Math.hypot(this.playerPos.x + 94, this.playerPos.z - 53) < 5.5) {
+        this.world.setMainAdoptionKennelOpen(true);
+        this.spawnParticles(new THREE.Vector3(-94, 1.4, 53), 0xd99b38, 20, 6);
+        this.ui.onToast('🔓 Smashed open the Pet Adoption Kennel! Sprint right out the North door into the Main World!', 'success');
+      }
     }
     if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
       this.cityServer.setKennelOpen(true);
@@ -460,14 +475,29 @@ export class WildEscapeGame {
     this.tryCatchPrey(strikePos, radius * 0.72);
   }
 
-  // === COSMIC HAMSTER EXCLUSIVE SUPER-POWERS (Stop Time, Fire, Water, Freeze!) ===
+  // === TIME FREEZE (15 of 19 animals can Freeze Time! Also breaks you free if Mom grabbed you!) ===
   triggerTimeStop() {
-    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    if (this.mode !== 'playing') return;
+    if (!this.spec.canFreezeTime) {
+      this.ui.onToast(`🚫 ${this.spec.name} cannot Freeze Time! (Most animals — 15 of 19 — have Freeze Time!)`, 'warn');
+      return;
+    }
+    if (this.hamsterPowerCooldown > 0) return;
+
     this.timeStopTimer = 7.0;
-    this.hamsterPowerCooldown = 2.0;
+    this.hamsterPowerCooldown = 2.5;
     sound.playSpecial();
-    this.spawnShockwave(this.playerPos, 28, 0x6ef7ff);
-    this.ui.onToast('⏱️ HAMSTER TIME STOP (7s)!! Everything in the world is frozen solid!', 'success');
+    this.spawnShockwave(this.playerPos, 30, 0x6ef7ff);
+
+    if (this.momGrabbed) {
+      this.momGrabbed = false;
+      this.momRef = null;
+      this.invulnTimer = 3.5;
+      this.playerVel.set(Math.sin(this.playerYaw) * 10, 5.5, Math.cos(this.playerYaw) * 10);
+      this.ui.onToast('⏱️ TIME FROZEN (7s)!! You broke free from Mom\'s grip — RUN!!', 'success');
+    } else {
+      this.ui.onToast(`⏱️ TIME FROZEN (7s)!! ${this.spec.name} stopped the whole world!`, 'success');
+    }
   }
 
   triggerHamsterFire() {
@@ -581,6 +611,10 @@ export class WildEscapeGame {
 
   triggerSpecial() {
     if (this.mode !== 'playing' || this.specialCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.momGrabbed) {
+      this.ui.onToast(this.spec.canFreezeTime ? '👩 Mom has you tight! Only Freeze Time (T) can break free!' : '👩 Mom grabbed you! You cannot get out!', 'warn');
+      return;
+    }
 
     if (this.spec.id === 'otter') {
       const depth = this.getActiveWorld().getWaterDepthAt(this.playerPos.x, this.playerPos.z);
@@ -762,11 +796,11 @@ export class WildEscapeGame {
    * Stealth Crouch — press C or the Crouch button to duck low so Zookeepers, Owners & Hunters won't notice you!
    */
   toggleCrouch(forceOff = false) {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
     if (this.isCrouching || forceOff) {
       if (!this.isCrouching) return;
       this.isCrouching = false;
-      if (!forceOff) this.ui.onToast('🐾 Stood back up! Guards can spot you again.', 'info');
+      if (!forceOff) this.ui.onToast('🐾 Stood back up! Spotlights & guards can see you again.', 'info');
       return;
     }
     if (this.isBurrowed || this.isUnderwater || this.isFlying) {
@@ -774,14 +808,14 @@ export class WildEscapeGame {
       return;
     }
     this.isCrouching = true;
-    this.ui.onToast('🤫 Crouching low! Zookeepers, Owners & Hunters won\'t notice you!', 'success');
+    this.ui.onToast('🤫 Crouching low! Spotlights, Zookeepers, Owners & Hunters won\'t see or capture you!', 'success');
   }
 
   /**
    * Burrow underground — ONLY land animals can burrow! Stay underground as long as you want!
    */
   toggleBurrow(forceSurface = false) {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
 
     const activeWorld = this.getActiveWorld();
 
@@ -832,7 +866,7 @@ export class WildEscapeGame {
    * Underwater Diving — ONLY aquatic animals (Otter, Seal, Snakes, Python) + Cosmic Hamster!
    */
   toggleUnderwaterDive() {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
 
     if (!this.spec.canDiveUnderwater) {
       this.ui.onToast(`🚫 Only aquatic animals (Otter, Seal, Snakes, Python) & Cosmic Hamster can go underwater!`, 'warn');
@@ -873,7 +907,7 @@ export class WildEscapeGame {
   }
 
   triggerJump() {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
     if (this.spec.canFly) {
       this.isFlying = true;
       this.isGrounded = false;
@@ -887,7 +921,7 @@ export class WildEscapeGame {
   }
 
   buildOrHatchNest() {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
 
     if (this.isBurrowed || this.isUnderwater) {
       this.ui.onToast('🌿 Return to dry ground above surface to build a Nest or hatch Babies!', 'warn');
@@ -988,19 +1022,68 @@ export class WildEscapeGame {
       spec: this.spec,
       pos: spawnPos,
       yaw: this.playerYaw,
+      ragdollTimer: 0,
+      followMode: 'follow', // Babies don't always follow you — they also explore independently!
+      modeTimer: 7 + Math.random() * 8,
+      roamTarget: spawnPos.clone(),
     });
 
     sound.playVictory();
     this.spawnParticles(spawnPos, 0xff85c8, 24, 5.5);
-    this.ui.onToast(`🐣 A baby ${this.spec.name} was born! (${this.babies.length}/5) They'll follow you on your escape!`, 'success');
+    this.ui.onToast(`🐣 A baby ${this.spec.name} was born! (${this.babies.length}/5) They'll explore with you — and wander on their own too!`, 'success');
   }
 
-  updateBabies(dt) {
+  updateBabies(dt, timeFrozen = false) {
     const activeWorld = this.getActiveWorld();
     for (let i = 0; i < this.babies.length; i++) {
       const b = this.babies[i];
+
+      // If hit by a Zookeeper dart, baby lies ragdolled right where shot for 60 seconds!
+      if (b.ragdollTimer > 0) {
+        if (!timeFrozen) b.ragdollTimer = Math.max(0, b.ragdollTimer - dt);
+        const gy = activeWorld.getTerrainHeight(b.pos.x, b.pos.z);
+        b.pos.y = Math.max(gy, WATER_LEVEL);
+        b.rig.root.position.copy(b.pos);
+        animateAnimal(b.rig, {
+          time: this.elapsed + i,
+          speedRatio: 0,
+          isGrounded: true,
+          isFlying: false,
+          isUnderwater: false,
+          isBurrowed: false,
+          attackTimer: 0,
+          specialTimer: 0,
+          ragdollTimer: b.ragdollTimer,
+          animalId: b.animalId,
+        });
+        continue;
+      }
+
+      if (timeFrozen) continue;
+
+      // Babies don't always follow you! Alternate between following and wandering off independently!
+      b.modeTimer -= dt;
+      if (b.modeTimer <= 0) {
+        if (b.followMode === 'follow') {
+          b.followMode = 'roam';
+          b.modeTimer = 6 + Math.random() * 8;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 8 + Math.random() * 14;
+          b.roamTarget = new THREE.Vector3(b.pos.x + Math.cos(ang) * rad, b.pos.y, b.pos.z + Math.sin(ang) * rad);
+        } else {
+          b.followMode = 'follow';
+          b.modeTimer = 8 + Math.random() * 8;
+        }
+      }
+
       let targetPos;
-      if ((this.isBurrowed || (this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z))) && this.nestPos && this.nestServer === this.activeServer) {
+      if (b.followMode === 'roam' && b.roamTarget) {
+        targetPos = b.roamTarget;
+        if (Math.hypot(targetPos.x - b.pos.x, targetPos.z - b.pos.z) < 2.0) {
+          const ang = Math.random() * Math.PI * 2;
+          b.roamTarget.set(b.pos.x + Math.cos(ang) * 10, b.pos.y, b.pos.z + Math.sin(ang) * 10);
+        }
+      } else if ((this.isBurrowed || (this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z))) && this.nestPos && this.nestServer === this.activeServer) {
         const a = (i / Math.max(1, this.babies.length)) * Math.PI * 2;
         targetPos = this.nestPos.clone().add(new THREE.Vector3(Math.cos(a) * 0.9, 0.1, Math.sin(a) * 0.9));
       } else if (i === 0) {
@@ -1012,11 +1095,12 @@ export class WildEscapeGame {
       const dx = targetPos.x - b.pos.x;
       const dz = targetPos.z - b.pos.z;
       const dist = Math.hypot(dx, dz);
-      const followGap = i === 0 ? 2.1 : 1.5;
+      const followGap = b.followMode === 'roam' ? 1.2 : i === 0 ? 2.1 : 1.5;
       let speedRatio = 0;
 
       if (dist > followGap) {
-        const step = Math.min(dist - followGap, (b.spec.speed * 1.05 + dist * 0.35) * dt);
+        const spd = b.followMode === 'roam' ? b.spec.speed * 0.52 : b.spec.speed * 1.05 + dist * 0.25;
+        const step = Math.min(dist - followGap, spd * dt);
         b.pos.x += (dx / dist) * step;
         b.pos.z += (dz / dist) * step;
         const targetYaw = Math.atan2(dx, dz);
@@ -1024,12 +1108,12 @@ export class WildEscapeGame {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         b.yaw += diff * Math.min(1, 10 * dt);
-        speedRatio = 0.95;
+        speedRatio = b.followMode === 'roam' ? 0.55 : 0.95;
       }
 
       const gy = activeWorld.getTerrainHeight(b.pos.x, b.pos.z);
-      const babyUnderwater = this.isUnderwater && b.spec.canDiveUnderwater;
-      const babyFlying = this.isFlying && b.spec.canFly;
+      const babyUnderwater = this.isUnderwater && b.spec.canDiveUnderwater && b.followMode === 'follow';
+      const babyFlying = this.isFlying && b.spec.canFly && b.followMode === 'follow';
       const targetY = babyFlying
         ? Math.max(gy + 0.5, this.playerPos.y - 0.3 + Math.sin(this.elapsed * 3 + i) * 0.35)
         : babyUnderwater
@@ -1056,7 +1140,7 @@ export class WildEscapeGame {
   }
 
   // =========================================================================
-  // CAPTURE, DROWNING, HUNTER NET -> PET SHELTER -> ADOPTION & ZOO RAGDOLL!
+  // CAPTURE, DROWNING, HUNTER NET -> CONNECTED PET ADOPTION & ZOO RAGDOLL!
   // =========================================================================
   triggerTranquilizedToZoo(reason = 'dart') {
     if (this.blackoutTimer > 0) return;
@@ -1064,6 +1148,8 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.drownTimer = 0;
     this.ragdollTimer = this.zooRagdollCompleted ? 0 : 2.6;
     this.blackoutTimer = 2.6;
@@ -1092,6 +1178,8 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.drownTimer = 0;
     this.ragdollTimer = 3.2;
     this.blackoutTimer = 2.9;
@@ -1103,7 +1191,7 @@ export class WildEscapeGame {
     this.ui.onBlackout(
       true,
       '🕸️ CAUGHT IN THE HUNTER\'S NET!',
-      `${hunter.name} (Brown Uniform) trapped you in a net and drove you far away to the Big City Pet Shelter...`
+      `${hunter.name} trapped you in a net and brought you to the Town Pet Adoption Center (connected to the Main World)...`
     );
   }
 
@@ -1113,6 +1201,8 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.drownTimer = 0;
     this.blackoutTimer = 2.5;
     this.blackoutAction = 'adopted';
@@ -1120,7 +1210,7 @@ export class WildEscapeGame {
     this.ui.onBlackout(
       true,
       `💖 ADOPTED BY ${adopter.name.toUpperCase()}!`,
-      'Someone adopted you from the Pet Shelter and brought you to a house... Try to escape all over again!'
+      'Someone adopted you from the Pet Adoption Center and brought you to a house... Try to escape all over again!'
     );
   }
 
@@ -1130,6 +1220,8 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
     this.drownTimer = 0;
     this.blackoutTimer = 2.2;
     this.blackoutAction = 'drown';
@@ -1155,19 +1247,35 @@ export class WildEscapeGame {
       this.playerVel.set((Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4);
       this.zoo.setEnclosureGateOpen(false);
       this.wasInZoo = true;
+
+      // Any tranquilized Packmates or Babies are ALSO brought into the Zoo with you!
+      const movedPack = this.packManager.moveTranquilizedToZoo(ZOO_BOUNDS.dropPos);
+      let movedBabies = 0;
+      this.babies.forEach((b, idx) => {
+        if (b.ragdollTimer > 0) {
+          b.pos.set(ZOO_BOUNDS.dropPos.x + (idx - 1) * 1.4, gy + 0.3, ZOO_BOUNDS.dropPos.z + 2.2);
+          b.rig.root.position.copy(b.pos);
+          movedBabies++;
+        }
+      });
+      const compNote = movedPack + movedBabies > 0 ? ` (${movedPack + movedBabies} tranquilized companion${movedPack + movedBabies > 1 ? 's' : ''} are here in the zoo with you!)` : '';
+
       if (this.zooRagdollCompleted) {
         this.ragdollTimer = 0;
-        this.ui.onToast('🦁 Woke up on your feet in the CITY ZOO (no more ragdoll)! Zookeepers won\'t shoot inside — Crouch (C) when you walk out!', 'info');
+        this.ui.onToast(`🦁 Woke up on your feet in the CITY ZOO (no more ragdoll)! Zookeepers won't shoot inside — Crouch (C) when you walk out!${compNote}`, 'info');
       } else {
         this.ragdollTimer = 5.0;
-        this.ui.onToast('🦁 Woke up in the CITY ZOO as a ragdoll for 5s! Zookeepers won\'t shoot inside the zoo — Crouch (C) to sneak out!', 'warn');
+        this.ui.onToast(`🦁 Woke up in the CITY ZOO as a ragdoll for 5s! Zookeepers won't shoot inside — Crouch (C) to sneak out!${compNote}`, 'warn');
       }
     } else if (act === 'shelter') {
-      this.switchServer('city', SHELTER_BOUNDS.kennelPos.clone(), true);
-      this.cityServer.setKennelOpen(false);
-      this.wasInShelter = true;
+      // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
+      if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
+      this.playerPos.copy(ADOPTION_BOUNDS.kennelPos);
+      this.playerVel.set(0, 0, 0);
+      this.world.setMainAdoptionKennelOpen(false);
+      this.wasInMainAdoption = true;
       this.ragdollTimer = 0.8;
-      this.ui.onToast('🏥 You ended up in the BIG CITY PET SHELTER! Attack the kennel door & escape before Adopters adopt you!', 'warn');
+      this.ui.onToast('🏥 You are in the Town PET ADOPTION CENTER (connected to the Main World)! Break the kennel & escape out the North door!', 'warn');
     } else if (act === 'adopted') {
       this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.24, 5.2), true);
       this.hearts = this.maxHearts;
@@ -1318,15 +1426,26 @@ export class WildEscapeGame {
       (za) => this.ui.onSpeech(`⚠️ Territorial Zoo ${za.spec.name} spotted you in ${za.habitat.name}!`)
     );
 
+    const playerHiddenFromAdopters = this.isBurrowed || this.isUnderwater || this.isCrouching || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed;
+    if (isWildlands && this.mode === 'playing') {
+      this.world.updateMainAdoptionAdopters(
+        dt,
+        this.elapsed,
+        this.playerPos,
+        playerHiddenFromAdopters,
+        timeFrozen,
+        (adopter) => this.triggerAdoptedByHuman(adopter)
+      );
+    }
+
     if (!isWildlands && this.mode === 'playing') {
-      const hidden = this.isBurrowed || this.isUnderwater || this.isCrouching || this.ragdollTimer > 0 || this.blackoutTimer > 0;
       this.cityServer.update(
         dt,
         this.elapsed,
         this.playerPos,
         envState.nightFactor,
         timeFrozen,
-        hidden,
+        playerHiddenFromAdopters,
         (adopter) => this.triggerAdoptedByHuman(adopter),
         (msg) => this.ui.onSpeech(msg)
       );
@@ -1348,7 +1467,6 @@ export class WildEscapeGame {
         this.scene.fog.color.setHex(0x091d3b);
         this.scene.fog.density = 0.038;
       } else {
-        // Vibrant Coral Reef bright crystal turquoise
         this.scene.fog.color.setHex(0x158ca8);
         this.scene.fog.density = 0.026;
       }
@@ -1357,10 +1475,10 @@ export class WildEscapeGame {
       this.scene.fog.density = 0.065;
     } else if (timeFrozen) {
       this.scene.fog.color.setHex(0x4a7ea8);
-      this.scene.fog.density = 0.008;
+      this.scene.fog.density = 0.0055;
     } else {
       this.scene.fog.color.copy(envState.fogColor);
-      this.scene.fog.density = 0.0042;
+      this.scene.fog.density = 0.0020;
     }
 
     if (this.mode === 'select') {
@@ -1414,7 +1532,11 @@ export class WildEscapeGame {
           : '🏙️ Big City Server';
       } else {
         const biome = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
-        biomeLabel = isInsideZoo(this.playerPos.x, this.playerPos.z) ? '🦁 City Zoo' : getBiomeLabel(biome);
+        biomeLabel = isInsideZoo(this.playerPos.x, this.playerPos.z)
+          ? '🦁 Max-Sec City Zoo'
+          : isInsideMainAdoption(this.playerPos.x, this.playerPos.z)
+          ? '🏥 Town Pet Adoption Center'
+          : getBiomeLabel(biome);
       }
 
       const hudState = {
@@ -1440,6 +1562,9 @@ export class WildEscapeGame {
         isUnderwater: this.isUnderwater,
         isFlying: this.isFlying,
         isCrouching: this.isCrouching,
+        momGrabbed: this.momGrabbed,
+        canFreezeTime: !!this.spec.canFreezeTime,
+        timeFreezeCd: this.hamsterPowerCooldown,
         isRagdoll: this.ragdollTimer > 0,
         ragdollTimer: this.ragdollTimer,
         drownTimer: this.drownTimer,
@@ -1547,7 +1672,7 @@ export class WildEscapeGame {
       const b = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
       if (isOceanBiome(b) || b === 'beach') {
         zoneId = 'ocean';
-      } else if (b === 'house' || b === 'neighborhood' || b === 'forest' || b === 'snow' || b === 'desert') {
+      } else if (CONQUEST_ZONES.some((z) => z.id === b)) {
         zoneId = b;
       } else {
         zoneId = 'neighborhood';
@@ -1613,7 +1738,7 @@ export class WildEscapeGame {
 
     let moveX = 0;
     let moveZ = 0;
-    if (this.ragdollTimer <= 0 && this.blackoutTimer <= 0 && !this.packOpen) {
+    if (this.ragdollTimer <= 0 && this.blackoutTimer <= 0 && !this.packOpen && !this.momGrabbed) {
       if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
       if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
       if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
@@ -1750,8 +1875,19 @@ export class WildEscapeGame {
       }
     }
 
+    // If Owner (Mom) grabbed you, you are trapped tightly in her hands and CANNOT get out unless you Freeze Time!
+    if (this.momGrabbed && this.momRef) {
+      const mYaw = this.momRef.yaw || 0;
+      this.playerPos.set(
+        this.momRef.pos.x + Math.sin(mYaw) * 0.95,
+        this.momRef.pos.y + 1.18,
+        this.momRef.pos.z + Math.cos(mYaw) * 0.95
+      );
+      this.playerVel.set(0, 0, 0);
+    }
+
     // Animate adorable 3D Baby Animals & Loyal 3D Animal Pack (0 friendly-fire damage!)
-    this.updateBabies(dt);
+    this.updateBabies(dt, timeFrozen);
     this.packManager.update(dt, this.elapsed, {
       playerPos: this.playerPos,
       playerYaw: this.playerYaw,
@@ -1761,7 +1897,7 @@ export class WildEscapeGame {
       activeServer: this.activeServer,
       activeWorld,
       npcs: this.npcManager.npcs,
-      adopters: this.cityServer.adopters,
+      adopters: this.activeServer === 'city' ? this.cityServer.adopters : this.world.mainAdoptionAdopters,
       timeFrozen,
       onPackAttackEnemy: (member, enemy) => {
         this.spawnParticles(enemy.pos, 0xffe066, 12, 4.5);
@@ -1770,44 +1906,55 @@ export class WildEscapeGame {
         this.ui.onSpeech(`🐺 Packmate ${member.spec.name} stunned ${enemy.name || 'guard'}!`);
       },
       onFriendlyFireShield: (member) => {
-        // Pack member attack deals ZERO damage to you!
         this.spawnParticles(this.playerPos, 0x63f5be, 8, 3.2);
         this.ui.onSpeech(`🛡️ ${member.spec.name} (Pack Member) swiped nearby — 0 damage taken!`);
       },
     });
 
-    // Check Escape from City Zoo (Wildlands) or Pet Shelter (Big City)!
-    if (this.activeServer === 'wildlands' && this.wasInZoo && !isInsideZoo(this.playerPos.x, this.playerPos.z)) {
+    // Track entering & escaping the City Zoo (Wildlands) or Pet Adoption Center / Pet Shelter!
+    const playerInZoo = this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z);
+    if (playerInZoo) {
+      this.wasInZoo = true;
+    } else if (this.activeServer === 'wildlands' && this.wasInZoo) {
       this.wasInZoo = false;
+      this.hasEscapedZoo = true;
       this.escapedZooCount++;
-      this.ui.onToast('🎉 YOU ESCAPED THE CITY ZOO!! Run free across the biomes!', 'success');
+      this.ui.onToast('🎉 YOU ESCAPED THE CITY ZOO!! Watch out — the 2 Zoo Guards & 2 Searchers will now shoot darts unless you Crouch (C)!', 'success');
+      sound.playToken();
+    }
+    if (this.activeServer === 'wildlands' && this.wasInMainAdoption && !isInsideMainAdoption(this.playerPos.x, this.playerPos.z)) {
+      this.wasInMainAdoption = false;
+      this.ui.onToast('🎉 YOU ESCAPED THE PET ADOPTION CENTER RIGHT INTO THE MAIN WORLD!!', 'success');
       sound.playToken();
     }
     if (this.activeServer === 'city' && this.wasInShelter && !isInsideShelter(this.playerPos.x, this.playerPos.z)) {
       this.wasInShelter = false;
-      this.ui.onToast('🎉 YOU ESCAPED THE PET SHELTER!! Explore the Big City or switch back to Wildlands!', 'success');
+      this.ui.onToast('🎉 YOU ESCAPED THE BIG CITY PET SHELTER!! Explore the 4x Bigger City or switch back to Wildlands!', 'success');
       sound.playToken();
     }
 
-    // Check Zoo Spotlight Capture!
-    if (this.activeServer === 'wildlands' && envState.spottedBySpotlight && this.spotlightLockout <= 0 && this.blackoutTimer <= 0) {
+    // Check Zoo Spotlight Capture (never triggers while crouching!)
+    if (this.activeServer === 'wildlands' && envState.spottedBySpotlight && !this.isCrouching && this.spotlightLockout <= 0 && this.blackoutTimer <= 0) {
       this.triggerTranquilizedToZoo('spotlight');
     }
 
-    // Update Owners, Dart-Shooting Zookeepers & Brown-Uniform Hunters!
+    // Update Owners, 4 Zookeepers (2 Guards + 2 Searchers), & ONLY 2 Brown-Uniform Hunters!
     const stealthFactor =
       this.spec.id === 'cat' && this.specialActiveTimer > 0 ? 0.24 :
       (this.spec.id === 'owl' || this.spec.id === 'bat') && this.specialActiveTimer > 0 ? 0.3 :
       1.0;
     const owlSlowFactor = this.spec.id === 'owl' && this.specialActiveTimer > 0 ? 0.45 : 1.0;
 
-    const playerInZoo = this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z);
     this.npcManager.update(dt, this.elapsed, {
       playerPos: this.playerPos,
       playerBurrowed: this.isBurrowed,
       playerUnderwater: this.isUnderwater,
       playerCrouching: this.isCrouching,
       playerInZoo,
+      hasEscapedZoo: this.hasEscapedZoo,
+      momHoldingPlayer: this.momGrabbed,
+      packMembers: this.packManager.members,
+      babies: this.babies,
       stealthFactor,
       owlSlowFactor,
       decoyPos: this.decoyPos,
@@ -1819,12 +1966,39 @@ export class WildEscapeGame {
         if (this.invulnTimer > 0) return;
         this.triggerTranquilizedToZoo('dart');
       },
+      onPackmateDartHit: (member) => {
+        sound.playTranquilized();
+        this.spawnParticles(member.pos, 0x2df2d0, 14, 4);
+        this.ui.onToast(`💉 Packmate ${member.spec.name} got hit by a tranquilizer dart! Ragdolled right there for 1 minute!`, 'warn');
+      },
+      onBabyDartHit: (baby) => {
+        sound.playTranquilized();
+        this.spawnParticles(baby.pos, 0x2df2d0, 12, 3.5);
+        this.ui.onToast(`💉 Baby ${baby.spec.name} got hit by a tranquilizer dart! Ragdolled right there for 1 minute!`, 'warn');
+      },
       onHunterCatch: (hunter) => {
         if (this.invulnTimer > 0) return;
         this.triggerHunterCapture(hunter);
       },
       onOwnerCatch: (owner) => {
-        if (this.invulnTimer > 0) return;
+        if (this.invulnTimer > 0 || this.momGrabbed) return;
+        if (owner.name === 'Owner (Mom)') {
+          // If Mom grabs you, you CANNOT get out (unless you Freeze Time)!
+          this.momGrabbed = true;
+          this.momRef = owner;
+          this.isCrouching = false;
+          this.isFlying = false;
+          this.isBurrowed = false;
+          sound.playAlarm();
+          this.spawnParticles(this.playerPos, 0xff6b8a, 18, 4.5);
+          this.ui.onToast(
+            this.spec.canFreezeTime
+              ? '👩 MOM GRABBED YOU! You cannot get out! Press ⏱️ Freeze Time (T) to break free!'
+              : '👩 MOM GRABBED YOU! You cannot get out! (Pick a time-freezing animal or Restart!)',
+            'warn'
+          );
+          return;
+        }
         this.invulnTimer = 2.4;
         this.hearts = Math.max(0, this.hearts - 1);
         sound.playHurt();

@@ -228,123 +228,110 @@ export function createNPCManager(scene, world) {
         new THREE.Vector3(-14, 0, 30),
       ],
     },
-    // Zookeeper 1: Patrolling the Little Streets & Park with a Dart Gun!
+    // ZOO GUARD 1 (1 of 2 Guarding the Zoo Perimeter & North Exit Gate!)
     {
       server: 'wildlands',
       role: 'zookeeper',
-      name: 'Zookeeper Ranger',
-      shirtColor: 0xb8a36c,
-      pantsColor: 0x6b5d3b,
-      hatColor: 0x8f7c4a,
-      speed: 6.5,
-      visionRange: 25,
-      waypoints: [
-        new THREE.Vector3(-34, 0, 26),
-        new THREE.Vector3(34, 0, 26),
-        new THREE.Vector3(34, 0, 46),
-        new THREE.Vector3(-34, 0, 46),
-      ],
-    },
-    // Zookeeper 2: Forest Edge & Snow Path Patrol with a Dart Gun!
-    {
-      server: 'wildlands',
-      role: 'zookeeper',
-      name: 'Zookeeper Tracker',
-      shirtColor: 0xa8945e,
-      pantsColor: 0x5c5033,
-      hatColor: 0x7d6c3f,
-      speed: 6.9,
-      visionRange: 26,
-      waypoints: [
-        new THREE.Vector3(-46, 0, -28),
-        new THREE.Vector3(-10, 0, -45),
-        new THREE.Vector3(34, 0, -42),
-        new THREE.Vector3(12, 0, -24),
-      ],
-    },
-    // Zookeeper 3: Guarding right outside the Expanded Zoo North Exit Gate (won't shoot while you're inside the zoo — shoots if you walk out un-crouched!)
-    {
-      server: 'wildlands',
-      role: 'zookeeper',
-      name: 'Zoo Gate Guard',
+      subRole: 'guard',
+      name: 'Zoo Guard (West)',
       shirtColor: 0x9e8c58,
       pantsColor: 0x4f462e,
       hatColor: 0x736339,
       speed: 6.4,
       visionRange: 26,
       waypoints: [
-        new THREE.Vector3(6, 0, 48),
-        new THREE.Vector3(38, 0, 48),
-        new THREE.Vector3(38, 0, 42),
-        new THREE.Vector3(6, 0, 42),
+        new THREE.Vector3(-4, 0, 48),
+        new THREE.Vector3(20, 0, 48),
+        new THREE.Vector3(20, 0, 42),
+        new THREE.Vector3(-4, 0, 42),
       ],
     },
-    // BROWN-UNIFORM HUNTER 1: Forest & Little Streets Patrol (Capture Net -> Pet Shelter!)
+    // ZOO GUARD 2 (2 of 2 Guarding the Zoo Perimeter & North Exit Gate!)
     {
       server: 'wildlands',
-      role: 'hunter',
-      name: 'Hunter (Brown Uniform)',
-      shirtColor: 0x6b4226,
-      pantsColor: 0x472a16,
-      hatColor: 0x523118,
-      speed: 7.4,
-      visionRange: 24,
-      waypoints: [
-        new THREE.Vector3(-56, 0, -18),
-        new THREE.Vector3(-82, 0, -52),
-        new THREE.Vector3(-42, 0, -68),
-        new THREE.Vector3(-30, 0, -24),
-      ],
-    },
-    // BROWN-UNIFORM HUNTER 2: Desert & Beach Border Patrol (Capture Net -> Pet Shelter!)
-    {
-      server: 'wildlands',
-      role: 'hunter',
-      name: 'Desert Hunter',
-      shirtColor: 0x6e4528,
-      pantsColor: 0x422614,
-      hatColor: 0x54331a,
-      speed: 7.3,
-      visionRange: 25,
-      waypoints: [
-        new THREE.Vector3(-45, 0, 62),
-        new THREE.Vector3(-12, 0, 68),
-        new THREE.Vector3(-22, 0, 102),
-        new THREE.Vector3(-62, 0, 92),
-      ],
-    },
-    // BIG CITY SERVER HUNTER: Patrolling Downtown Avenues outside the Pet Shelter!
-    {
-      server: 'city',
-      role: 'hunter',
-      name: 'City Hunter',
-      shirtColor: 0x6b4226,
-      pantsColor: 0x452814,
-      hatColor: 0x523118,
-      speed: 7.4,
-      visionRange: 25,
-      waypoints: [
-        new THREE.Vector3(-38, 0, 22),
-        new THREE.Vector3(38, 0, 22),
-        new THREE.Vector3(38, 0, 64),
-        new THREE.Vector3(-38, 0, 64),
-      ],
-    },
-    // BIG CITY SERVER ZOOKEEPER: Patrolling North Downtown with Dart Gun!
-    {
-      server: 'city',
       role: 'zookeeper',
-      name: 'City Zookeeper',
+      subRole: 'guard',
+      name: 'Zoo Guard (East)',
+      shirtColor: 0xa8945e,
+      pantsColor: 0x5c5033,
+      hatColor: 0x7d6c3f,
+      speed: 6.4,
+      visionRange: 26,
+      waypoints: [
+        new THREE.Vector3(24, 0, 48),
+        new THREE.Vector3(52, 0, 48),
+        new THREE.Vector3(52, 0, 42),
+        new THREE.Vector3(24, 0, 42),
+      ],
+    },
+    // ZOO SEARCHER 1 (1 of 2 Searching Town & Forest for escaped zoo animals!)
+    {
+      server: 'wildlands',
+      role: 'zookeeper',
+      subRole: 'searcher',
+      name: 'Zoo Animal Searcher 1',
       shirtColor: 0xb8a36c,
       pantsColor: 0x6b5d3b,
       hatColor: 0x8f7c4a,
       speed: 6.6,
-      visionRange: 25,
+      visionRange: 26,
       waypoints: [
-        new THREE.Vector3(-42, 0, -32),
-        new THREE.Vector3(42, 0, -32),
-        new THREE.Vector3(42, 0, -10),
-        new THREE.Vector3(-42, 0, -10),
+        new THREE.Vector3(-75, 0, 26),
+        new THREE.Vector3(65, 0, 26),
+        new THREE.Vector3(65, 0, -28),
+        new THREE.Vector3(-75, 0, -28),
+      ],
+    },
+    // ZOO SEARCHER 2 (2 of 2 Searching Outer Town & Desert for escaped zoo animals!)
+    {
+      server: 'wildlands',
+      role: 'zookeeper',
+      subRole: 'searcher',
+      name: 'Zoo Animal Searcher 2',
+      shirtColor: 0xb09c64,
+      pantsColor: 0x615536,
+      hatColor: 0x857343,
+      speed: 6.8,
+      visionRange: 26,
+      waypoints: [
+        new THREE.Vector3(-90, 0, -55),
+        new THREE.Vector3(75, 0, -55),
+        new THREE.Vector3(95, 0, 55),
+        new THREE.Vector3(-55, 0, 46),
+      ],
+    },
+    // BROWN-UNIFORM HUNTER 1 (ONLY 2 in the whole entire world!)
+    {
+      server: 'wildlands',
+      role: 'hunter',
+      name: 'Hunter 1 (Brown Uniform)',
+      shirtColor: 0x6b4226,
+      pantsColor: 0x472a16,
+      hatColor: 0x523118,
+      speed: 7.3,
+      visionRange: 24,
+      waypoints: [
+        new THREE.Vector3(-125, 0, -24),
+        new THREE.Vector3(-155, 0, -78),
+        new THREE.Vector3(-85, 0, -95),
+        new THREE.Vector3(-75, 0, -30),
+      ],
+    },
+    // BROWN-UNIFORM HUNTER 2 (2 of 2 — ONLY 2 in the whole entire world!)
+    {
+      server: 'wildlands',
+      role: 'hunter',
+      name: 'Hunter 2 (Brown Uniform)',
+      shirtColor: 0x6e4528,
+      pantsColor: 0x422614,
+      hatColor: 0x54331a,
+      speed: 7.3,
+      visionRange: 24,
+      waypoints: [
+        new THREE.Vector3(-115, 0, 88),
+        new THREE.Vector3(-55, 0, 96),
+        new THREE.Vector3(-68, 0, 148),
+        new THREE.Vector3(-135, 0, 128),
       ],
     },
   ];
@@ -472,6 +459,10 @@ export function createNPCManager(scene, world) {
     playerUnderwater,
     playerCrouching = false,
     playerInZoo = false,
+    hasEscapedZoo = false,
+    momHoldingPlayer = false,
+    packMembers = [],
+    babies = [],
     stealthFactor,
     owlSlowFactor,
     decoyPos,
@@ -481,6 +472,8 @@ export function createNPCManager(scene, world) {
     onOwnerCatch,
     onHunterCatch,
     onDartHit,
+    onPackmateDartHit,
+    onBabyDartHit,
     onDartFired,
     onSpeech,
   }) {
@@ -516,15 +509,26 @@ export function createNPCManager(scene, world) {
       npc.rig.body.rotation.x = 0;
       npc.rig.body.rotation.z = 0;
 
+      // If Owner (Mom) is currently holding the player tightly, she stands firm holding you so you cannot get out!
+      if (npc.name === 'Owner (Mom)' && momHoldingPlayer) {
+        npc.rig.arms[0].rotation.x = -1.15;
+        npc.rig.arms[1].rotation.x = -1.15;
+        npc.rig.legs[0].rotation.x = 0;
+        npc.rig.legs[1].rotation.x = 0;
+        npc.rig.alertDot.visible = true;
+        continue;
+      }
+
       // While crouching, burrowed, underwater, or ragdolling, guards won't notice you!
-      // Also, once you are inside the Zoo, Zookeepers will NOT target or shoot you — only once you walk out!
-      const zooSafeFromZookeeper = npc.role === 'zookeeper' && playerInZoo;
-      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper;
+      // Tranquilizer dart zoo people will NOT shoot you unless you have ESCAPED the zoo (and are outside the zoo)!
+      const zooSafeFromZookeeper = npc.role === 'zookeeper' && (playerInZoo || !hasEscapedZoo);
+      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || momHoldingPlayer;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
       const effectiveVision = npc.visionRange * stealthFactor;
       const tooHigh = playerPos.y > npc.pos.y + 13;
 
       let targetPos = null;
+      let companionTarget = null;
       if (decoyPos && Math.hypot(decoyPos.x - npc.pos.x, decoyPos.z - npc.pos.z) < 28) {
         targetPos = decoyPos;
         npc.alerted = true;
@@ -537,6 +541,31 @@ export function createNPCManager(scene, world) {
           if (onSpeech) onSpeech(npc.name, line, npc.role);
         }
         npc.alerted = true;
+      } else if (npc.role === 'zookeeper' && hasEscapedZoo) {
+        // Zookeepers searching for escaped zoo animals can also tranquilize roaming Packmates or Babies!
+        let bestD = npc.visionRange * 0.9;
+        for (const m of packMembers) {
+          if (m.ragdollTimer > 0) continue;
+          const d = Math.hypot(m.pos.x - npc.pos.x, m.pos.z - npc.pos.z);
+          if (d < bestD) {
+            bestD = d;
+            companionTarget = m.pos;
+          }
+        }
+        for (const b of babies) {
+          if (b.ragdollTimer > 0) continue;
+          const d = Math.hypot(b.pos.x - npc.pos.x, b.pos.z - npc.pos.z);
+          if (d < bestD) {
+            bestD = d;
+            companionTarget = b.pos;
+          }
+        }
+        if (companionTarget) {
+          targetPos = companionTarget;
+          npc.alerted = true;
+        } else {
+          npc.alerted = false;
+        }
       } else {
         npc.alerted = false;
       }
@@ -566,10 +595,12 @@ export function createNPCManager(scene, world) {
       }
 
       let aiming = false;
-      if (npc.role === 'zookeeper' && !playerInZoo && !playerCrouching && npc.alerted && targetPos === playerPos && distPlayer < npc.visionRange) {
+      const canShootPlayer = targetPos === playerPos && hasEscapedZoo && !playerInZoo && !playerCrouching && distPlayer < npc.visionRange;
+      const canShootCompanion = !!companionTarget && targetPos === companionTarget && hasEscapedZoo && distGoal < npc.visionRange;
+      if (npc.role === 'zookeeper' && npc.alerted && (canShootPlayer || canShootCompanion)) {
         aiming = true;
         npc.rig.arms[1].rotation.x = -Math.PI / 2 + 0.12;
-        if (distPlayer < 12) moveSpeed *= 0.35;
+        if (distGoal < 12) moveSpeed *= 0.35;
 
         if (npc.shootCooldown <= 0) {
           npc.shootCooldown = 2.35;
@@ -579,7 +610,7 @@ export function createNPCManager(scene, world) {
           } else {
             muzzlePos.set(npc.pos.x, npc.pos.y + 1.65, npc.pos.z);
           }
-          const aimAt = playerPos.clone().add(new THREE.Vector3(0, 0.55, 0));
+          const aimAt = targetPos.clone().add(new THREE.Vector3(0, 0.55, 0));
           fireDart(muzzlePos, aimAt, onDartFired);
         }
       } else {
@@ -618,7 +649,7 @@ export function createNPCManager(scene, world) {
       }
     }
 
-    // Update flying 3D Tranquilizer Darts
+    // Update flying 3D Tranquilizer Darts (hits Player, Packmates, OR Babies!)
     for (let i = darts.length - 1; i >= 0; i--) {
       const d = darts[i];
       d.life -= dt;
@@ -632,14 +663,47 @@ export function createNPCManager(scene, world) {
         continue;
       }
 
-      if (!playerBurrowed && !playerUnderwater && !ragdollActive) {
+      let consumed = false;
+      if (!playerBurrowed && !playerUnderwater && !playerCrouching && !ragdollActive && !momHoldingPlayer) {
         const hitDist = Math.hypot(d.pos.x - playerPos.x, d.pos.z - playerPos.z);
         const dy = Math.abs(d.pos.y - (playerPos.y + 0.6));
         if (hitDist < 1.05 && dy < 1.05) {
-          scene.remove(d.mesh);
-          darts.splice(i, 1);
+          consumed = true;
           if (onDartHit) onDartHit();
         }
+      }
+
+      // Check Packmate dart hit -> 60s Ragdoll right where shot!
+      if (!consumed) {
+        for (const m of packMembers) {
+          if (m.ragdollTimer > 0) continue;
+          const hd = Math.hypot(d.pos.x - m.pos.x, d.pos.z - m.pos.z);
+          if (hd < 1.15 && Math.abs(d.pos.y - (m.pos.y + 0.6)) < 1.2) {
+            m.ragdollTimer = 60.0;
+            consumed = true;
+            if (onPackmateDartHit) onPackmateDartHit(m);
+            break;
+          }
+        }
+      }
+
+      // Check Baby dart hit -> 60s Ragdoll right where shot!
+      if (!consumed) {
+        for (const b of babies) {
+          if (b.ragdollTimer > 0) continue;
+          const hd = Math.hypot(d.pos.x - b.pos.x, d.pos.z - b.pos.z);
+          if (hd < 1.05 && Math.abs(d.pos.y - (b.pos.y + 0.45)) < 1.15) {
+            b.ragdollTimer = 60.0;
+            consumed = true;
+            if (onBabyDartHit) onBabyDartHit(b);
+            break;
+          }
+        }
+      }
+
+      if (consumed) {
+        scene.remove(d.mesh);
+        darts.splice(i, 1);
       }
     }
   }

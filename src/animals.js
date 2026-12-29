@@ -386,6 +386,12 @@ export const ANIMALS = [
   },
 ];
 
+// Most animals (15 of 19!) can Freeze Time (T) — also the ONLY way to escape if Owner (Mom) grabs you!
+const NO_FREEZE_TIME_IDS = new Set(['cat', 'dog', 'red_panda', 'rabbit']);
+for (const a of ANIMALS) {
+  a.canFreezeTime = !NO_FREEZE_TIME_IDS.has(a.id);
+}
+
 export function getAnimalSpec(id) {
   return ANIMALS.find((a) => a.id === id) || ANIMALS[0];
 }

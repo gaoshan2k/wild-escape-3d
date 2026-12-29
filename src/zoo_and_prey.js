@@ -403,15 +403,11 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     return count;
   }
 
-  // --- 6 HIGH-SECURITY ZOO WATCHTOWERS WITH SWEEPING 3D VOLUMETRIC SPOTLIGHTS! ---
+  // --- 2 ZOO WATCHTOWERS WITH SWEEPING 3D VOLUMETRIC SPOTLIGHTS (less cluttered, dodgeable by Crouching!) ---
   const spotlights = [];
   const towerDefs = [
-    { x: 12.5, z: 55.5, sweepCenterX: 22, sweepCenterZ: 57.5, sweepAmpX: 8.5, sweepAmpZ: 3.2, speed: 0.95, phase: 0.0 },
-    { x: 31.5, z: 55.5, sweepCenterX: 22, sweepCenterZ: 60.5, sweepAmpX: 8.5, sweepAmpZ: 3.2, speed: 0.88, phase: 2.6 },
-    { x: 13.5, z: 72.0, sweepCenterX: 22, sweepCenterZ: 68.5, sweepAmpX: 9.5, sweepAmpZ: 4.0, speed: 0.92, phase: 1.1 },
-    { x: 30.5, z: 78.0, sweepCenterX: 22, sweepCenterZ: 80.5, sweepAmpX: 9.0, sweepAmpZ: 3.6, speed: 0.86, phase: 3.7 },
-    { x: 13.0, z: 104.0, sweepCenterX: 22, sweepCenterZ: 106.0, sweepAmpX: 11.0, sweepAmpZ: 5.0, speed: 0.82, phase: 4.5 },
-    { x: 31.0, z: 118.0, sweepCenterX: 22, sweepCenterZ: 116.0, sweepAmpX: 11.0, sweepAmpZ: 4.5, speed: 0.9, phase: 1.8 },
+    { x: 13.5, z: 58.0, sweepCenterX: 22, sweepCenterZ: 59.0, sweepAmpX: 8.0, sweepAmpZ: 3.0, speed: 0.78, phase: 0.0 },
+    { x: 30.5, z: 78.0, sweepCenterX: 22, sweepCenterZ: 79.0, sweepAmpX: 8.0, sweepAmpZ: 3.2, speed: 0.72, phase: 2.8 },
   ];
 
   const coneMat = new THREE.MeshBasicMaterial({
@@ -751,7 +747,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       sp.spotDisc.material.opacity = 0.35 + nightFactor * 0.35;
       sp.head.lookAt(sp.target);
 
-      if (!timeFrozen && !playerBurrowed && !playerUnderwater && isInsideZoo(playerPos.x, playerPos.z) && playerPos.y < zooGroundY + 7.5) {
+      if (!timeFrozen && !playerBurrowed && !playerUnderwater && !playerCrouching && isInsideZoo(playerPos.x, playerPos.z) && playerPos.y < zooGroundY + 7.5) {
         const dPlayer = Math.hypot(playerPos.x - tx, playerPos.z - tz);
         if (dPlayer < sp.radius) {
           spottedBySpotlight = true;
@@ -848,8 +844,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         playerPos.z <= h.maxZ + 1.0;
 
       const dToPlayer = Math.hypot(playerPos.x - za.pos.x, playerPos.z - za.pos.z);
-      const aggroDist = playerCrouching ? 6.5 : 18.0;
-      const shouldAttack = playerInHabitat && dToPlayer < aggroDist;
+      const shouldAttack = !playerCrouching && playerInHabitat && dToPlayer < 18.0;
 
       let speedRatio = 0.45;
       if (shouldAttack) {

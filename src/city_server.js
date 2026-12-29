@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createEnvTexture } from './textures.js';
 
-export const CITY_RADIUS = 135;
+export const CITY_RADIUS = 260;
 
 export const SHELTER_BOUNDS = {
   minX: -16,
@@ -23,7 +23,7 @@ export function isInsideShelter(x, z) {
 }
 
 /**
- * Separate 3D "Big City Server" (far away from any forest!)
+ * Separate 3D "Big City Server" (far away from any forest! Now 4x bigger metropolis!)
  * Features skyscrapers with glowing night windows, wide downtown avenues,
  * central plaza fountain, parked buses/cars, the 3D Pet Shelter with Adopters,
  * and 3D city prey (pigeons & alley mice).
@@ -38,7 +38,7 @@ export function createCityServer(scene) {
   root.add(shelterRoofGroup);
 
   const asphaltTex = createEnvTexture('asphalt');
-  asphaltTex.repeat.set(36, 36);
+  asphaltTex.repeat.set(64, 64);
   const floorTex = createEnvTexture('floor');
   floorTex.repeat.set(6, 5);
   const brickTex = createEnvTexture('brick');
@@ -58,17 +58,17 @@ export function createCityServer(scene) {
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5cc45, roughness: 0.65 });
   const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.7 });
 
-  // Main boulevards along X = 0, ±52 and Z = 22, -32, 74
-  for (const rz of [22, -32, 74]) {
-    for (let x = -110; x <= 110; x += 9) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.04, 0.42), stripeMat);
+  // Expanded 7-Avenue Metropolis Boulevard Grid across -230..+230!
+  for (const rz of [-140, -86, -32, 22, 74, 130, 185]) {
+    for (let x = -230; x <= 230; x += 14) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.04, 0.48), stripeMat);
       dash.position.set(x, 0.03, rz);
       root.add(dash);
     }
   }
-  for (const rx of [-52, 52]) {
-    for (let z = -110; z <= 110; z += 9) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 4.2), stripeMat);
+  for (const rx of [-165, -108, -52, 52, 108, 165]) {
+    for (let z = -230; z <= 230; z += 14) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 5.5), stripeMat);
       dash.position.set(rx, 0.03, z);
       root.add(dash);
     }
@@ -186,17 +186,22 @@ export function createCityServer(scene) {
   const buildings = [];
   const bPalette = [0x617082, 0x4b5868, 0x7b8896, 0x8c7b6e, 0x52657a, 0x6f7d8c];
 
-  // Arrange skyscrapers neatly on city blocks around the Pet Shelter & Central Plaza
+  // Arrange 40 towering skyscrapers neatly across the huge 4x bigger Big City metropolis!
   const blockSpots = [
-    // West Downtown Skyline
-    [-82, -72, 22, 42, 20], [-82, -16, 22, 54, 22], [-82, 46, 24, 38, 22], [-82, 98, 22, 48, 20],
-    [-26, -72, 22, 48, 20], [26, -72, 24, 58, 22],
-    // East Downtown Skyline
-    [82, -72, 24, 52, 22], [82, -16, 22, 46, 20], [82, 46, 22, 62, 24], [82, 98, 24, 40, 20],
-    // South Business District
-    [-26, 98, 24, 44, 20], [26, 98, 22, 52, 22],
-    // Far Outer Rim Towers
-    [-116, -42, 20, 66, 20], [116, -42, 20, 68, 20], [-116, 62, 20, 56, 20], [116, 62, 20, 60, 20],
+    // Inner Downtown Core
+    [-82, -62, 22, 42, 20], [-82, -6, 22, 54, 22], [-82, 48, 24, 38, 22], [-82, 102, 22, 48, 20],
+    [-26, -62, 22, 48, 20], [26, -62, 24, 58, 22],
+    [82, -62, 24, 52, 22], [82, -6, 22, 46, 20], [82, 48, 22, 62, 24], [82, 102, 24, 40, 20],
+    [-26, 102, 24, 44, 20], [26, 102, 22, 52, 22],
+    // Mid-Ring Financial Towers
+    [-136, -114, 24, 62, 22], [-136, -58, 24, 72, 22], [-136, 0, 24, 58, 22], [-136, 56, 24, 64, 22], [-136, 112, 24, 54, 22],
+    [136, -114, 24, 66, 22], [136, -58, 24, 78, 22], [136, 0, 24, 60, 22], [136, 56, 24, 68, 22], [136, 112, 24, 52, 22],
+    [-82, -114, 22, 56, 20], [-26, -114, 24, 68, 20], [26, -114, 24, 74, 22], [82, -114, 24, 58, 22],
+    [-82, 158, 24, 52, 20], [-26, 158, 24, 60, 22], [26, 158, 24, 64, 22], [82, 158, 24, 48, 20],
+    // Far Outer Metropolis Skyline
+    [-196, -114, 26, 82, 24], [-196, -28, 26, 74, 24], [-196, 58, 26, 68, 24], [-196, 148, 26, 62, 24],
+    [196, -114, 26, 86, 24], [196, -28, 26, 76, 24], [196, 58, 26, 72, 24], [196, 148, 26, 64, 24],
+    [-82, -172, 24, 70, 22], [82, -172, 24, 72, 22],
   ];
 
   blockSpots.forEach(([bx, bz, bw, bh, bd], idx) => {

@@ -8,6 +8,12 @@ export const CONQUEST_ZONES = [
   { id: 'forest', name: 'Big Forest', server: 'wildlands', icon: '🌲' },
   { id: 'snow', name: 'Snow Places', server: 'wildlands', icon: '❄️' },
   { id: 'desert', name: 'Golden Desert', server: 'wildlands', icon: '🏜️' },
+  { id: 'volcano', name: 'Volcanic Caldera', server: 'wildlands', icon: '🌋' },
+  { id: 'jungle', name: 'Tropical Rainforest', server: 'wildlands', icon: '🌴' },
+  { id: 'mushroom', name: 'Mushroom Highlands', server: 'wildlands', icon: '🍄' },
+  { id: 'savanna', name: 'Golden Savanna', server: 'wildlands', icon: '🦒' },
+  { id: 'sakura', name: 'Cherry Blossom Valley', server: 'wildlands', icon: '🌸' },
+  { id: 'crystal', name: 'Crystal Cavern Peaks', server: 'wildlands', icon: '🔮' },
   { id: 'ocean', name: 'Ocean Biomes', server: 'wildlands', icon: '🌊' },
   { id: 'city', name: 'Big City Server', server: 'city', icon: '🏙️' },
 ];
@@ -109,6 +115,10 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       attackCd: 0,
       attackAnim: 0,
       sparringCd: 3.5 + Math.random() * 4,
+      ragdollTimer: 0,
+      followMode: 'follow', // Alternates between 'follow' and independent 'roam'!
+      modeTimer: 8 + Math.random() * 6,
+      roamTarget: pos.clone(),
       server: activeServer,
     };
     members.push(member);
@@ -169,10 +179,24 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
 
   function teleportPackTo(pos) {
     members.forEach((m, idx) => {
+      if (m.ragdollTimer > 0) return; // Leave tranquilized packmates right where they collapsed!
       const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
       m.pos.set(pos.x + Math.cos(a) * 2.4, pos.y, pos.z + Math.sin(a) * 2.4);
       m.rig.root.position.copy(m.pos);
     });
+  }
+
+  function moveTranquilizedToZoo(dropPos) {
+    let moved = 0;
+    members.forEach((m, idx) => {
+      if (m.ragdollTimer > 0) {
+        const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
+        m.pos.set(dropPos.x + Math.cos(a) * 2.6, dropPos.y, dropPos.z + Math.sin(a) * 2.6);
+        m.rig.root.position.copy(m.pos);
+        moved++;
+      }
+    });
+    return moved;
   }
 
   function resetAll() {
@@ -245,7 +269,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       }
     }
 
-    // 2. Animate Active Pack Members — follow in formation & attack enemies together!
+    // 2. Animate Active Pack Members — independent roaming (don't always follow!), 60s dart ragdoll, & team combat!
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
       m.packRing.rotation.z = elapsed * 2.5;
@@ -253,13 +277,51 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       if (m.attackAnim > 0) m.attackAnim = Math.max(0, m.attackAnim - dt);
       if (m.sparringCd > 0) m.sparringCd -= dt;
 
-      // Find nearest enemy (Owner, Zookeeper, Hunter, or City Adopter) within 16m of player to attack together!
+      // Tranquilized by a Zookeeper dart -> lies ragdolled right where shot for 60 seconds!
+      if (m.ragdollTimer > 0) {
+        if (!timeFrozen) m.ragdollTimer = Math.max(0, m.ragdollTimer - dt);
+        m.packRing.material.color.setHex(0xff5252);
+        const gy = activeWorld.getTerrainHeight(m.pos.x, m.pos.z);
+        m.pos.y = Math.max(gy, WATER_LEVEL);
+        m.rig.root.position.copy(m.pos);
+        animateAnimal(m.rig, {
+          time: elapsed + i,
+          speedRatio: 0,
+          isGrounded: true,
+          isFlying: false,
+          isUnderwater: false,
+          isBurrowed: false,
+          attackTimer: 0,
+          specialTimer: 0,
+          ragdollTimer: m.ragdollTimer,
+          animalId: m.animalId,
+        });
+        continue;
+      }
+      m.packRing.material.color.setHex(0xffdf55);
+
+      // Packmates don't always follow you! Alternate between following and wandering off to explore independently!
+      m.modeTimer -= dt;
+      if (m.modeTimer <= 0) {
+        if (m.followMode === 'follow') {
+          m.followMode = 'roam';
+          m.modeTimer = 7 + Math.random() * 8;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 10 + Math.random() * 18;
+          m.roamTarget = new THREE.Vector3(m.pos.x + Math.cos(ang) * rad, m.pos.y, m.pos.z + Math.sin(ang) * rad);
+        } else {
+          m.followMode = 'follow';
+          m.modeTimer = 9 + Math.random() * 8;
+        }
+      }
+
+      // Find nearest enemy (Owner, Zookeeper, Hunter, or City Adopter) within 16m of packmate or player to attack together!
       let enemyTarget = null;
       let enemyDist = 16;
       if (!isBurrowed) {
         for (const npc of npcs) {
           if (npc.server !== activeServer || npc.stunTimer > 0.4 || npc.iceTimer > 0) continue;
-          const d = Math.hypot(npc.pos.x - playerPos.x, npc.pos.z - playerPos.z);
+          const d = Math.hypot(npc.pos.x - m.pos.x, npc.pos.z - m.pos.z);
           if (d < enemyDist) {
             enemyDist = d;
             enemyTarget = npc;
@@ -268,7 +330,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         if (activeServer === 'city' && adopters) {
           for (const ad of adopters) {
             if (ad.stunTimer > 0.4 || ad.iceTimer > 0) continue;
-            const d = Math.hypot(ad.pos.x - playerPos.x, ad.pos.z - playerPos.z);
+            const d = Math.hypot(ad.pos.x - m.pos.x, ad.pos.z - m.pos.z);
             if (d < enemyDist) {
               enemyDist = d;
               enemyTarget = ad;
@@ -282,6 +344,14 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       if (enemyTarget) {
         goal = enemyTarget.pos;
         desiredGap = 1.6;
+      } else if (m.followMode === 'roam' && m.roamTarget) {
+        // Exploring independently on their own!
+        goal = m.roamTarget;
+        desiredGap = 1.4;
+        if (Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z) < 2.2) {
+          const ang = Math.random() * Math.PI * 2;
+          m.roamTarget.set(m.pos.x + Math.cos(ang) * 14, m.pos.y, m.pos.z + Math.sin(ang) * 14);
+        }
       } else {
         // Loyal flanking pack formation around you!
         const angle = playerYaw + Math.PI + ((i - (members.length - 1) / 2) * 0.75);
@@ -299,7 +369,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       let speedRatio = 0;
 
       if (dist > desiredGap) {
-        const moveSp = Math.min(dist - desiredGap, (m.spec.speed * 1.05 + dist * 0.35) * dt);
+        const moveSp = Math.min(dist - desiredGap, (m.followMode === 'roam' && !enemyTarget ? m.spec.speed * 0.55 : m.spec.speed * 1.05 + dist * 0.25) * dt);
         m.pos.x += (dx / dist) * moveSp;
         m.pos.z += (dz / dist) * moveSp;
         activeWorld.resolveCollisions(m.pos, 0.55, false);
@@ -308,7 +378,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         m.yaw += diff * Math.min(1, 10 * dt);
-        speedRatio = 1.0;
+        speedRatio = m.followMode === 'roam' && !enemyTarget ? 0.55 : 1.0;
       }
 
       // Pack member attacks enemy!
@@ -324,13 +394,12 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       if (!enemyTarget && dToPlayer < 2.6 && m.sparringCd <= 0 && m.attackCd <= 0) {
         m.sparringCd = 14 + Math.random() * 10;
         m.attackAnim = 0.42;
-        // Pack member attack deals ZERO damage to you!
         if (onFriendlyFireShield) onFriendlyFireShield(m);
       }
 
       const gy = activeWorld.getTerrainHeight(m.pos.x, m.pos.z);
-      const packFlying = (isFlying && m.spec.canFly) || (m.spec.canFly && dist > 6);
-      const packUnderwater = isUnderwater && m.spec.canDiveUnderwater;
+      const packFlying = (isFlying && m.spec.canFly && m.followMode === 'follow') || (m.spec.canFly && dist > 9);
+      const packUnderwater = isUnderwater && m.spec.canDiveUnderwater && m.followMode === 'follow';
       const targetY = packFlying
         ? Math.max(gy + 1.5, playerPos.y + 0.5 + Math.sin(elapsed * 3 + i) * 0.4)
         : packUnderwater
@@ -368,6 +437,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     recruitWildNpc,
     plantConquestFlag,
     teleportPackTo,
+    moveTranquilizedToZoo,
     resetAll,
     update,
   };

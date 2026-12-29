@@ -23,7 +23,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     return;
   }
 
-  const range = mode === 'mini' ? 115 : WORLD_RADIUS + 5;
+  const range = mode === 'mini' ? 185 : WORLD_RADIUS + 10;
   const centerX = mode === 'mini' ? state.playerPos.x : 0;
   const centerZ = mode === 'mini' ? state.playerPos.z : 0;
 
@@ -31,87 +31,122 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   const toY = (wz) => ((wz - centerZ) / (range * 2) + 0.5) * h;
   const scale = w / (range * 2);
 
-  // 1. Background biome zones
-  // Big Forest (NW)
+  // 1. Background biome zones across the 10x BIGGER (1,300 x 1,300) World!
+  // Big Forest (Base NW/Central-West)
   ctx.fillStyle = '#2d5c2c';
   ctx.fillRect(0, 0, w, h);
 
+  // 🌋 Volcanic Caldera (Far-NW: x < -210, z < -190)
+  ctx.fillStyle = '#382a2c';
+  ctx.fillRect(toX(-660), toY(-660), 450 * scale, 470 * scale);
+  // Glowing Volcanic Lava Crater
+  ctx.fillStyle = '#ff571a';
+  ctx.beginPath();
+  ctx.arc(toX(-420), toY(-400), Math.max(4, 34 * scale), 0, Math.PI * 2);
+  ctx.fill();
+
+  // 🌴 Tropical Rainforest Jungle (Far-West: x < -220, -190..150)
+  ctx.fillStyle = '#146632';
+  ctx.fillRect(toX(-660), toY(-190), 440 * scale, 340 * scale);
+
+  // 🍄 Glowing Mushroom Highlands (Far-North: -210..10, z < -220)
+  ctx.fillStyle = '#5c4273';
+  ctx.fillRect(toX(-210), toY(-660), 220 * scale, 440 * scale);
+
+  // ❄️ Snow Places (NE: x >= 10, -250..-22)
+  ctx.fillStyle = '#dcebf7';
+  ctx.fillRect(toX(10), toY(-250), 220 * scale, 228 * scale);
+
+  // 🔮 Crystal Cavern Peaks (Far-NE: x >= 10, z < -250)
+  ctx.fillStyle = '#b49ce8';
+  ctx.fillRect(toX(10), toY(-660), 220 * scale, 410 * scale);
+
+  // 🦒 Golden Savanna (Far-SW: x < -210, z >= 150)
+  ctx.fillStyle = '#c49642';
+  ctx.fillRect(toX(-660), toY(150), 450 * scale, 510 * scale);
+
+  // 🏜️ Golden Desert (South-Central: -210..coast, 38..280)
+  ctx.fillStyle = '#dfae60';
+  ctx.fillRect(toX(-210), toY(38), 420 * scale, 242 * scale);
+
+  // 🌸 Cherry Blossom Valley (Far-South: -210..coast, z >= 280)
+  ctx.fillStyle = '#99cc7a';
+  ctx.fillRect(toX(-210), toY(280), 420 * scale, 380 * scale);
+  ctx.fillStyle = 'rgba(255, 166, 201, 0.55)';
+  ctx.fillRect(toX(-210), toY(280), 420 * scale, 380 * scale);
+  // Koi Pond in Cherry Blossom Valley
+  ctx.fillStyle = '#2ea8d4';
+  ctx.beginPath();
+  ctx.arc(toX(-50), toY(465), Math.max(4, 18 * scale), 0, Math.PI * 2);
+  ctx.fill();
+
   // Neighborhood Meadow (center)
   ctx.fillStyle = '#5a9c46';
-  ctx.fillRect(toX(-56), toY(-24), 112 * scale, 66 * scale);
-
-  // Snow Places (NE)
-  ctx.fillStyle = '#dcebf7';
-  ctx.fillRect(toX(10), toY(-210), 195 * scale, 192 * scale);
-
-  // Golden Desert (SW)
-  ctx.fillStyle = '#dfae60';
-  ctx.fillRect(toX(-210), toY(36), 275 * scale, 174 * scale);
+  ctx.fillRect(toX(-62), toY(-26), 124 * scale, 70 * scale);
 
   // Desert Oasis
   ctx.fillStyle = '#26a0c4';
   ctx.beginPath();
-  ctx.arc(toX(-92), toY(118), Math.max(4, 13 * scale), 0, Math.PI * 2);
+  ctx.arc(toX(-92), toY(118), Math.max(3.5, 13 * scale), 0, Math.PI * 2);
   ctx.fill();
 
-  // Sandy Coastline & 5 Distinct Ocean Biomes (East)
+  // Sandy Coastline & 5 Colossal Ocean Biomes (East: x = 155..650!)
   ctx.fillStyle = '#e7cf93';
   ctx.beginPath();
   ctx.moveTo(w, 0);
-  for (let z = -210; z <= 210; z += 12) {
-    ctx.lineTo(toX(getCoastlineX(z) - 10), toY(z));
+  for (let z = -660; z <= 660; z += 24) {
+    ctx.lineTo(toX(getCoastlineX(z) - 16), toY(z));
   }
   ctx.lineTo(w, h);
   ctx.closePath();
   ctx.fill();
 
-  // Clip to Ocean region so all 5 Ocean Biomes hug the winding coastline seamlessly!
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(w, 0);
-  for (let z = -210; z <= 210; z += 10) {
+  for (let z = -660; z <= 660; z += 20) {
     ctx.lineTo(toX(getCoastlineX(z) + 1), toY(z));
   }
   ctx.lineTo(w, h);
   ctx.closePath();
   ctx.clip();
 
-  // 1) Vibrant Coral Reef (Central-North Shallows)
+  // 1) Vibrant Coral Reef
   ctx.fillStyle = '#1fa8c4';
-  ctx.fillRect(0, toY(-62), w, 107 * scale);
-  // 2) Giant Kelp Forest (Central-South Shallows)
+  ctx.fillRect(0, toY(-210), w, 305 * scale);
+  // 2) Giant Kelp Forest
   ctx.fillStyle = '#167a63';
-  ctx.fillRect(0, toY(45), w, 85 * scale);
-  // 3) Frozen Arctic Sea (North)
+  ctx.fillRect(0, toY(95), w, 245 * scale);
+  // 3) Frozen Arctic Sea
   ctx.fillStyle = '#7ac5e0';
-  ctx.fillRect(0, toY(-215), w, 153 * scale);
-  // 4) Shipwreck Lagoon (South)
+  ctx.fillRect(0, toY(-660), w, 450 * scale);
+  // 4) Shipwreck Lagoon
   ctx.fillStyle = '#208088';
-  ctx.fillRect(0, toY(130), w, 85 * scale);
-  // 5) Bioluminescent Abyss Trench (Far-East Outer Deep Sea)
+  ctx.fillRect(0, toY(340), w, 320 * scale);
+  // 5) Bioluminescent Abyss Trench
   ctx.fillStyle = '#0c2345';
   ctx.beginPath();
-  ctx.moveTo(w, toY(-62));
-  for (let z = -62; z <= 130; z += 12) {
-    ctx.lineTo(toX(getCoastlineX(z) + 64), toY(z));
+  ctx.moveTo(w, toY(-210));
+  for (let z = -210; z <= 340; z += 24) {
+    ctx.lineTo(toX(getCoastlineX(z) + 200), toY(z));
   }
-  ctx.lineTo(w, toY(130));
+  ctx.lineTo(w, toY(340));
   ctx.closePath();
   ctx.fill();
 
-  // Visual biome markers inside the ocean (Icebergs, Coral dots, Shipwreck hull, Abyss glow!)
+  // Visual ocean landmarks (Icebergs, Shipwreck, Abyss Vents)
   ctx.fillStyle = '#eef8ff';
-  for (const [ix, iz] of [[112, -92], [144, -116], [176, -88], [122, -148], [162, -158]]) {
+  for (const [ix, iz] of [[240, -280], [380, -340], [520, -290], [290, -460], [460, -510]]) {
     ctx.beginPath();
-    ctx.arc(toX(ix), toY(iz), Math.max(2.5, 4.5 * scale), 0, Math.PI * 2);
+    ctx.arc(toX(ix), toY(iz), Math.max(3, 14 * scale), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = '#7a4b26';
-  ctx.fillRect(toX(127), toY(154), Math.max(5, 10 * scale), Math.max(9, 17 * scale));
+  ctx.fillRect(toX(298), toY(428), Math.max(5, 22 * scale), Math.max(7, 30 * scale));
   ctx.fillStyle = '#4ef7ff';
-  for (const [ax, az] of [[164, -36], [182, -12], [176, 30], [188, 42], [170, 68], [186, 92]]) {
+  for (const [ax, az] of [[420, -80], [490, 30], [440, 160], [540, 240], [470, -140]]) {
     ctx.beginPath();
-    ctx.arc(toX(ax), toY(az), Math.max(2, 3.2 * scale), 0, Math.PI * 2);
+    ctx.arc(toX(ax), toY(az), Math.max(2.5, 8 * scale), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -121,28 +156,26 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   const pierX = getCoastlineX(26) - 4;
   ctx.fillRect(toX(pierX), toY(23.5), 28 * scale, Math.max(2.5, 5 * scale));
 
-  // 2. Little Streets
+  // 2. Expanded Town Streets + Connected Main-World Pet Adoption Center!
   ctx.fillStyle = '#474c54';
-  // Main East-West street
-  ctx.fillRect(toX(-60), toY(21.4), 128 * scale, Math.max(3, 9.2 * scale));
-  // West & East Avenues
-  ctx.fillRect(toX(-48.3), toY(-36), Math.max(3, 8.6 * scale), 76 * scale);
-  ctx.fillRect(toX(39.7), toY(-36), Math.max(3, 8.6 * scale), 76 * scale);
+  ctx.fillRect(toX(-112), toY(21.4), 232 * scale, Math.max(2.5, 9.4 * scale));
+  ctx.fillRect(toX(-93), toY(-38.4), 186 * scale, Math.max(2.2, 8.8 * scale));
+  ctx.fillRect(toX(-48.4), toY(-50), Math.max(2.2, 8.8 * scale), 108 * scale);
+  ctx.fillRect(toX(-100.3), toY(-38), Math.max(2.2, 8.6 * scale), 96 * scale);
+  ctx.fillRect(toX(39.6), toY(-46), Math.max(2.2, 8.8 * scale), 96 * scale);
+  ctx.fillRect(toX(91.7), toY(-50), Math.max(2.2, 8.6 * scale), 108 * scale);
 
-  // Dashed yellow street center lines
-  ctx.strokeStyle = '#f2ca46';
-  ctx.lineWidth = Math.max(1, scale * 0.6);
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.moveTo(toX(-58), toY(26));
-  ctx.lineTo(toX(66), toY(26));
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // Connected Main-World Pet Adoption Center (blue building at -102..-70, 42..68)
+  ctx.fillStyle = '#2e8bc0';
+  ctx.fillRect(toX(-102), toY(42), 32 * scale, 26 * scale);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(toX(-102), toY(42), 32 * scale, 26 * scale);
 
-  // Neighbor Cottages
-  ctx.fillStyle = '#c4a682';
+  // 16 Realistic Neighbor Houses
+  ctx.fillStyle = '#d4b48c';
   for (const c of state.world.cottages) {
-    ctx.fillRect(toX(c.x - c.w / 2), toY(c.z - c.d / 2), c.w * scale, c.d * scale);
+    ctx.fillRect(toX(c.x - c.w / 2), toY(c.z - c.d / 2), Math.max(2.2, c.w * scale), Math.max(2.2, c.d * scale));
   }
 
   // 3. The Owner's Entire House (with internal room walls visible!)
@@ -274,30 +307,35 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     ctx.stroke();
   }
 
-  // 9. Biome Labels (in full World Map mode)
+  // 9. Biome Labels across the 10x BIGGER World (in full World Map mode)
   if (mode === 'world') {
-    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.font = '700 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     const labels = [
-      { text: '🏠 OWNER\'S HOUSE', x: 0, z: -1, col: '#2b1b10' },
-      { text: '🛣️ LITTLE STREETS', x: -16, z: 34, col: '#ffffff' },
-      { text: '🌲 BIG FOREST', x: -118, z: -72, col: '#eefbe8' },
-      { text: '✨ FREEDOM SANCTUARY', x: -118, z: -140, col: '#7affcb' },
-      { text: '❄️ SNOW PLACES', x: 42, z: -115, col: '#eef8ff' },
-      { text: '🏜️ GOLDEN DESERT', x: -102, z: 145, col: '#ffe9b8' },
-      { text: '🦁 MAX-SEC CITY ZOO', x: 22, z: 131, col: '#ffe878' },
-      { text: '🧊 ARCTIC SEA', x: 145, z: -125, col: '#e8fbff' },
-      { text: '🪸 CORAL REEF', x: 112, z: -8, col: '#b8fffa' },
-      { text: '🌿 KELP FOREST', x: 112, z: 86, col: '#a8ffcf' },
-      { text: '🏴‍☠️ SHIPWRECK', x: 145, z: 172, col: '#ffe399' },
-      { text: '🌌 ABYSS TRENCH', x: 172, z: 34, col: '#70f7ff' },
+      { text: '🏠 HOUSE', x: 0, z: -12, col: '#fff5e0' },
+      { text: '🌲 BIG FOREST', x: -125, z: -95, col: '#eefbe8' },
+      { text: '✨ SANCTUARY', x: -118, z: -160, col: '#7affcb' },
+      { text: '❄️ SNOW PLACES', x: 75, z: -135, col: '#eef8ff' },
+      { text: '🏜️ GOLDEN DESERT', x: -105, z: 185, col: '#ffe9b8' },
+      { text: '🦁 MAX-SEC ZOO', x: 22, z: 138, col: '#ffe878' },
+      { text: '🌋 VOLCANIC CALDERA', x: -420, z: -435, col: '#ffb38a' },
+      { text: '🌴 TROPICAL JUNGLE', x: -430, z: -20, col: '#a8ffbf' },
+      { text: '🍄 MUSHROOM HIGHLANDS', x: -100, z: -430, col: '#f5ccff' },
+      { text: '🔮 CRYSTAL PEAKS', x: 85, z: -445, col: '#d8c4ff' },
+      { text: '🦒 GOLDEN SAVANNA', x: -425, z: 390, col: '#ffebb0' },
+      { text: '🌸 CHERRY BLOSSOM', x: -50, z: 495, col: '#ffd1e8' },
+      { text: '🧊 ARCTIC SEA', x: 410, z: -420, col: '#e8fbff' },
+      { text: '🪸 CORAL REEF', x: 260, z: -55, col: '#b8fffa' },
+      { text: '🌿 KELP FOREST', x: 265, z: 215, col: '#a8ffcf' },
+      { text: '🏴‍☠️ SHIPWRECK LAGOON', x: 400, z: 495, col: '#ffe399' },
+      { text: '🌌 ABYSS TRENCH', x: 500, z: 65, col: '#70f7ff' },
     ];
     for (const lb of labels) {
-      ctx.fillStyle = 'rgba(10,16,22,0.62)';
+      ctx.fillStyle = 'rgba(10,16,22,0.68)';
       const m = ctx.measureText(lb.text);
       const lx = toX(lb.x);
       const ly = toY(lb.z);
-      ctx.fillRect(lx - m.width / 2 - 5, ly - 11, m.width + 10, 16);
+      ctx.fillRect(lx - m.width / 2 - 5, ly - 10, m.width + 10, 15);
       ctx.fillStyle = lb.col;
       ctx.fillText(lb.text, lx, ly + 1);
     }
