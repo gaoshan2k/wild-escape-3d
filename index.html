@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wild Escape 3D — Realistic Animal Adventure</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ANIMAL SELECTION & LIVE 3D SHOWCASE OVERLAY -->
+  <section id="select-overlay" class="overlay select-overlay">
+    <div class="select-left">
+      <div class="brand-badge">🌍 3D OPEN-WORLD ESCAPE</div>
+      <h1>Wild Escape 3D</h1>
+      <p class="subtitle">
+        Break out of your Owner's House, explore Little Streets, Big Forest, Snow Places, Golden Desert, Deep Ocean &amp; the separate Big City Server — start a Pack, build a Nest &amp; raise babies, hunt 3D prey, and conquer the world!
+      </p>
+
+      <div id="animal-grid" class="animal-grid" role="listbox" aria-label="Choose your 3D animal"></div>
+    </div>
+
+    <div class="select-right">
+      <div class="detail-card">
+        <div class="detail-header">
+          <span id="sel-icon" class="detail-icon">🦦</span>
+          <div>
+            <h2 id="sel-name">River Otter</h2>
+            <span id="sel-tag" class="detail-tag">Aquatic &amp; Land</span>
+          </div>
+        </div>
+        <p id="sel-summary" class="detail-summary"></p>
+        <div id="sel-traits" class="trait-pills"></div>
+
+        <div class="ability-box">
+          <div class="ability-row">
+            <span class="ability-k">⚔️ Attack</span>
+            <strong id="sel-attack-name"></strong>
+          </div>
+          <p id="sel-attack-desc"></p>
+        </div>
+
+        <div class="ability-box special">
+          <div class="ability-row">
+            <span class="ability-k">✨ Unique Special</span>
+            <strong id="sel-special-name"></strong>
+          </div>
+          <p id="sel-special-desc"></p>
+        </div>
+
+        <button id="btn-play" class="primary-cta">Start Escape Adventure ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- IN-GAME HUD -->
+  <section id="hud-overlay" class="hud-overlay hidden">
+    <!-- Top Left Stats -->
+    <div class="hud-top-left">
+      <div class="hud-card animal-pill">
+        <span id="hud-animal-icon">🦦</span>
+        <strong id="hud-animal-name">River Otter</strong>
+        <button id="btn-switch-animal" class="mini-btn" title="Switch 3D Animal">Switch</button>
+      </div>
+      <div class="hud-card stats-row">
+        <span id="hud-hearts" title="Health Hearts">❤️❤️❤️</span>
+        <span class="sep">|</span>
+        <span title="Escape Tokens">⭐ <strong id="hud-tokens">0/3</strong></span>
+        <span class="sep">|</span>
+        <span title="3D Prey Caught">🍖 <strong id="hud-prey">0</strong></span>
+        <span class="sep">|</span>
+        <span title="Baby Animals">🐣 <strong id="hud-babies">0</strong></span>
+        <span class="sep">|</span>
+        <span title="Pack Members & Conquered Territories">🐺 <strong id="hud-pack">0</strong> · 🚩<strong id="hud-conquest">0/6</strong></span>
+      </div>
+      <div id="hud-status-pill" class="status-pill">🐾 ESCAPING</div>
+    </div>
+
+    <!-- Top Center Biome, Server Switch & Day/Night Clock -->
+    <div class="hud-top-center">
+      <div class="hud-card biome-bar">
+        <span id="hud-biome">Owner's House</span>
+        <span class="sep">•</span>
+        <span id="hud-dayphase">☀️ Day</span>
+        <button id="btn-server-switch" class="mini-btn server-btn" title="Travel between Wildlands & Big City Server">🏙️ Big City Server</button>
+        <button id="btn-time-toggle" class="mini-btn" title="Switch Day / Night">🌗 Day/Night</button>
+        <button id="btn-touch-toggle" class="mini-btn" title="Show/Hide Touchscreen Joystick">📱 Touch</button>
+        <button id="btn-mute" class="mini-btn" title="Toggle Sound">🔊</button>
+      </div>
+      <div id="drown-banner" class="drown-banner hidden">
+        <span id="drown-text">🌊 DROWNING IN 5.0s! Get back to dry land!</span>
+        <div class="drown-track"><div id="drown-fill" class="drown-fill"></div></div>
+      </div>
+      <div id="timestop-banner" class="timestop-banner hidden">⏱️ TIME STOPPED!!</div>
+      <div id="speech-banner" class="speech-banner"></div>
+      <div id="toast-banner" class="toast-banner"></div>
+    </div>
+
+    <!-- Top Right Minimap + Map Button -->
+    <div class="hud-top-right">
+      <div id="minimap-wrap" class="minimap-wrap" title="Click to open Full House & World Map (M)">
+        <canvas id="minimap-canvas" width="176" height="176"></canvas>
+        <span class="minimap-caption">🗺️ Map (M)</span>
+      </div>
+    </div>
+
+    <!-- Touchscreen Virtual Joystick (Bottom-Left) -->
+    <div id="touch-joystick-wrap" class="touch-joystick-wrap" aria-label="Touchscreen Movement Joystick">
+      <div id="touch-joystick-base" class="touch-joystick-base">
+        <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+      </div>
+      <span class="touch-label">MOVE</span>
+    </div>
+
+    <!-- Touchscreen Jump / Fly Pad (Bottom-Right) -->
+    <div id="touch-right-pad" class="touch-right-pad">
+      <button id="btn-touch-jump" class="touch-jump-btn">
+        <span class="act-icon" id="touch-jump-icon">⬆️</span>
+        <span id="touch-jump-label">Jump</span>
+      </button>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="hud-bottom">
+      <!-- Cosmic Hamster Exclusive Super-Power Bar (only visible when playing as Hamster!) -->
+      <div id="hamster-power-bar" class="hamster-power-bar hidden">
+        <button id="btn-ham-time" class="ham-btn time"><span>⏱️ Stop Time</span><small>T</small></button>
+        <button id="btn-ham-fire" class="ham-btn fire"><span>🔥 Breathe Fire</span><small>1</small></button>
+        <button id="btn-ham-water" class="ham-btn water"><span>💧 Breathe Water</span><small>2</small></button>
+        <button id="btn-ham-freeze" class="ham-btn ice"><span>❄️ Freeze Stuff</span><small>3</small></button>
+      </div>
+
+      <div class="controls-hint">
+        Touch Joystick / WASD: Move · Drag Screen: Camera · P: Pack &amp; Conquest · N: Nest &amp; Babies · M: Map
+      </div>
+      <div class="action-bar">
+        <button id="btn-attack" class="action-btn attack">
+          <span class="kbd" id="btn-attack-cd">F</span>
+          <span class="act-icon">⚔️</span>
+          <span class="act-label" id="btn-attack-label">Attack</span>
+        </button>
+
+        <button id="btn-special" class="action-btn special">
+          <span class="kbd" id="btn-special-cd">E</span>
+          <span class="act-icon">✨</span>
+          <span class="act-label" id="btn-special-label">Special</span>
+        </button>
+
+        <button id="btn-burrow" class="action-btn burrow">
+          <span class="kbd">B</span>
+          <span class="act-icon">🕳️</span>
+          <span class="act-label" id="btn-burrow-label">Burrow</span>
+        </button>
+
+        <button id="btn-dive" class="action-btn dive">
+          <span class="kbd">V</span>
+          <span class="act-icon">🌊</span>
+          <span class="act-label" id="btn-dive-label">Dive Underwater</span>
+        </button>
+
+        <button id="btn-nest" class="action-btn nest">
+          <span class="kbd">N</span>
+          <span class="act-icon" id="btn-nest-icon">🪺</span>
+          <span class="act-label" id="btn-nest-label">Build Nest</span>
+        </button>
+
+        <button id="btn-pack" class="action-btn pack-btn">
+          <span class="kbd">P</span>
+          <span class="act-icon">🐺</span>
+          <span class="act-label" id="btn-pack-label">Pack</span>
+        </button>
+
+        <button id="btn-map" class="action-btn map-btn">
+          <span class="kbd">M</span>
+          <span class="act-icon">🗺️</span>
+          <span class="act-label">Full Map</span>
+        </button>
+
+        <div id="fly-controls" class="fly-controls hidden">
+          <button id="btn-fly-up" class="action-btn fly">
+            <span class="kbd">Space</span>
+            <span class="act-icon">🪽</span>
+            <span class="act-label">Fly Up</span>
+          </button>
+          <button id="btn-fly-down" class="action-btn fly">
+            <span class="kbd">C</span>
+            <span class="act-icon">⬇️</span>
+            <span class="act-label">Descend</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANIMAL PACK & WORLD CONQUEST MODAL -->
+  <section id="pack-modal" class="modal hidden" role="dialog" aria-label="Animal Pack and World Conquest">
+    <div class="modal-card pack-card">
+      <div class="map-header">
+        <h2 id="pack-modal-title">🐺 Animal Pack &amp; World Conquest</h2>
+        <button id="btn-close-pack" class="mini-btn">✕ Close (P)</button>
+      </div>
+
+      <!-- Start a Pack Section -->
+      <div id="pack-start-section" class="pack-start-section">
+        <p class="pack-desc">
+          Start your own Animal Pack! Invite roaming 3D NPC animals (or summon allies), fight side-by-side with <strong>0 friendly-fire damage</strong>, and work together to <strong>conquer all 6 territories of the world!</strong>
+        </p>
+        <div class="pack-input-row">
+          <input id="pack-name-input" type="text" maxlength="26" value="Wild Legends" placeholder="Enter your Pack name..." />
+          <button id="btn-start-pack" class="primary-cta">🐺 Start a Pack!</button>
+        </div>
+      </div>
+
+      <!-- Active Pack Management & World Conquest Section -->
+      <div id="pack-active-section" class="pack-active-section hidden">
+        <div class="pack-shield-note">
+          🛡️ <strong>Pack Bond Active:</strong> If any pack member attacks near you, you take <strong>0 damage</strong>! They automatically charge &amp; stun enemies with you.
+        </div>
+
+        <div class="pack-section-block">
+          <div class="pack-subhead">
+            <span>Active Pack Members (<strong id="pack-member-count">0</strong>/6)</span>
+            <button id="btn-invite-nearby" class="mini-btn server-btn">➕ Invite Nearby Wild NPC</button>
+          </div>
+          <div id="pack-member-list" class="pack-member-list"></div>
+        </div>
+
+        <div class="pack-section-block">
+          <div class="pack-subhead"><span>Invite Any 3D Animal NPC to Join Your Pack</span></div>
+          <div id="pack-recruit-grid" class="pack-recruit-grid"></div>
+        </div>
+
+        <div class="pack-section-block conquest-block">
+          <div class="pack-subhead">
+            <span>👑 World Conquest (<strong id="pack-conquest-count">0/6</strong> Territories)</span>
+            <button id="btn-conquer-zone" class="primary-cta conquer-btn">🚩 Conquer Current Territory!</button>
+          </div>
+          <div id="conquest-zone-list" class="conquest-zone-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE FULL WORLD & ENTIRE HOUSE MAP MODAL -->
+  <section id="map-modal" class="modal hidden" role="dialog" aria-label="House and World Map">
+    <div class="modal-card map-card">
+      <div class="map-header">
+        <div class="map-tabs">
+          <button id="tab-world-map" class="tab-btn active">🌍 Active Server Map</button>
+          <button id="tab-house-map" class="tab-btn">🏠 Entire House Floorplan</button>
+        </div>
+        <button id="btn-close-map" class="mini-btn">✕ Close (M)</button>
+      </div>
+      <canvas id="fullmap-canvas" width="680" height="540"></canvas>
+      <div class="map-legend">
+        <span><i class="dot white"></i> You</span>
+        <span><i class="dot gold"></i> Escape Token</span>
+        <span><i class="dot aqua"></i> Sunken Pearl</span>
+        <span><i class="dot red"></i> Owner</span>
+        <span><i class="dot teal"></i> Zookeeper (Dart)</span>
+        <span><i class="dot brown"></i> Hunter (Brown Uniform)</span>
+        <span><i class="dot pink"></i> Pet Adopter</span>
+        <span><i class="dot yellow"></i> Zoo Spotlight</span>
+        <span><i class="dot green"></i> 3D Prey</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZOOKEEPER TRANQUILIZER / SPOTLIGHT / HUNTER BLACKOUT OVERLAY -->
+  <section id="blackout-overlay" class="blackout-overlay hidden">
+    <div class="blackout-inner">
+      <h2 id="blackout-title">💉 TRANQUILIZED BY ZOOKEEPER!</h2>
+      <p id="blackout-sub">Everything goes dark... Transporting you to the City Zoo...</p>
+    </div>
+  </section>
+
+  <!-- VICTORY OVERLAY -->
+  <section id="win-overlay" class="modal hidden">
+    <div class="modal-card result-card">
+      <div class="result-emoji">🎉🌲✨</div>
+      <h2>YOU ESCAPED TO FREEDOM!</h2>
+      <p>You broke out of your Owner's House, outsmarted the dart-shooting Zookeepers &amp; Hunters, and reached the Wild Freedom Sanctuary!</p>
+      <div class="result-actions">
+        <button id="btn-freeroam" class="primary-cta">Keep Exploring All Biomes</button>
+        <button id="btn-win-restart" class="secondary-cta">Choose Another Animal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAUGHT OVERLAY -->
+  <section id="lose-overlay" class="modal hidden">
+    <div class="modal-card result-card">
+      <div class="result-emoji">🛁🐾</div>
+      <h2>CAUGHT BY YOUR OWNER!</h2>
+      <p>It's bath time back at the house — but you can make another daring break for freedom right now!</p>
+      <div class="result-actions">
+        <button id="btn-lose-retry" class="primary-cta">Try Escaping Again</button>
+        <button id="btn-lose-switch" class="secondary-cta">Switch 3D Animal</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./bundle.js"></script>
+</body>
+</html>

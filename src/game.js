@@ -1,0 +1,1916 @@
+import * as THREE from 'three';
+import { ANIMALS, getAnimalSpec, buildAnimalModel, animateAnimal } from './animals.js';
+import { createWorld, WATER_LEVEL, getBiomeLabel } from './world.js';
+import { createZooPreyAndSky, ZOO_BOUNDS, isInsideZoo, isInsideEnclosure } from './zoo_and_prey.js';
+import { createCityServer, SHELTER_BOUNDS, isInsideShelter } from './city_server.js';
+import { createNPCManager } from './owners.js';
+import { createPackManager, CONQUEST_ZONES } from './pack.js';
+import { renderMapCanvas } from './map.js';
+import { sound } from './audio.js';
+
+export class WildEscapeGame {
+  constructor(canvas, uiCallbacks) {
+    this.canvas = canvas;
+    this.ui = uiCallbacks;
+
+    this.mode = 'select'; // 'select' | 'playing' | 'won' | 'lost'
+    this.activeServer = 'wildlands'; // 'wildlands' | 'city'
+    this.selectedAnimalId = 'otter';
+    this.spec = getAnimalSpec(this.selectedAnimalId);
+
+    // Core Three.js renderer with photorealistic filmic tonemapping & soft shadows
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0042);
+
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 520);
+
+    // Lighting rig
+    this.hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x5c6e46, 0.85);
+    this.scene.add(this.hemiLight);
+
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.32);
+    this.scene.add(this.ambientLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff4dd, 1.85);
+    this.sunLight.position.set(55, 85, 45);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 260;
+    const d = 95;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    // Build Wildlands Server (House, Little Streets, Forest, Snow, Desert, Ocean, Zoo)
+    // separately from the Big City Server (far from any forest!)
+    this.wildlandsGroup = new THREE.Group();
+    this.scene.add(this.wildlandsGroup);
+
+    this.world = createWorld(this.wildlandsGroup, this.scene);
+    this.zoo = createZooPreyAndSky(this.wildlandsGroup, this.world, this.sunLight, this.hemiLight, this.ambientLight, this.scene);
+    this.cityServer = createCityServer(this.scene);
+    this.npcManager = createNPCManager(this.scene, this.world);
+    this.packManager = createPackManager(this.scene, this.wildlandsGroup, this.cityServer.root);
+    this.packOpen = false;
+
+    // Showcase pedestal (visible during Animal Selection turntable!)
+    this.pedestal = new THREE.Group();
+    const pedRock = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.75, 2.05, 0.45, 24),
+      new THREE.MeshStandardMaterial({ color: 0x5f9448, roughness: 0.9 })
+    );
+    pedRock.position.y = -0.22;
+    pedRock.receiveShadow = true;
+    this.pedestal.add(pedRock);
+    this.pedestal.position.set(-5.8, 0.25, 6.2);
+    this.scene.add(this.pedestal);
+
+    // 3D Capture Net mesh (wraps player when caught by a Brown-Uniform Hunter!)
+    this.captureNetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.25, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xc2ab88, wireframe: true })
+    );
+    this.captureNetMesh.visible = false;
+    this.scene.add(this.captureNetMesh);
+
+    // Player physical state (starts inside the Owner's House Living Room by the Pet Bed!)
+    this.playerPos = new THREE.Vector3(-5.8, 0.25, 6.2);
+    this.playerVel = new THREE.Vector3();
+    this.playerYaw = Math.PI;
+    this.isGrounded = true;
+    this.isFlying = false;
+    this.isUnderwater = false;
+    this.isBurrowed = false;
+
+    this.hearts = 3;
+    this.maxHearts = 3;
+    this.tokensCollected = 0;
+    this.tokensNeeded = 3;
+    this.preyCaught = 0;
+    this.stunnedCount = 0;
+    this.escapedZooCount = 0;
+    this.wasInZoo = false;
+    this.wasInShelter = false;
+    this.freeRoamAfterWin = false;
+
+    // Timers & Abilities
+    this.attackCooldown = 0;
+    this.attackAnimTimer = 0;
+    this.specialCooldown = 0;
+    this.specialActiveTimer = 0;
+    this.invulnTimer = 0;
+    this.speedBoostTimer = 0;
+    this.ragdollTimer = 0;
+    this.blackoutTimer = 0;
+    this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown'
+    this.spotlightLockout = 0;
+    this.drownTimer = 0; // Land animals drown if in water > 5.0 seconds!
+    this.timeStopTimer = 0; // Cosmic Hamster Time Stop!
+    this.hamsterPowerCooldown = 0;
+
+    // Fox decoy + Dog scent beam + 3D projectiles/particles
+    this.decoyMesh = null;
+    this.decoyPos = null;
+    this.decoyTimer = 0;
+    this.scentLine = null;
+    this.projectiles = [];
+    this.particles = [];
+    this.shockwaves = [];
+
+    // 3D Nest & Baby Animals state
+    this.nestPos = null;
+    this.nestMesh = null;
+    this.nestServer = 'wildlands';
+    this.babies = [];
+
+    // Camera orbit angles & touch tracking
+    this.camYaw = Math.PI;
+    this.camPitch = 0.34;
+    this.camDist = 7.4;
+    this.isDraggingCam = false;
+    this.lastMouseX = 0;
+    this.lastMouseY = 0;
+    this.touchCamId = null;
+
+    // Input state (keyboard + touchscreen virtual joystick!)
+    this.keys = {};
+    this.joyX = 0;
+    this.joyY = 0;
+    this.holdFlyUp = false;
+    this.holdFlyDown = false;
+    this.mapOpen = false;
+    this.mapMode = 'world';
+
+    // Load initial 3D animal rig
+    this.playerRig = null;
+    this.setAnimal(this.selectedAnimalId);
+
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+    this.hudTick = 0;
+
+    this.bindEvents();
+    this.animate = this.animate.bind(this);
+    requestAnimationFrame(this.animate);
+  }
+
+  setAnimal(animalId) {
+    this.selectedAnimalId = animalId;
+    this.spec = getAnimalSpec(animalId);
+
+    if (this.playerRig) {
+      this.scene.remove(this.playerRig.root);
+    }
+    this.playerRig = buildAnimalModel(animalId);
+    this.playerRig.root.position.copy(this.playerPos);
+    this.scene.add(this.playerRig.root);
+
+    // Enforce new animal's ecological rules if switching mid-game
+    if (!this.spec.canDiveUnderwater && this.isUnderwater) {
+      this.exitUnderwater();
+    }
+    if (!this.spec.canBurrow && this.isBurrowed) {
+      this.toggleBurrow(true);
+    }
+    if (!this.spec.canFly && this.isFlying) {
+      this.isFlying = false;
+    }
+
+    if (this.ui.onAnimalChanged) this.ui.onAnimalChanged(this.spec);
+  }
+
+  startGame() {
+    this.mode = 'playing';
+    this.pedestal.visible = false;
+    this.hearts = this.maxHearts;
+    this.tokensCollected = 0;
+    this.preyCaught = 0;
+    this.stunnedCount = 0;
+    this.freeRoamAfterWin = false;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.ragdollTimer = 0;
+    this.blackoutTimer = 0;
+    this.blackoutAction = null;
+    this.drownTimer = 0;
+    this.timeStopTimer = 0;
+    this.hamsterPowerCooldown = 0;
+    this.captureNetMesh.visible = false;
+    this.attackCooldown = 0;
+    this.specialCooldown = 0;
+    this.specialActiveTimer = 0;
+    this.invulnTimer = 1.5;
+
+    // Reset Wildlands & City tokens
+    for (const t of this.world.tokens) {
+      t.collected = false;
+      t.mesh.visible = true;
+    }
+    for (const t of this.cityServer.cityTokens) {
+      t.collected = false;
+      t.mesh.visible = true;
+    }
+    this.zoo.setEnclosureGateOpen(false);
+    this.cityServer.setKennelOpen(false);
+    this.npcManager.clearDarts();
+    if (this.nestMesh) {
+      this.scene.remove(this.nestMesh);
+      this.nestMesh = null;
+      this.nestPos = null;
+    }
+    while (this.babies.length > 0) {
+      const b = this.babies.pop();
+      this.scene.remove(b.rig.root);
+    }
+    this.packManager.resetAll();
+
+    // Start on Wildlands Server inside Owner's House Living Room!
+    this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.24, 5.2), true);
+    this.playerVel.set(0, 0, 0);
+    this.playerYaw = 0;
+    this.camYaw = 0.25;
+    this.camPitch = 0.34;
+    this.wasInZoo = false;
+    this.wasInShelter = false;
+
+    this.ui.onToast(`🐾 You're inside your Owner's House! Watch out for Owners, Dart Zookeepers, Brown-Uniform Hunters & water (5s drown for land animals)!`, 'info');
+    this.ui.onModeChanged('playing');
+  }
+
+  getActiveWorld() {
+    return this.activeServer === 'city' ? this.cityServer : this.world;
+  }
+
+  /**
+   * Switches between the Wildlands Server (House, Forest, Snow, Desert, Ocean, Zoo)
+   * and the completely separate Big City Server (Skyscrapers, Downtown Avenues, Pet Shelter)!
+   */
+  switchServer(targetServer, customPos = null, silent = false) {
+    this.activeServer = targetServer;
+    this.wildlandsGroup.visible = targetServer === 'wildlands';
+    this.cityServer.root.visible = targetServer === 'city';
+    this.npcManager.setActiveServer(targetServer);
+
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.drownTimer = 0;
+
+    if (this.nestMesh) {
+      this.nestMesh.visible = this.nestServer === targetServer;
+    }
+
+    if (customPos) {
+      this.playerPos.copy(customPos);
+    } else if (targetServer === 'city') {
+      this.playerPos.set(0, 0.2, 32);
+    } else {
+      this.playerPos.set(0, 0.2, 26);
+    }
+    this.playerVel.set(0, 0, 0);
+
+    // Bring babies & Pack Members along when traveling between servers!
+    this.babies.forEach((b, idx) => {
+      b.pos.copy(this.playerPos).add(new THREE.Vector3((idx + 1) * 1.1, 0, 1.2));
+      b.rig.root.position.copy(b.pos);
+    });
+    this.packManager.teleportPackTo(this.playerPos);
+
+    if (!silent) {
+      if (targetServer === 'city') {
+        this.ui.onToast('🏙️ Connected to BIG CITY SERVER! Far from the forest — explore skyscrapers, Plaza Fountain & Pet Shelter!', 'info');
+      } else {
+        this.ui.onToast('🌲 Connected to WILDLANDS SERVER! House, Little Streets, Big Forest, Snow, Desert, Ocean & City Zoo!', 'info');
+      }
+    }
+  }
+
+  returnToSelect() {
+    this.mode = 'select';
+    this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.25, 6.2), true);
+    this.pedestal.visible = true;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.ragdollTimer = 0;
+    this.captureNetMesh.visible = false;
+    this.playerRig.root.position.copy(this.playerPos);
+    this.ui.onModeChanged('select');
+  }
+
+  continueFreeRoam() {
+    this.freeRoamAfterWin = true;
+    this.mode = 'playing';
+    this.ui.onModeChanged('playing');
+    this.ui.onToast('🌍 Free Roam active! Keep exploring Wildlands & Big City Server, or switch animals anytime.', 'success');
+  }
+
+  // =========================================================================
+  // CORE ACTIONS: ATTACK, SPECIAL, HAMSTER COSMIC POWERS, BURROW, DIVE
+  // =========================================================================
+  triggerAttack() {
+    if (this.mode !== 'playing' || this.attackCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+
+    this.attackCooldown = this.spec.attackCooldown;
+    this.attackAnimTimer = 0.45;
+    sound.playAttack();
+
+    const forward = new THREE.Vector3(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+    const strikePos = this.playerPos.clone().addScaledVector(forward, 1.8);
+
+    const radius =
+      this.spec.id === 'lion' ? 11.0 :
+      this.spec.id === 'dog' || this.spec.id === 'owl' || this.spec.id === 'rabbit' || this.spec.id === 'bat' || this.spec.id === 'crow' || this.spec.id === 'hedgehog' ? 8.8 :
+      this.spec.id === 'dragon' ? 7.5 :
+      4.8;
+    const fxColor =
+      this.spec.id === 'dragon' ? 0xff5a1f :
+      this.spec.id === 'bat' ? 0xa56bff :
+      this.spec.id === 'lion' ? 0xffcf3d :
+      this.spec.id === 'hedgehog' ? 0xd9b382 :
+      this.spec.id === 'hummingbird' ? 0x2df5a8 :
+      this.spec.id === 'crow' ? 0x5c6f82 :
+      this.spec.id === 'snake' || this.spec.id === 'python' ? 0x45f278 :
+      this.spec.id === 'otter' ? 0x4de2ff :
+      this.spec.id === 'owl' ? 0xc2b0ff :
+      0xffb845;
+    this.spawnShockwave(this.playerPos, radius, fxColor);
+    this.spawnParticles(strikePos, fxColor, 14, 4.8);
+
+    // Hamster spits seeds; Dragon breathes fireballs; Hedgehog shoots 360° 3D Quills!
+    if (this.spec.id === 'hamster') {
+      for (let i = -1; i <= 1; i++) {
+        const spread = this.playerYaw + i * 0.14;
+        const dir = new THREE.Vector3(Math.sin(spread), 0.08, Math.cos(spread)).normalize();
+        const seed = new THREE.Mesh(
+          new THREE.ConeGeometry(0.11, 0.28, 6),
+          new THREE.MeshStandardMaterial({ color: 0x3b352e })
+        );
+        seed.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.5, 0));
+        this.scene.add(seed);
+        this.projectiles.push({ mesh: seed, pos: seed.position.clone(), vel: dir.multiplyScalar(24), life: 1.4, kind: 'stun' });
+      }
+    } else if (this.spec.id === 'dragon') {
+      for (let i = -1; i <= 1; i++) {
+        const spread = this.playerYaw + i * 0.12;
+        const dir = new THREE.Vector3(Math.sin(spread), -0.04, Math.cos(spread)).normalize();
+        const fireball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 10, 8),
+          new THREE.MeshBasicMaterial({ color: i === 0 ? 0xffdd42 : 0xff5a1f })
+        );
+        fireball.position.copy(this.playerPos).add(new THREE.Vector3(0, 1.0, 0));
+        this.scene.add(fireball);
+        this.projectiles.push({ mesh: fireball, pos: fireball.position.clone(), vel: dir.multiplyScalar(28), life: 1.8, kind: 'fire' });
+      }
+    } else if (this.spec.id === 'hedgehog') {
+      for (let q = 0; q < 10; q++) {
+        const a = (q / 10) * Math.PI * 2;
+        const dir = new THREE.Vector3(Math.sin(a), 0.06, Math.cos(a)).normalize();
+        const quill = new THREE.Mesh(
+          new THREE.ConeGeometry(0.065, 0.45, 5),
+          new THREE.MeshStandardMaterial({ color: q % 2 === 0 ? 0x5c3e26 : 0xe8dac6 })
+        );
+        quill.rotation.x = Math.PI / 2;
+        quill.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.45, 0));
+        this.scene.add(quill);
+        this.projectiles.push({ mesh: quill, pos: quill.position.clone(), vel: dir.multiplyScalar(22), life: 0.9, kind: 'stun' });
+      }
+    }
+
+    if (
+      this.spec.id === 'cat' || this.spec.id === 'fox' || this.spec.id === 'snake' ||
+      this.spec.id === 'python' || this.spec.id === 'falcon' || this.spec.id === 'cougar' ||
+      this.spec.id === 'hummingbird' || this.spec.id === 'crow'
+    ) {
+      const lunge = this.spec.id === 'cougar' || this.spec.id === 'hummingbird' ? 15 : 11;
+      this.playerVel.x += forward.x * lunge;
+      this.playerVel.z += forward.z * lunge;
+    }
+
+    const stunDur =
+      this.spec.id === 'lion' || this.spec.id === 'python' || this.spec.id === 'dragon' ? 6.0 :
+      this.spec.id === 'snake' || this.spec.id === 'owl' || this.spec.id === 'bat' || this.spec.id === 'hedgehog' ? 5.5 :
+      4.2;
+    const hitCount = this.npcManager.stunNearby(strikePos, radius, stunDur);
+    // Also stun Pet Shelter Adopters if in City Server!
+    let adopterHits = 0;
+    if (this.activeServer === 'city') {
+      for (const ad of this.cityServer.adopters) {
+        if (Math.hypot(ad.pos.x - strikePos.x, ad.pos.z - strikePos.z) <= radius) {
+          ad.stunTimer = Math.max(ad.stunTimer, stunDur);
+          adopterHits++;
+        }
+      }
+    }
+    if (hitCount + adopterHits > 0) {
+      this.stunnedCount += hitCount + adopterHits;
+      this.ui.onToast(`💥 ${this.spec.attackName}! Stunned ${hitCount + adopterHits} pursuer${hitCount + adopterHits > 1 ? 's' : ''}!`, 'success');
+    }
+
+    // Smash open the Zoo Enclosure Gate (Wildlands) OR Pet Shelter Kennel Gate (Big City)!
+    if (this.activeServer === 'wildlands' && !this.zoo.isEnclosureGateOpen() && Math.hypot(this.playerPos.x - 29, this.playerPos.z - 64) < 5.5) {
+      this.zoo.setEnclosureGateOpen(true);
+      this.spawnParticles(new THREE.Vector3(29, 1.4, 64), 0xb57b3d, 20, 6);
+      this.ui.onToast('🔓 Smashed open the Zoo Enclosure Gate! Now dodge the sweeping Spotlights!', 'success');
+    }
+    if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
+      this.cityServer.setKennelOpen(true);
+      this.spawnParticles(new THREE.Vector3(-8, 1.4, -1), 0xd99b38, 20, 6);
+      this.ui.onToast('🔓 Broke open the Pet Shelter Kennel! Sprint past the Adopters out into the Big City!', 'success');
+    }
+
+    this.tryCatchPrey(strikePos, radius * 0.72);
+  }
+
+  // === COSMIC HAMSTER EXCLUSIVE SUPER-POWERS (Stop Time, Fire, Water, Freeze!) ===
+  triggerTimeStop() {
+    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    this.timeStopTimer = 7.0;
+    this.hamsterPowerCooldown = 2.0;
+    sound.playSpecial();
+    this.spawnShockwave(this.playerPos, 28, 0x6ef7ff);
+    this.ui.onToast('⏱️ HAMSTER TIME STOP (7s)!! Everything in the world is frozen solid!', 'success');
+  }
+
+  triggerHamsterFire() {
+    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    this.hamsterPowerCooldown = 0.8;
+    this.attackAnimTimer = 0.45;
+    sound.playAttack();
+    for (let i = -2; i <= 2; i++) {
+      const spread = this.playerYaw + i * 0.1;
+      const dir = new THREE.Vector3(Math.sin(spread), 0.02, Math.cos(spread)).normalize();
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 10, 8),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff4c1a : 0xffd23f })
+      );
+      orb.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.55, 0));
+      this.scene.add(orb);
+      this.projectiles.push({ mesh: orb, pos: orb.position.clone(), vel: dir.multiplyScalar(28), life: 1.7, kind: 'fire' });
+    }
+    if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 8) {
+      this.cityServer.setKennelOpen(true);
+    }
+    if (this.activeServer === 'wildlands' && !this.zoo.isEnclosureGateOpen() && Math.hypot(this.playerPos.x - 29, this.playerPos.z - 64) < 8) {
+      this.zoo.setEnclosureGateOpen(true);
+    }
+    this.spawnParticles(this.playerPos, 0xff621f, 18, 5);
+    this.ui.onToast('🔥 HAMSTER FIRE BREATH! Scorching blazing fireballs!', 'success');
+  }
+
+  triggerHamsterWater() {
+    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    this.hamsterPowerCooldown = 0.8;
+    this.attackAnimTimer = 0.45;
+    sound.playSplash();
+    for (let i = -2; i <= 2; i++) {
+      const spread = this.playerYaw + i * 0.09;
+      const dir = new THREE.Vector3(Math.sin(spread), 0.03, Math.cos(spread)).normalize();
+      const jet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 10, 8),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x26b8eb : 0x8ef5ff })
+      );
+      jet.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.55, 0));
+      this.scene.add(jet);
+      this.projectiles.push({ mesh: jet, pos: jet.position.clone(), vel: dir.multiplyScalar(30), life: 1.5, kind: 'water' });
+    }
+    this.spawnShockwave(this.playerPos, 9.5, 0x45e2ff);
+    this.npcManager.stunNearby(this.playerPos, 9.5, 5.0);
+    this.ui.onToast('💧 HAMSTER WATER BREATH! High-pressure hydro torrent!', 'info');
+  }
+
+  triggerHamsterFreeze() {
+    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    this.hamsterPowerCooldown = 1.2;
+    this.attackAnimTimer = 0.45;
+    sound.playSpecial();
+    this.spawnShockwave(this.playerPos, 16, 0x9cf6ff);
+    this.spawnParticles(this.playerPos, 0xb8f9ff, 26, 6);
+    const frozenCount = this.npcManager.freezeNearby(this.playerPos, 16, 8.5);
+    let frozenAdopters = 0;
+    if (this.activeServer === 'city') {
+      for (const ad of this.cityServer.adopters) {
+        if (Math.hypot(ad.pos.x - this.playerPos.x, ad.pos.z - this.playerPos.z) <= 16) {
+          ad.iceTimer = 8.5;
+          if (!ad.iceMesh) {
+            const cube = new THREE.Mesh(
+              new THREE.BoxGeometry(1.3, 2.5, 1.3),
+              new THREE.MeshPhysicalMaterial({ color: 0x8cf2ff, transparent: true, opacity: 0.55, roughness: 0.1 })
+            );
+            cube.position.y = 1.25;
+            ad.rig.root.add(cube);
+            ad.iceMesh = cube;
+          }
+          frozenAdopters++;
+        }
+      }
+    }
+    // Also shoot ice crystals forward!
+    for (let i = -1; i <= 1; i++) {
+      const spread = this.playerYaw + i * 0.14;
+      const dir = new THREE.Vector3(Math.sin(spread), 0.02, Math.cos(spread)).normalize();
+      const shard = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshBasicMaterial({ color: 0x9ef8ff })
+      );
+      shard.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.55, 0));
+      this.scene.add(shard);
+      this.projectiles.push({ mesh: shard, pos: shard.position.clone(), vel: dir.multiplyScalar(28), life: 1.6, kind: 'ice' });
+    }
+    this.ui.onToast(`❄️ HAMSTER ICE FREEZE! Froze ${frozenCount + frozenAdopters} target${frozenCount + frozenAdopters === 1 ? '' : 's'} in solid 3D ice!`, 'success');
+  }
+
+  tryCatchPrey(center, radius) {
+    const list = this.activeServer === 'city' ? this.cityServer.cityPrey : this.zoo.preyList;
+    for (const p of list) {
+      if (!p.alive) continue;
+      if (Math.hypot(p.pos.x - center.x, p.pos.z - center.z) < radius) {
+        p.alive = false;
+        p.mesh.visible = false;
+        p.respawnTimer = 22;
+        this.preyCaught++;
+        this.speedBoostTimer = Math.max(this.speedBoostTimer, 3.5);
+        if (this.hearts < this.maxHearts) {
+          this.hearts++;
+        }
+        sound.playPreyCatch();
+        this.spawnParticles(p.pos, 0x9bff75, 14, 4);
+        this.ui.onToast(`🍖 Caught a 3D ${p.kind}! +Speed Boost & Heart restored!`, 'success');
+        break;
+      }
+    }
+  }
+
+  triggerSpecial() {
+    if (this.mode !== 'playing' || this.specialCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+
+    if (this.spec.id === 'otter') {
+      const depth = this.getActiveWorld().getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+      if (depth > 0.25 || this.isUnderwater) {
+        this.toggleUnderwaterDive();
+        this.specialCooldown = this.spec.specialCooldown;
+        return;
+      }
+      this.specialCooldown = 3.2;
+      this.specialActiveTimer = 2.5;
+      this.speedBoostTimer = 2.5;
+      sound.playSpecial();
+      this.spawnParticles(this.playerPos, 0x5be4ff, 14, 4);
+      this.ui.onToast('🦦 Otter Aqua-Dash! Head East to the Ocean or SW Oasis to Dive Underwater!', 'info');
+      return;
+    }
+
+    this.specialCooldown = this.spec.specialCooldown;
+    sound.playSpecial();
+
+    const forward = new THREE.Vector3(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+
+    switch (this.spec.id) {
+      case 'seal':
+        this.specialActiveTimer = 3.4;
+        this.speedBoostTimer = 3.4;
+        this.playerVel.x = forward.x * 22;
+        this.playerVel.z = forward.z * 22;
+        this.spawnParticles(this.playerPos, 0xc7ecff, 18, 5);
+        this.ui.onToast('🦭 Belly Hydro-Slide! Blasting forward!', 'info');
+        break;
+      case 'snake':
+      case 'python':
+        this.specialActiveTimer = 3.8;
+        this.speedBoostTimer = 3.8;
+        this.playerVel.x = forward.x * 22;
+        this.playerVel.z = forward.z * 22;
+        this.spawnParticles(this.playerPos, this.spec.id === 'python' ? 0xd9a845 : 0x45f278, 16, 4.5);
+        this.ui.onToast(`🐍 ${this.spec.specialName}! Blazing slither speed on land & underwater!`, 'info');
+        break;
+      case 'red_panda':
+        this.isGrounded = false;
+        this.playerVel.y = 16.8;
+        this.playerVel.x += forward.x * 11;
+        this.playerVel.z += forward.z * 11;
+        this.spawnParticles(this.playerPos, 0xf27d3b, 16, 5);
+        this.ui.onToast('🦝 Canopy Vault! Soaring right over fences & guards!', 'info');
+        break;
+      case 'cat':
+        this.specialActiveTimer = 6.0;
+        this.spawnParticles(this.playerPos, 0x99f26b, 12, 3);
+        this.ui.onToast('🐈 Shadow Prowl active (6s)! Owners, Zookeepers & Hunters barely notice you.', 'info');
+        break;
+      case 'dog':
+        this.specialActiveTimer = 5.5;
+        this.speedBoostTimer = 5.5;
+        this.updateDogScentTrail();
+        this.spawnParticles(this.playerPos, 0xffd24a, 18, 5);
+        this.ui.onToast('🐕 Scent Sprint! Follow the golden trail toward the nearest Escape Token!', 'info');
+        break;
+      case 'hamster':
+        this.specialActiveTimer = 4.5;
+        this.speedBoostTimer = 4.5;
+        this.spawnParticles(this.playerPos, 0xf5c87a, 16, 4.5);
+        this.ui.onToast('🐹 Cosmic Turbo Fur-Ball! Try Space to FLY, V to Swim Underwater, or T/1/2/3 Super-Powers!', 'info');
+        break;
+      case 'hedgehog':
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        this.playerVel.x = forward.x * 26;
+        this.playerVel.z = forward.z * 26;
+        this.spawnShockwave(this.playerPos, 6.5, 0xd9b382);
+        this.spawnParticles(this.playerPos, 0xe8dac6, 20, 6);
+        this.npcManager.stunNearby(this.playerPos, 6.5, 4.5);
+        this.ui.onToast('🦔 SUPERSONIC SPIN-DASH! Blazing spiny hedgehog roll!', 'success');
+        break;
+      case 'falcon':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.playerVel.y = Math.max(this.playerVel.y, 12.5);
+        this.playerVel.x += forward.x * 22;
+        this.playerVel.z += forward.z * 22;
+        this.speedBoostTimer = 3.0;
+        this.spawnParticles(this.playerPos, 0xa8dcff, 18, 6);
+        this.ui.onToast('🦅 Skyward Jet-Gust! Hold Space to fly even higher!', 'info');
+        break;
+      case 'owl':
+        this.specialActiveTimer = 6.0;
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.playerVel.y = Math.max(this.playerVel.y, 9.5);
+        this.spawnParticles(this.playerPos, 0xe8e0ff, 16, 4);
+        this.ui.onToast('🦉 Silent Night Glide (6s)! Pursuers slowed & stealth boosted!', 'info');
+        break;
+      case 'dragon':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.specialActiveTimer = 4.0;
+        this.speedBoostTimer = 4.0;
+        this.playerVel.y = Math.max(this.playerVel.y, 14.5);
+        this.playerVel.x += forward.x * 24;
+        this.playerVel.z += forward.z * 24;
+        this.spawnShockwave(this.playerPos, 10, 0xff5a1f);
+        this.spawnParticles(this.playerPos, 0xffb830, 26, 7);
+        this.npcManager.stunNearby(this.playerPos, 10, 5.0);
+        this.ui.onToast('🐉 Inferno Sky Roar! Soaring skyward in a blazing firestorm!', 'success');
+        break;
+      case 'bat':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.specialActiveTimer = 6.0;
+        this.speedBoostTimer = 4.0;
+        this.playerVel.y = Math.max(this.playerVel.y, 10.5);
+        this.playerVel.x += forward.x * 16;
+        this.playerVel.z += forward.z * 16;
+        this.spawnParticles(this.playerPos, 0x9b6bff, 18, 5);
+        this.ui.onToast('🦇 Midnight Swoop (6s)! Silent night stealth flight active!', 'info');
+        break;
+      case 'hummingbird':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.speedBoostTimer = 3.0;
+        this.playerVel.y = Math.max(this.playerVel.y, 9.0);
+        this.playerVel.x = forward.x * 28;
+        this.playerVel.z = forward.z * 28;
+        this.spawnParticles(this.playerPos, 0x2df5a8, 18, 6);
+        this.ui.onToast('🐦 Hyper-Hover Zip! Blur-speed aerial dash!', 'info');
+        break;
+      case 'crow':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.speedBoostTimer = 3.5;
+        this.playerVel.y = Math.max(this.playerVel.y, 11.5);
+        this.playerVel.x += forward.x * 22;
+        this.playerVel.z += forward.z * 22;
+        this.spawnShockwave(this.playerPos, 8, 0x5c6f82);
+        this.spawnParticles(this.playerPos, 0x2d3748, 18, 5.5);
+        this.npcManager.stunNearby(this.playerPos, 8, 3.5);
+        this.ui.onToast('🐦‍⬛ Shadow Flock Dive! Confused nearby guards & rocketed skyward!', 'info');
+        break;
+      case 'cougar':
+        this.isGrounded = false;
+        this.playerVel.y = 18.2;
+        this.playerVel.x += forward.x * 18;
+        this.playerVel.z += forward.z * 18;
+        this.speedBoostTimer = 3.2;
+        this.spawnParticles(this.playerPos, 0xd9a166, 18, 5.5);
+        this.ui.onToast('🐆 Mountain Ambush Leap! Clearing fences & zoo walls in one bound!', 'info');
+        break;
+      case 'lion':
+        this.specialActiveTimer = 4.5;
+        this.speedBoostTimer = 4.5;
+        this.playerVel.x = forward.x * 24;
+        this.playerVel.z = forward.z * 24;
+        this.spawnShockwave(this.playerPos, 9, 0xffcf3d);
+        this.spawnParticles(this.playerPos, 0xffcf3d, 22, 6);
+        this.npcManager.stunNearby(this.playerPos, 9, 4.5);
+        this.ui.onToast('🦁 Savanna Charge! Unstoppable royal stampede!', 'success');
+        break;
+      case 'fox':
+        this.specialActiveTimer = 5.5;
+        this.speedBoostTimer = 4.0;
+        this.spawnFoxDecoy();
+        this.ui.onToast('🦊 Phantom Decoy deployed! Pursuers are lured to your illusion!', 'info');
+        break;
+      case 'rabbit':
+        this.isGrounded = false;
+        this.playerVel.y = 18.5;
+        this.playerVel.x += forward.x * 14;
+        this.playerVel.z += forward.z * 14;
+        this.speedBoostTimer = 3.2;
+        this.spawnParticles(this.playerPos, 0xffffff, 18, 5);
+        this.ui.onToast('🐇 Super Zig-Zag Hop! Massive vertical bound!', 'info');
+        break;
+    }
+  }
+
+  /**
+   * Burrow underground — ONLY land animals can burrow! Stay underground as long as you want!
+   */
+  toggleBurrow(forceSurface = false) {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+
+    const activeWorld = this.getActiveWorld();
+
+    if (this.isBurrowed || forceSurface) {
+      if (!this.isBurrowed) return;
+      this.isBurrowed = false;
+      const gy = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      this.playerPos.y = Math.max(gy, WATER_LEVEL + 0.1) + 0.2;
+      this.playerVel.y = 7.5;
+      if (this.activeServer === 'wildlands') this.world.spawnBurrowMound(this.playerPos.x, this.playerPos.z);
+      this.spawnParticles(this.playerPos, 0x6e4b30, 22, 5.5);
+      sound.playBurrow(false);
+      const startled = this.npcManager.stunNearby(this.playerPos, 4.2, 3.0);
+      if (startled > 0) {
+        this.ui.onToast('🐾 Popped out of the earth & startled a nearby guard!', 'success');
+      } else {
+        this.ui.onToast('🌿 Surfaced back above ground!', 'info');
+      }
+      return;
+    }
+
+    if (!this.spec.canBurrow) {
+      this.ui.onToast(`🚫 Only land animals can burrow underground! (${this.spec.name} cannot burrow)`, 'warn');
+      return;
+    }
+
+    if (this.isUnderwater || activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z) > 0.2) {
+      this.ui.onToast('🌊 You need solid ground (soil/grass/sand/snow) to burrow!', 'warn');
+      return;
+    }
+
+    if (!this.isGrounded && this.playerPos.y > activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) + 1.5) {
+      this.ui.onToast('⬇️ Land on the ground first to burrow underground!', 'warn');
+      return;
+    }
+
+    this.isBurrowed = true;
+    this.isFlying = false;
+    if (this.activeServer === 'wildlands') this.world.spawnBurrowMound(this.playerPos.x, this.playerPos.z);
+    this.spawnParticles(this.playerPos, 0x5c3d24, 24, 5.5);
+    this.playerPos.y = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) - 2.6;
+    sound.playBurrow(true);
+    this.ui.onToast('🕳️ Burrowed underground! Stay under as long as you want — invisible to owners, hunters, darts & spotlights!', 'success');
+  }
+
+  /**
+   * Underwater Diving — ONLY aquatic animals (Otter, Seal, Snakes, Python) + Cosmic Hamster!
+   */
+  toggleUnderwaterDive() {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+
+    if (!this.spec.canDiveUnderwater) {
+      this.ui.onToast(`🚫 Only aquatic animals (Otter, Seal, Snakes, Python) & Cosmic Hamster can go underwater!`, 'warn');
+      return;
+    }
+
+    if (this.isBurrowed) {
+      this.ui.onToast('🕳️ Surface from your burrow first before swimming!', 'warn');
+      return;
+    }
+
+    const activeWorld = this.getActiveWorld();
+    const depth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+    if (this.isUnderwater) {
+      this.exitUnderwater();
+      return;
+    }
+
+    if (depth < 0.25) {
+      this.ui.onToast('🌊 Wade into the Ocean (East), Desert Oasis (SW), or City Fountain first to dive underwater!', 'info');
+      return;
+    }
+
+    this.isUnderwater = true;
+    this.playerPos.y = Math.max(activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) + 0.4, WATER_LEVEL - 2.2);
+    this.spawnParticles(this.playerPos, 0x7af4ff, 22, 5);
+    sound.playSplash();
+    this.ui.onToast(`🌊 Breathing underwater as ${this.spec.name}! Explore coral reefs, fish & the Sunken Pearl!`, 'success');
+  }
+
+  exitUnderwater() {
+    this.isUnderwater = false;
+    this.playerPos.y = (this.activeServer === 'city' ? 0.6 : WATER_LEVEL) + 0.35;
+    this.playerVel.y = 6.5;
+    sound.playSplash();
+    this.spawnParticles(this.playerPos, 0xb8f8ff, 18, 5);
+  }
+
+  triggerJump() {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.spec.canFly) {
+      this.isFlying = true;
+      this.isGrounded = false;
+      this.playerVel.y = Math.max(this.playerVel.y, 9.5);
+      return;
+    }
+    if (this.isGrounded && !this.isBurrowed && !this.isUnderwater) {
+      this.playerVel.y = this.spec.jumpForce * (this.spec.id === 'cat' && this.specialActiveTimer > 0 ? 1.25 : 1.0);
+      this.isGrounded = false;
+    }
+  }
+
+  buildOrHatchNest() {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+
+    if (this.isBurrowed || this.isUnderwater) {
+      this.ui.onToast('🌿 Return to dry ground above surface to build a Nest or hatch Babies!', 'warn');
+      return;
+    }
+    if (this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z)) {
+      this.ui.onToast('🦁 Escape the City Zoo first before building your Nest!', 'warn');
+      return;
+    }
+    if (this.activeServer === 'city' && isInsideShelter(this.playerPos.x, this.playerPos.z)) {
+      this.ui.onToast('🏥 Escape the Pet Shelter first before building your Nest!', 'warn');
+      return;
+    }
+
+    const activeWorld = this.getActiveWorld();
+    const nearExistingNest =
+      this.nestPos &&
+      this.nestServer === this.activeServer &&
+      Math.hypot(this.playerPos.x - this.nestPos.x, this.playerPos.z - this.nestPos.z) < 7.0;
+
+    if (!this.nestPos || (!nearExistingNest && this.babies.length === 0)) {
+      if (this.nestMesh) this.scene.remove(this.nestMesh);
+      const gy = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      this.nestPos = new THREE.Vector3(this.playerPos.x, gy, this.playerPos.z);
+      this.nestServer = this.activeServer;
+
+      const nest = new THREE.Group();
+      nest.position.copy(this.nestPos);
+
+      const twigMat = new THREE.MeshStandardMaterial({ color: 0x6b472a, roughness: 0.94 });
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x5c9646, roughness: 0.92 });
+      const eggMat = new THREE.MeshStandardMaterial({ color: 0xf7efe0, roughness: 0.35 });
+
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.34, 10, 22), twigMat);
+      outerRing.rotation.x = Math.PI / 2;
+      outerRing.position.y = 0.24;
+      outerRing.castShadow = true;
+      outerRing.receiveShadow = true;
+      nest.add(outerRing);
+
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.95, 5), twigMat);
+        twig.position.set(Math.cos(a) * 1.15, 0.28, Math.sin(a) * 1.15);
+        twig.rotation.z = Math.PI / 2 - 0.15;
+        twig.rotation.y = a + 0.5;
+        nest.add(twig);
+      }
+
+      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.18, 18), mossMat);
+      cushion.position.y = 0.12;
+      cushion.receiveShadow = true;
+      nest.add(cushion);
+
+      for (const [ex, ez] of [[-0.28, 0.18], [0.28, 0.12], [0.0, -0.26]]) {
+        const egg = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), eggMat);
+        egg.scale.set(0.85, 1.18, 0.85);
+        egg.position.set(ex, 0.32, ez);
+        nest.add(egg);
+      }
+
+      this.scene.add(nest);
+      this.nestMesh = nest;
+      sound.playToken();
+      this.spawnParticles(this.nestPos, 0xffb3e6, 20, 4.5);
+      this.ui.onToast('🪺 Built a cozy 3D Nest! Press "Have Baby" (N) right here to hatch adorable 3D babies!', 'success');
+      return;
+    }
+
+    if (!nearExistingNest) {
+      const gy = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      this.nestPos.set(this.playerPos.x, gy, this.playerPos.z);
+      this.nestServer = this.activeServer;
+      this.nestMesh.visible = true;
+      this.nestMesh.position.copy(this.nestPos);
+      this.spawnParticles(this.nestPos, 0xffb3e6, 16, 4);
+      sound.playToken();
+      this.ui.onToast('🪺 Moved your 3D Nest here! Press (N) again to hatch another baby!', 'info');
+      return;
+    }
+
+    if (this.babies.length >= 5) {
+      this.ui.onToast(`💖 Your family is full (5 adorable 3D babies)! Bring them 3D prey to make them cheer!`, 'info');
+      this.spawnParticles(this.nestPos, 0xff7ab8, 18, 5);
+      return;
+    }
+
+    const babyRig = buildAnimalModel(this.spec.id);
+    babyRig.root.scale.multiplyScalar(0.5);
+    const angle = (this.babies.length / 5) * Math.PI * 2;
+    const spawnPos = this.nestPos.clone().add(new THREE.Vector3(Math.cos(angle) * 1.1, 0.1, Math.sin(angle) * 1.1));
+    babyRig.root.position.copy(spawnPos);
+    this.scene.add(babyRig.root);
+
+    this.babies.push({
+      rig: babyRig,
+      animalId: this.spec.id,
+      spec: this.spec,
+      pos: spawnPos,
+      yaw: this.playerYaw,
+    });
+
+    sound.playVictory();
+    this.spawnParticles(spawnPos, 0xff85c8, 24, 5.5);
+    this.ui.onToast(`🐣 A baby ${this.spec.name} was born! (${this.babies.length}/5) They'll follow you on your escape!`, 'success');
+  }
+
+  updateBabies(dt) {
+    const activeWorld = this.getActiveWorld();
+    for (let i = 0; i < this.babies.length; i++) {
+      const b = this.babies[i];
+      let targetPos;
+      if ((this.isBurrowed || (this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z))) && this.nestPos && this.nestServer === this.activeServer) {
+        const a = (i / Math.max(1, this.babies.length)) * Math.PI * 2;
+        targetPos = this.nestPos.clone().add(new THREE.Vector3(Math.cos(a) * 0.9, 0.1, Math.sin(a) * 0.9));
+      } else if (i === 0) {
+        targetPos = this.playerPos.clone();
+      } else {
+        targetPos = this.babies[i - 1].pos.clone();
+      }
+
+      const dx = targetPos.x - b.pos.x;
+      const dz = targetPos.z - b.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const followGap = i === 0 ? 2.1 : 1.5;
+      let speedRatio = 0;
+
+      if (dist > followGap) {
+        const step = Math.min(dist - followGap, (b.spec.speed * 1.05 + dist * 0.35) * dt);
+        b.pos.x += (dx / dist) * step;
+        b.pos.z += (dz / dist) * step;
+        const targetYaw = Math.atan2(dx, dz);
+        let diff = targetYaw - b.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        b.yaw += diff * Math.min(1, 10 * dt);
+        speedRatio = 0.95;
+      }
+
+      const gy = activeWorld.getTerrainHeight(b.pos.x, b.pos.z);
+      const babyUnderwater = this.isUnderwater && b.spec.canDiveUnderwater;
+      const babyFlying = this.isFlying && b.spec.canFly;
+      const targetY = babyFlying
+        ? Math.max(gy + 0.5, this.playerPos.y - 0.3 + Math.sin(this.elapsed * 3 + i) * 0.35)
+        : babyUnderwater
+        ? Math.max(gy + 0.4, this.playerPos.y)
+        : Math.max(gy, WATER_LEVEL);
+      b.pos.y = THREE.MathUtils.lerp(b.pos.y, targetY, Math.min(1, 8 * dt));
+
+      b.rig.root.position.copy(b.pos);
+      b.rig.root.rotation.y = b.yaw;
+
+      animateAnimal(b.rig, {
+        time: this.elapsed * 1.35 + i * 0.8,
+        speedRatio,
+        isGrounded: !babyFlying,
+        isFlying: babyFlying,
+        isUnderwater: babyUnderwater,
+        isBurrowed: false,
+        attackTimer: 0,
+        specialTimer: 0,
+        ragdollTimer: 0,
+        animalId: b.animalId,
+      });
+    }
+  }
+
+  // =========================================================================
+  // CAPTURE, DROWNING, HUNTER NET -> PET SHELTER -> ADOPTION & ZOO RAGDOLL!
+  // =========================================================================
+  triggerTranquilizedToZoo(reason = 'dart') {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.drownTimer = 0;
+    this.ragdollTimer = 4.6;
+    this.blackoutTimer = 2.6;
+    this.blackoutAction = 'zoo';
+    this.spotlightLockout = 4.5;
+    this.npcManager.clearDarts();
+
+    if (reason === 'spotlight') {
+      sound.playAlarm();
+      this.ui.onBlackout(true, '🚨 SPOTTED BY ZOO SPOTLIGHT!', 'Guards caught you and put you right back inside the Zoo Enclosure...');
+    } else {
+      sound.playTranquilized();
+      this.ui.onBlackout(true, '💉 TRANQUILIZED BY ZOOKEEPER!', 'Everything fades to black... Waking up inside the City Zoo as a ragdoll...');
+    }
+  }
+
+  triggerHunterCapture(hunter) {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.drownTimer = 0;
+    this.ragdollTimer = 3.2;
+    this.blackoutTimer = 2.9;
+    this.blackoutAction = 'shelter';
+    this.npcManager.clearDarts();
+    this.captureNetMesh.visible = true;
+    this.captureNetMesh.position.copy(this.playerPos).add(new THREE.Vector3(0, 0.5, 0));
+    sound.playAlarm();
+    this.ui.onBlackout(
+      true,
+      '🕸️ CAUGHT IN THE HUNTER\'S NET!',
+      `${hunter.name} (Brown Uniform) trapped you in a net and drove you far away to the Big City Pet Shelter...`
+    );
+  }
+
+  triggerAdoptedByHuman(adopter) {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.drownTimer = 0;
+    this.blackoutTimer = 2.5;
+    this.blackoutAction = 'adopted';
+    sound.playToken();
+    this.ui.onBlackout(
+      true,
+      `💖 ADOPTED BY ${adopter.name.toUpperCase()}!`,
+      'Someone adopted you from the Pet Shelter and brought you to a house... Try to escape all over again!'
+    );
+  }
+
+  triggerDrown() {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.drownTimer = 0;
+    this.blackoutTimer = 2.2;
+    this.blackoutAction = 'drown';
+    sound.playSplash();
+    sound.playHurt();
+    this.ui.onBlackout(
+      true,
+      '🌊 YOU DROWNED IN WATER!',
+      `${this.spec.name} is a land animal and stayed in water for over 5 seconds! Respawning safely on dry land...`
+    );
+  }
+
+  completeBlackoutAction() {
+    const act = this.blackoutAction;
+    this.blackoutAction = null;
+    this.captureNetMesh.visible = false;
+    this.ui.onBlackout(false, '', '');
+
+    if (act === 'zoo') {
+      if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
+      const gy = this.world.getTerrainHeight(ZOO_BOUNDS.dropPos.x, ZOO_BOUNDS.dropPos.z);
+      this.playerPos.set(ZOO_BOUNDS.dropPos.x, gy + 1.8, ZOO_BOUNDS.dropPos.z);
+      this.playerVel.set((Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4);
+      this.zoo.setEnclosureGateOpen(false);
+      this.wasInZoo = true;
+      this.ragdollTimer = 2.3;
+      this.ui.onToast('🦁 Woke up in the CITY ZOO as a ragdoll! Attack the wooden gate (or burrow/fly out) & dodge Spotlights!', 'warn');
+    } else if (act === 'shelter') {
+      this.switchServer('city', SHELTER_BOUNDS.kennelPos.clone(), true);
+      this.cityServer.setKennelOpen(false);
+      this.wasInShelter = true;
+      this.ragdollTimer = 0.8;
+      this.ui.onToast('🏥 You ended up in the BIG CITY PET SHELTER! Attack the kennel door & escape before Adopters adopt you!', 'warn');
+    } else if (act === 'adopted') {
+      this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.24, 5.2), true);
+      this.hearts = this.maxHearts;
+      this.invulnTimer = 2.5;
+      this.ui.onToast('🏠 You got adopted and brought back to the House! Make another daring escape!', 'info');
+    } else if (act === 'drown') {
+      if (this.activeServer === 'city') {
+        this.playerPos.set(0, 0.24, 30);
+      } else if (this.nestPos && this.nestServer === 'wildlands') {
+        this.playerPos.copy(this.nestPos).add(new THREE.Vector3(0, 0.4, 0));
+      } else {
+        this.playerPos.set(-5.8, 0.24, 5.2);
+      }
+      this.playerVel.set(0, 0, 0);
+      this.invulnTimer = 2.2;
+      this.ui.onToast('💨 Respawned safely on dry land! Stay out of deep water (or pick an aquatic animal / Cosmic Hamster)!', 'info');
+    }
+  }
+
+  spawnFoxDecoy() {
+    if (this.decoyMesh) this.scene.remove(this.decoyMesh);
+    const cloneRig = buildAnimalModel('fox');
+    cloneRig.root.traverse((o) => {
+      if (o.isMesh && o.material) {
+        o.material = o.material.clone();
+        o.material.transparent = true;
+        o.material.opacity = 0.65;
+      }
+    });
+    cloneRig.root.position.copy(this.playerPos);
+    cloneRig.root.rotation.y = this.playerYaw;
+    this.scene.add(cloneRig.root);
+    this.decoyMesh = cloneRig.root;
+    this.decoyPos = this.playerPos.clone();
+    this.decoyTimer = 6.0;
+  }
+
+  updateDogScentTrail() {
+    if (this.scentLine) {
+      this.scene.remove(this.scentLine);
+      this.scentLine = null;
+    }
+    const tokenList = this.activeServer === 'city' ? this.cityServer.cityTokens : this.world.tokens;
+    let nearest = null;
+    let bestD = Infinity;
+    for (const t of tokenList) {
+      if (t.collected || (t.underwater && !this.spec.canDiveUnderwater)) continue;
+      const d = Math.hypot(t.x - this.playerPos.x, t.z - this.playerPos.z);
+      if (d < bestD) {
+        bestD = d;
+        nearest = new THREE.Vector3(t.x, t.baseY, t.z);
+      }
+    }
+    if (!nearest) nearest = this.activeServer === 'city' ? new THREE.Vector3(0, 2, 48) : this.world.sanctuaryPos.clone().add(new THREE.Vector3(0, 2, 0));
+
+    const activeWorld = this.getActiveWorld();
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      const p = this.playerPos.clone().lerp(nearest, i / 16);
+      p.y = Math.max(activeWorld.getTerrainHeight(p.x, p.z) + 1.1, p.y);
+      pts.push(p);
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: 0xffe042, transparent: true, opacity: 0.9 });
+    this.scentLine = new THREE.Line(geo, mat);
+    this.scene.add(this.scentLine);
+  }
+
+  spawnParticles(origin, colorHex, count = 12, speed = 4) {
+    const geo = new THREE.SphereGeometry(0.11, 6, 5);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(origin).add(new THREE.Vector3(0, 0.4, 0));
+      const a = Math.random() * Math.PI * 2;
+      const v = new THREE.Vector3(Math.cos(a) * speed * (0.4 + Math.random()), speed * (0.4 + Math.random() * 0.8), Math.sin(a) * speed * (0.4 + Math.random()));
+      this.scene.add(m);
+      this.particles.push({ mesh: m, vel: v, life: 0.55 + Math.random() * 0.35 });
+    }
+  }
+
+  spawnShockwave(origin, maxRadius, colorHex) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.35, 0.65, 28),
+      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(origin.x, origin.y + 0.35, origin.z);
+    this.scene.add(ring);
+    this.shockwaves.push({ mesh: ring, maxRadius, life: 0.42, maxLife: 0.42 });
+  }
+
+  // =========================================================================
+  // MAIN GAME LOOP
+  // =========================================================================
+  animate() {
+    requestAnimationFrame(this.animate);
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.elapsed += dt;
+
+    if (this.timeStopTimer > 0) this.timeStopTimer = Math.max(0, this.timeStopTimer - dt);
+    if (this.hamsterPowerCooldown > 0) this.hamsterPowerCooldown = Math.max(0, this.hamsterPowerCooldown - dt);
+    const timeFrozen = this.timeStopTimer > 0;
+
+    const unlocked = this.tokensCollected >= this.tokensNeeded;
+    const isWildlands = this.activeServer === 'wildlands';
+
+    if (isWildlands) {
+      this.world.update(timeFrozen ? 0 : dt, this.elapsed, this.playerPos, this.isBurrowed, unlocked);
+    } else {
+      // Keep subterranean burrow chamber synced even when burrowing in Big City Server!
+      this.world.update(0, this.elapsed, this.playerPos, this.isBurrowed, unlocked);
+    }
+    const envState = this.zoo.update(dt, this.elapsed, this.playerPos, this.isBurrowed, this.isUnderwater, timeFrozen, isWildlands);
+
+    if (!isWildlands && this.mode === 'playing') {
+      const hidden = this.isBurrowed || this.isUnderwater || this.ragdollTimer > 0 || this.blackoutTimer > 0;
+      this.cityServer.update(
+        dt,
+        this.elapsed,
+        this.playerPos,
+        envState.nightFactor,
+        timeFrozen,
+        hidden,
+        (adopter) => this.triggerAdoptedByHuman(adopter),
+        (msg) => this.ui.onSpeech(msg)
+      );
+    }
+
+    // Fog & Atmosphere transitions (Time Stop / Underwater / Burrow / Day-Night)
+    if (this.isUnderwater) {
+      this.scene.fog.color.setHex(0x136f8a);
+      this.scene.fog.density = 0.032;
+    } else if (this.isBurrowed) {
+      this.scene.fog.color.setHex(0x362214);
+      this.scene.fog.density = 0.065;
+    } else if (timeFrozen) {
+      this.scene.fog.color.setHex(0x4a7ea8);
+      this.scene.fog.density = 0.008;
+    } else {
+      this.scene.fog.color.copy(envState.fogColor);
+      this.scene.fog.density = 0.0042;
+    }
+
+    if (this.mode === 'select') {
+      this.playerRig.root.position.set(-5.8, 0.25, 6.2);
+      this.playerRig.root.rotation.y = this.elapsed * 0.72;
+      animateAnimal(this.playerRig, {
+        time: this.elapsed,
+        speedRatio: 0.35,
+        isGrounded: !this.spec.canFly,
+        isFlying: this.spec.canFly,
+        isUnderwater: false,
+        isBurrowed: false,
+        attackTimer: 0,
+        specialTimer: 0,
+        ragdollTimer: 0,
+        animalId: this.spec.id,
+      });
+
+      const camAngle = 0.45;
+      this.camera.position.set(-5.8 + Math.sin(camAngle) * 3.7, 1.85, 6.2 + Math.cos(camAngle) * 3.7);
+      this.camera.lookAt(-5.8, 0.92, 6.2);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    if (this.blackoutTimer > 0) {
+      this.blackoutTimer -= dt;
+      if (this.blackoutTimer <= 0 && this.blackoutAction) {
+        this.completeBlackoutAction();
+      }
+    }
+
+    if (this.mode === 'playing') {
+      this.updatePlaying(dt, envState, unlocked, timeFrozen);
+    }
+
+    this.updateFX(dt);
+    this.sunLight.target.position.set(this.playerPos.x, 0, this.playerPos.z);
+    this.renderer.render(this.scene, this.camera);
+
+    // Update HUD & Minimap ~15x/sec
+    this.hudTick += dt;
+    if (this.hudTick >= 0.065) {
+      this.hudTick = 0;
+      const activeWorld = this.getActiveWorld();
+      const depth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+      let biomeLabel = '';
+      if (this.activeServer === 'city') {
+        biomeLabel = isInsideShelter(this.playerPos.x, this.playerPos.z)
+          ? '🏥 Big City · Pet Shelter'
+          : '🏙️ Big City Server';
+      } else {
+        const biome = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
+        biomeLabel = isInsideZoo(this.playerPos.x, this.playerPos.z) ? '🦁 City Zoo' : getBiomeLabel(biome);
+      }
+
+      const hudState = {
+        spec: this.spec,
+        activeServer: this.activeServer,
+        hearts: this.hearts,
+        maxHearts: this.maxHearts,
+        tokensCollected: this.tokensCollected,
+        tokensNeeded: this.tokensNeeded,
+        preyCaught: this.preyCaught,
+        babyCount: this.babies.length,
+        packStarted: this.packManager.isPackStarted(),
+        packName: this.packManager.getPackName(),
+        packCount: this.packManager.members.length,
+        conquestCount: this.packManager.conqueredZones.size,
+        hasNest: !!this.nestPos,
+        nearNest: !!this.nestPos && this.nestServer === this.activeServer && Math.hypot(this.playerPos.x - this.nestPos.x, this.playerPos.z - this.nestPos.z) < 7.0,
+        nestPos: this.nestServer === this.activeServer ? this.nestPos : null,
+        biomeLabel,
+        dayPhase: envState.phaseLabel,
+        isBurrowed: this.isBurrowed,
+        isUnderwater: this.isUnderwater,
+        isFlying: this.isFlying,
+        isRagdoll: this.ragdollTimer > 0,
+        drownTimer: this.drownTimer,
+        timeStopTimer: this.timeStopTimer,
+        nearWater: depth > 0.25,
+        attackCd: this.attackCooldown,
+        specialCd: this.specialCooldown,
+        sanctuaryUnlocked: unlocked,
+        playerPos: this.playerPos,
+        playerYaw: this.playerYaw,
+        world: this.world,
+        zoo: this.zoo,
+        cityServer: this.cityServer,
+        npcs: this.npcManager.npcs,
+      };
+      if (this.ui.onHudUpdate) this.ui.onHudUpdate(hudState);
+      if (this.ui.miniMapCanvas) {
+        renderMapCanvas(this.ui.miniMapCanvas, hudState, 'mini');
+      }
+      if (this.mapOpen && this.ui.fullMapCanvas) {
+        renderMapCanvas(this.ui.fullMapCanvas, hudState, this.mapMode);
+      }
+    }
+  }
+
+  // =========================================================================
+  // ANIMAL PACK & WORLD CONQUEST ACTIONS
+  // =========================================================================
+  togglePackModal(open) {
+    this.packOpen = open !== undefined ? open : !this.packOpen;
+    if (this.ui.onPackToggle) this.ui.onPackToggle(this.packOpen);
+    if (this.packOpen && this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+  }
+
+  getPackSummary() {
+    const nearby = this.packManager.findNearestRecruitableWildNpc(this.playerPos, this.activeServer, 18);
+    return {
+      started: this.packManager.isPackStarted(),
+      name: this.packManager.getPackName(),
+      members: this.packManager.members.map((m) => ({ name: m.spec.name, icon: m.spec.icon })),
+      conquered: Array.from(this.packManager.conqueredZones),
+      zones: CONQUEST_ZONES,
+      nearbyWild: nearby ? { name: nearby.spec.name, icon: nearby.spec.icon } : null,
+    };
+  }
+
+  startPack(name) {
+    const packName = this.packManager.startPack(name);
+    sound.playVictory();
+    this.spawnShockwave(this.playerPos, 10, 0x63f5be);
+    this.ui.onToast(`🐺 Pack "${packName}" started! Invite NPC animals & conquer all 6 territories together!`, 'success');
+    if (this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+  }
+
+  inviteNearbyToPack() {
+    if (!this.packManager.isPackStarted()) {
+      this.ui.onToast('🐺 Start a Pack first before inviting animals!', 'warn');
+      return;
+    }
+    const nearby = this.packManager.findNearestRecruitableWildNpc(this.playerPos, this.activeServer, 20);
+    if (!nearby) {
+      this.ui.onToast('🐾 No roaming wild NPC right next to you — pick any animal below to invite right now!', 'info');
+      return;
+    }
+    const added = this.packManager.recruitWildNpc(nearby, this.activeServer);
+    if (!added) {
+      this.ui.onToast('🐺 Your Pack is already at full strength (6/6 members)!', 'info');
+      return;
+    }
+    sound.playToken();
+    this.spawnParticles(added.pos, 0x63f5be, 20, 5);
+    this.ui.onToast(`🐺 ${added.spec.icon} ${added.spec.name} joined "${this.packManager.getPackName()}"! (0 friendly-fire damage!)`, 'success');
+    if (this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+  }
+
+  inviteSpeciesToPack(animalId) {
+    if (!this.packManager.isPackStarted()) {
+      this.ui.onToast('🐺 Start a Pack first!', 'warn');
+      return;
+    }
+    const added = this.packManager.addPackMember(animalId, this.playerPos, this.activeServer);
+    if (!added) {
+      this.ui.onToast('🐺 Your Pack is already full (6/6 allies)!', 'info');
+      return;
+    }
+    sound.playToken();
+    this.spawnParticles(added.pos, 0xffe066, 20, 5);
+    this.ui.onToast(`🐺 Invited ${added.spec.icon} ${added.spec.name} to your Pack! Ready to conquer together!`, 'success');
+    if (this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+  }
+
+  conquerCurrentZone() {
+    if (!this.packManager.isPackStarted()) {
+      this.ui.onToast('🐺 Start a Pack first to conquer territories!', 'warn');
+      return;
+    }
+    if (this.packManager.members.length === 0) {
+      this.ui.onToast('🐾 Invite at least 1 animal into your Pack to conquer territories together!', 'warn');
+      return;
+    }
+    let zoneId = 'neighborhood';
+    if (this.activeServer === 'city') {
+      zoneId = 'city';
+    } else {
+      const b = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
+      if (b === 'house' || b === 'neighborhood' || b === 'forest' || b === 'snow' || b === 'desert') {
+        zoneId = b;
+      } else {
+        zoneId = 'neighborhood';
+      }
+    }
+    const zoneDef = CONQUEST_ZONES.find((z) => z.id === zoneId) || CONQUEST_ZONES[0];
+    const activeWorld = this.getActiveWorld();
+    const flagPos = new THREE.Vector3(this.playerPos.x, activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z), this.playerPos.z);
+    const planted = this.packManager.plantConquestFlag(zoneId, flagPos, this.activeServer);
+    if (!planted) {
+      this.ui.onToast(`🚩 Your Pack already conquered ${zoneDef.name}! Travel to another biome or Big City Server!`, 'info');
+      return;
+    }
+    // Pack cheers & blasts back nearby guards!
+    this.npcManager.stunNearby(this.playerPos, 14, 5.5);
+    this.spawnShockwave(this.playerPos, 16, 0xffe066);
+    this.spawnParticles(flagPos, 0x63f5be, 30, 7);
+    sound.playVictory();
+    const total = this.packManager.conqueredZones.size;
+    if (total >= CONQUEST_ZONES.length) {
+      this.ui.onToast(`👑 WORLD CONQUERED!! "${this.packManager.getPackName()}" rules ALL 6 territories!`, 'success');
+    } else {
+      this.ui.onToast(`🚩 CONQUERED ${zoneDef.name}! (${total}/${CONQUEST_ZONES.length} Territories ruled by "${this.packManager.getPackName()}")`, 'success');
+    }
+    if (this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+  }
+
+  updatePlaying(dt, envState, unlocked, timeFrozen) {
+    const activeWorld = this.getActiveWorld();
+
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
+    if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
+    if (this.specialActiveTimer > 0) {
+      this.specialActiveTimer = Math.max(0, this.specialActiveTimer - dt);
+      if (this.specialActiveTimer <= 0 && this.scentLine) {
+        this.scene.remove(this.scentLine);
+        this.scentLine = null;
+      }
+    }
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.speedBoostTimer > 0) this.speedBoostTimer -= dt;
+    if (this.spotlightLockout > 0) this.spotlightLockout -= dt;
+    if (this.ragdollTimer > 0) this.ragdollTimer = Math.max(0, this.ragdollTimer - dt);
+
+    if (this.decoyTimer > 0) {
+      this.decoyTimer -= dt;
+      if (this.decoyTimer <= 0 && this.decoyMesh) {
+        this.scene.remove(this.decoyMesh);
+        this.decoyMesh = null;
+        this.decoyPos = null;
+      }
+    }
+
+    if (this.keys['KeyQ']) this.camYaw += 2.1 * dt;
+    if (this.keys['KeyR']) this.camYaw -= 2.1 * dt;
+
+    let moveX = 0;
+    let moveZ = 0;
+    if (this.ragdollTimer <= 0 && this.blackoutTimer <= 0 && !this.packOpen) {
+      if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
+      if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
+      if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
+      if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
+      if (Math.abs(this.joyX) > 0.08 || Math.abs(this.joyY) > 0.08) {
+        moveX += this.joyX;
+        moveZ += this.joyY;
+      }
+    }
+
+    const rawLen = Math.hypot(moveX, moveZ);
+    const inputLen = Math.min(1, rawLen);
+    let speedRatio = 0;
+    const baseSpeed =
+      this.spec.speed *
+      (this.speedBoostTimer > 0 ? 1.55 : 1.0) *
+      (this.isBurrowed ? 0.92 : 1.0) *
+      (this.isUnderwater ? 1.2 : 1.0) *
+      (this.isFlying ? 1.38 : 1.0);
+
+    if (rawLen > 0.05) {
+      const sinC = Math.sin(this.camYaw);
+      const cosC = Math.cos(this.camYaw);
+      const worldDirX = (moveX * cosC + moveZ * sinC) / rawLen;
+      const worldDirZ = (-moveX * sinC + moveZ * cosC) / rawLen;
+
+      this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, worldDirX * baseSpeed * inputLen, 10 * dt);
+      this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, worldDirZ * baseSpeed * inputLen, 10 * dt);
+
+      const targetYaw = Math.atan2(worldDirX, worldDirZ);
+      let diff = targetYaw - this.playerYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.playerYaw += diff * Math.min(1, 12 * dt);
+      speedRatio = Math.hypot(this.playerVel.x, this.playerVel.z) / this.spec.speed;
+    } else {
+      const drag = this.ragdollTimer > 0 ? 3.2 : 8.5;
+      this.playerVel.x *= Math.max(0, 1 - drag * dt);
+      this.playerVel.z *= Math.max(0, 1 - drag * dt);
+      speedRatio = Math.hypot(this.playerVel.x, this.playerVel.z) / this.spec.speed;
+    }
+
+    if (this.isBurrowed) {
+      this.drownTimer = 0;
+      this.playerPos.x += this.playerVel.x * dt;
+      this.playerPos.z += this.playerVel.z * dt;
+      activeWorld.resolveCollisions(this.playerPos, 0.55, true);
+      if (this.activeServer === 'wildlands') {
+        const coastX = this.world.getCoastlineX(this.playerPos.z);
+        if (this.playerPos.x > coastX - 3) this.playerPos.x = coastX - 3;
+      }
+      this.playerPos.y = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) - 2.6;
+      if (rawLen > 0.1 && Math.random() < 0.25) {
+        this.spawnParticles(this.playerPos, 0x69472b, 1, 2.2);
+      }
+    } else if (this.isUnderwater) {
+      this.drownTimer = 0;
+      let vy = 0;
+      if (this.keys['Space'] || this.holdFlyUp) vy += 6.5;
+      if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC'] || this.holdFlyDown) vy -= 6.5;
+
+      this.playerPos.x += this.playerVel.x * dt;
+      this.playerPos.z += this.playerVel.z * dt;
+      this.playerPos.y += vy * dt;
+      activeWorld.resolveCollisions(this.playerPos, 0.55, false);
+
+      const newGroundY = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      const newDepth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+      if (newDepth < 0.2) {
+        this.exitUnderwater();
+      } else {
+        this.playerPos.y = THREE.MathUtils.clamp(this.playerPos.y, newGroundY + 0.55, WATER_LEVEL - 0.55);
+      }
+      if (Math.random() < 0.22) {
+        this.spawnParticles(this.playerPos, 0x9cf7ff, 1, 1.8);
+      }
+    } else {
+      if (this.spec.canFly && (this.keys['Space'] || this.holdFlyUp) && this.ragdollTimer <= 0 && !this.packOpen) {
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, 9.2, 7 * dt);
+      } else if (this.isFlying && this.spec.canFly) {
+        if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC'] || this.holdFlyDown) {
+          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, -9.5, 8 * dt);
+        } else {
+          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, -1.6, 5 * dt);
+        }
+      } else {
+        this.playerVel.y -= 28 * dt;
+      }
+
+      this.playerPos.x += this.playerVel.x * dt;
+      this.playerPos.y += this.playerVel.y * dt;
+      this.playerPos.z += this.playerVel.z * dt;
+      activeWorld.resolveCollisions(this.playerPos, 0.58, false);
+
+      const nextGroundY = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      const nextDepth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+
+      const waterSurface = this.activeServer === 'city' ? 0.55 : WATER_LEVEL;
+      const floorY = nextDepth > 0.15 ? waterSurface - 0.15 : nextGroundY;
+
+      if (this.playerPos.y <= floorY) {
+        this.playerPos.y = floorY;
+        this.playerVel.y = 0;
+        this.isGrounded = true;
+        this.isFlying = false;
+      } else {
+        this.isGrounded = false;
+      }
+
+      if (this.playerPos.y > 46) this.playerPos.y = 46;
+
+      // 5-SECOND LAND ANIMAL WATER DROWNING RULE!
+      const touchingWater = nextDepth > 0.12 && this.playerPos.y <= waterSurface + 0.45 && !this.isFlying;
+      if (touchingWater && !this.spec.canDiveUnderwater) {
+        this.drownTimer += dt;
+        if (Math.random() < 0.28) {
+          this.spawnParticles(this.playerPos, 0xa8f6ff, 1, 2.5);
+        }
+        if (this.drownTimer >= 5.0) {
+          this.triggerDrown();
+        }
+      } else {
+        this.drownTimer = Math.max(0, this.drownTimer - dt * 2.5);
+      }
+
+      if (this.speedBoostTimer > 0 || this.specialActiveTimer > 0) {
+        this.tryCatchPrey(this.playerPos, 1.8);
+      }
+    }
+
+    // Animate adorable 3D Baby Animals & Loyal 3D Animal Pack (0 friendly-fire damage!)
+    this.updateBabies(dt);
+    this.packManager.update(dt, this.elapsed, {
+      playerPos: this.playerPos,
+      playerYaw: this.playerYaw,
+      isFlying: this.isFlying,
+      isUnderwater: this.isUnderwater,
+      isBurrowed: this.isBurrowed,
+      activeServer: this.activeServer,
+      activeWorld,
+      npcs: this.npcManager.npcs,
+      adopters: this.cityServer.adopters,
+      timeFrozen,
+      onPackAttackEnemy: (member, enemy) => {
+        this.spawnParticles(enemy.pos, 0xffe066, 12, 4.5);
+        this.spawnShockwave(enemy.pos, 4.5, 0x63f5be);
+        sound.playAttack();
+        this.ui.onSpeech(`🐺 Packmate ${member.spec.name} stunned ${enemy.name || 'guard'}!`);
+      },
+      onFriendlyFireShield: (member) => {
+        // Pack member attack deals ZERO damage to you!
+        this.spawnParticles(this.playerPos, 0x63f5be, 8, 3.2);
+        this.ui.onSpeech(`🛡️ ${member.spec.name} (Pack Member) swiped nearby — 0 damage taken!`);
+      },
+    });
+
+    // Check Escape from City Zoo (Wildlands) or Pet Shelter (Big City)!
+    if (this.activeServer === 'wildlands' && this.wasInZoo && !isInsideZoo(this.playerPos.x, this.playerPos.z)) {
+      this.wasInZoo = false;
+      this.escapedZooCount++;
+      this.ui.onToast('🎉 YOU ESCAPED THE CITY ZOO!! Run free across the biomes!', 'success');
+      sound.playToken();
+    }
+    if (this.activeServer === 'city' && this.wasInShelter && !isInsideShelter(this.playerPos.x, this.playerPos.z)) {
+      this.wasInShelter = false;
+      this.ui.onToast('🎉 YOU ESCAPED THE PET SHELTER!! Explore the Big City or switch back to Wildlands!', 'success');
+      sound.playToken();
+    }
+
+    // Check Zoo Spotlight Capture!
+    if (this.activeServer === 'wildlands' && envState.spottedBySpotlight && this.spotlightLockout <= 0 && this.blackoutTimer <= 0) {
+      this.triggerTranquilizedToZoo('spotlight');
+    }
+
+    // Update Owners, Dart-Shooting Zookeepers & Brown-Uniform Hunters!
+    const stealthFactor =
+      this.spec.id === 'cat' && this.specialActiveTimer > 0 ? 0.24 :
+      (this.spec.id === 'owl' || this.spec.id === 'bat') && this.specialActiveTimer > 0 ? 0.3 :
+      1.0;
+    const owlSlowFactor = this.spec.id === 'owl' && this.specialActiveTimer > 0 ? 0.45 : 1.0;
+
+    this.npcManager.update(dt, this.elapsed, {
+      playerPos: this.playerPos,
+      playerBurrowed: this.isBurrowed,
+      playerUnderwater: this.isUnderwater,
+      stealthFactor,
+      owlSlowFactor,
+      decoyPos: this.decoyPos,
+      ragdollActive: this.ragdollTimer > 0 || this.blackoutTimer > 0,
+      timeFrozen,
+      activeWorld,
+      onDartFired: () => sound.playDartShoot(),
+      onDartHit: () => {
+        if (this.invulnTimer > 0) return;
+        this.triggerTranquilizedToZoo('dart');
+      },
+      onHunterCatch: (hunter) => {
+        if (this.invulnTimer > 0) return;
+        this.triggerHunterCapture(hunter);
+      },
+      onOwnerCatch: (owner) => {
+        if (this.invulnTimer > 0) return;
+        this.invulnTimer = 2.4;
+        this.hearts = Math.max(0, this.hearts - 1);
+        sound.playHurt();
+        this.spawnParticles(this.playerPos, 0xff4d4d, 16, 5);
+        const dx = this.playerPos.x - owner.pos.x;
+        const dz = this.playerPos.z - owner.pos.z;
+        const len = Math.max(0.01, Math.hypot(dx, dz));
+        this.playerVel.x = (dx / len) * 14;
+        this.playerVel.z = (dz / len) * 14;
+        this.playerVel.y = 6.5;
+
+        if (this.hearts <= 0) {
+          this.mode = 'lost';
+          this.ui.onModeChanged('lost');
+        } else {
+          this.ui.onToast(`💔 ${owner.name} grabbed you! (${this.hearts} hearts left — Attack or Burrow to escape!)`, 'warn');
+        }
+      },
+      onSpeech: (name, line, role) => {
+        const icon = role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';
+        this.ui.onSpeech(`${icon} ${name}: "${line}"`);
+      },
+    });
+
+    // Check Escape Token Collection (works in both Wildlands & Big City Server!)
+    const activeTokens = this.activeServer === 'city' ? this.cityServer.cityTokens : this.world.tokens;
+    for (const t of activeTokens) {
+      if (t.collected) continue;
+      if (t.underwater && !this.isUnderwater) continue;
+      const d = Math.hypot(this.playerPos.x - t.x, this.playerPos.z - t.z);
+      const dy = Math.abs(this.playerPos.y - t.baseY);
+      if (d < 2.8 && dy < 3.4) {
+        t.collected = true;
+        t.mesh.visible = false;
+        this.tokensCollected++;
+        sound.playToken();
+        this.spawnParticles(new THREE.Vector3(t.x, t.baseY, t.z), 0xffe045, 24, 6);
+        if (this.tokensCollected === this.tokensNeeded) {
+          this.ui.onToast(`✨ Collected ${t.label}! Wild Freedom Sanctuary is UNLOCKED in the Big Forest (Wildlands NW)!`, 'success');
+        } else {
+          this.ui.onToast(`⭐ Collected ${t.label}! (${this.tokensCollected}/${this.tokensNeeded} needed for Freedom)`, 'success');
+        }
+      }
+    }
+
+    // Check Victory at Wild Freedom Sanctuary Arch!
+    if (this.activeServer === 'wildlands' && unlocked && !this.freeRoamAfterWin) {
+      const distSanctuary = Math.hypot(
+        this.playerPos.x - this.world.sanctuaryPos.x,
+        this.playerPos.z - this.world.sanctuaryPos.z
+      );
+      if (distSanctuary < 5.5) {
+        this.mode = 'won';
+        sound.playVictory();
+        this.ui.onModeChanged('won');
+      }
+    }
+
+    this.playerRig.root.position.copy(this.playerPos);
+    this.playerRig.root.rotation.y = this.playerYaw;
+    animateAnimal(this.playerRig, {
+      time: this.elapsed,
+      speedRatio,
+      isGrounded: this.isGrounded,
+      isFlying: this.isFlying,
+      isUnderwater: this.isUnderwater,
+      isBurrowed: this.isBurrowed,
+      attackTimer: this.attackAnimTimer,
+      specialTimer: this.specialActiveTimer,
+      ragdollTimer: this.ragdollTimer,
+      animalId: this.spec.id,
+    });
+
+    const targetDist = this.isBurrowed ? 4.3 : this.isUnderwater ? 6.2 : this.camDist;
+    const targetPitch = this.isBurrowed ? 0.25 : this.camPitch;
+    const camX = this.playerPos.x + Math.sin(this.camYaw) * Math.cos(targetPitch) * targetDist;
+    const camY = this.playerPos.y + 1.15 + Math.sin(targetPitch) * targetDist;
+    const camZ = this.playerPos.z + Math.cos(this.camYaw) * Math.cos(targetPitch) * targetDist;
+
+    let finalCamY = camY;
+    if (!this.isBurrowed && !this.isUnderwater) {
+      const camGround = activeWorld.getTerrainHeight(camX, camZ);
+      finalCamY = Math.max(camY, camGround + 0.9);
+    }
+
+    this.camera.position.lerp(new THREE.Vector3(camX, finalCamY, camZ), Math.min(1, 10 * dt));
+    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.72, this.playerPos.z);
+  }
+
+  updateFX(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.life -= dt;
+      pr.pos.addScaledVector(pr.vel, dt);
+      pr.mesh.position.copy(pr.pos);
+      const hit =
+        pr.kind === 'ice'
+          ? this.npcManager.freezeNearby(pr.pos, 2.5, 8.5)
+          : this.npcManager.stunNearby(pr.pos, 2.2, pr.kind === 'fire' ? 5.5 : 4.4);
+      if (hit > 0 || pr.life <= 0) {
+        if (hit > 0) this.spawnParticles(pr.pos, pr.kind === 'ice' ? 0x9cf7ff : pr.kind === 'water' ? 0x45d9ff : 0xffae30, 12, 4.5);
+        this.scene.remove(pr.mesh);
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      p.vel.y -= 11 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.4));
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        this.particles.splice(i, 1);
+      }
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const s = this.shockwaves[i];
+      s.life -= dt;
+      const prog = 1 - s.life / s.maxLife;
+      const sc = 0.5 + prog * s.maxRadius;
+      s.mesh.scale.setScalar(sc);
+      s.mesh.material.opacity = (1 - prog) * 0.85;
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        this.shockwaves.splice(i, 1);
+      }
+    }
+  }
+
+  toggleTimeOfDay() {
+    this.zoo.setDayTime(this.lastNightToggle ? 0.22 : 0.74);
+    this.lastNightToggle = !this.lastNightToggle;
+  }
+
+  toggleMap(open, mode) {
+    this.mapOpen = open !== undefined ? open : !this.mapOpen;
+    if (mode) this.mapMode = mode;
+    if (this.ui.onMapToggle) this.ui.onMapToggle(this.mapOpen, this.mapMode);
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      this.keys[e.code] = true;
+      if (this.mode !== 'playing') return;
+
+      if (e.code === 'KeyP') {
+        this.togglePackModal();
+        return;
+      }
+      if (this.packOpen) return;
+
+      if (e.code === 'Space' && !this.spec.canFly) this.triggerJump();
+      if (e.code === 'KeyF') this.triggerAttack();
+      if (e.code === 'KeyE') this.triggerSpecial();
+      if (e.code === 'KeyB') this.toggleBurrow();
+      if (e.code === 'KeyV' || e.code === 'KeyU') this.toggleUnderwaterDive();
+      if (e.code === 'KeyN') this.buildOrHatchNest();
+      if (e.code === 'KeyM') this.toggleMap();
+      if (e.code === 'KeyT') this.triggerTimeStop();
+      if (e.code === 'Digit1') this.triggerHamsterFire();
+      if (e.code === 'Digit2') this.triggerHamsterWater();
+      if (e.code === 'Digit3') this.triggerHamsterFreeze();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'playing') return;
+      if (e.button === 2) {
+        this.triggerSpecial();
+        return;
+      }
+      if (this.touchCamId === null) {
+        this.touchCamId = e.pointerId;
+        this.isDraggingCam = true;
+        this.lastMouseX = e.clientX;
+        this.lastMouseY = e.clientY;
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!this.isDraggingCam || e.pointerId !== this.touchCamId) return;
+      const dx = e.clientX - this.lastMouseX;
+      const dy = e.clientY - this.lastMouseY;
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+      this.camYaw -= dx * 0.0068;
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0052, 0.08, 1.15);
+    });
+
+    const endCamDrag = (e) => {
+      if (e.pointerId === this.touchCamId) {
+        this.touchCamId = null;
+        this.isDraggingCam = false;
+      }
+    };
+    window.addEventListener('pointerup', endCamDrag);
+    window.addEventListener('pointercancel', endCamDrag);
+
+    this.canvas.addEventListener('wheel', (e) => {
+      this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.005, 3.8, 14);
+    });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}

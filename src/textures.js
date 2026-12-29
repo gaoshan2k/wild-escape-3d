@@ -1,0 +1,407 @@
+import * as THREE from 'three';
+
+const textureCache = new Map();
+
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function makeCanvas(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return canvas;
+}
+
+/**
+ * Generates a realistic procedural fur / coat texture + matching bump map.
+ */
+export function createFurTextures({
+  id,
+  baseColor,
+  undercoatColor,
+  highlightColor,
+  pattern = 'solid', // 'solid' | 'tabby' | 'spotted' | 'ringed' | 'feathers' | 'owl' | 'sleek'
+  patternColor = '#222222',
+  seed = 42,
+  size = 256,
+}) {
+  const key = `fur_${id}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const rand = seededRandom(seed);
+  const colorCanvas = makeCanvas(size, size);
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = makeCanvas(size, size);
+  const bCtx = bumpCanvas.getContext('2d');
+
+  // Base fill
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, size, size);
+
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Subtle organic mottling
+  for (let i = 0; i < 180; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 8 + rand() * 28;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, i % 2 === 0 ? undercoatColor : highlightColor);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Special coat markings
+  if (pattern === 'tabby') {
+    ctx.strokeStyle = patternColor;
+    ctx.lineCap = 'round';
+    for (let stripe = 0; stripe < 9; stripe++) {
+      const yBase = (stripe / 9) * size;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 6 + rand() * 7;
+      ctx.beginPath();
+      for (let x = 0; x <= size; x += 16) {
+        const y = yBase + Math.sin(x * 0.05 + stripe) * 8;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'spotted') {
+    // Harbor seal realistic dappled spots & rings
+    for (let i = 0; i < 95; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const rx = 3 + rand() * 9;
+      const ry = 2.5 + rand() * 7;
+      const angle = rand() * Math.PI;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = 0.35 + rand() * 0.3;
+      ctx.fillStyle = i % 3 === 0 ? highlightColor : patternColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'ringed') {
+    // Red panda ringed tail stripes
+    const rings = 7;
+    const band = size / rings;
+    for (let i = 0; i < rings; i++) {
+      ctx.fillStyle = i % 2 === 0 ? patternColor : baseColor;
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(0, i * band, size, band * 0.55);
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'feathers' || pattern === 'owl') {
+    // Overlapping layered feather barbs
+    const rows = pattern === 'owl' ? 14 : 16;
+    const cols = pattern === 'owl' ? 10 : 12;
+    const fh = size / rows;
+    const fw = size / cols;
+    for (let r = 0; r < rows + 1; r++) {
+      for (let c = -1; c < cols + 1; c++) {
+        const cx = (c + (r % 2) * 0.5) * fw;
+        const cy = r * fh;
+        ctx.fillStyle = (r + c) % 3 === 0 ? undercoatColor : baseColor;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, fw * 0.58, fh * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = patternColor;
+        ctx.globalAlpha = pattern === 'owl' ? 0.35 : 0.48;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Feather rachis (central quill) & tip speckle
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - fh * 0.55);
+        ctx.lineTo(cx, cy + fh * 0.55);
+        ctx.stroke();
+
+        if (pattern === 'owl' && rand() > 0.45) {
+          ctx.fillStyle = highlightColor;
+          ctx.globalAlpha = 0.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy + fh * 0.25, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        bCtx.fillStyle = '#a8a8a8';
+        bCtx.beginPath();
+        bCtx.ellipse(cx, cy, fw * 0.52, fh * 0.65, 0, 0, Math.PI * 2);
+        bCtx.fill();
+        bCtx.strokeStyle = '#404040';
+        bCtx.lineWidth = 1.5;
+        bCtx.stroke();
+      }
+    }
+  } else if (pattern === 'scales') {
+    // Realistic overlapping diamond reptilian scales with glossy ridges
+    const rows = 16;
+    const cols = 14;
+    const sh = size / rows;
+    const sw = size / cols;
+    for (let r = -1; r < rows + 2; r++) {
+      for (let c = -1; c < cols + 2; c++) {
+        const cx = (c + (r % 2) * 0.5) * sw;
+        const cy = r * sh;
+        const isBand = (r % 5 === 0 || r % 5 === 1) && (c % 3 === 0);
+        ctx.fillStyle = isBand ? patternColor : (r + c) % 2 === 0 ? baseColor : undercoatColor;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - sh * 0.65);
+        ctx.lineTo(cx + sw * 0.55, cy);
+        ctx.lineTo(cx, cy + sh * 0.65);
+        ctx.lineTo(cx - sw * 0.55, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(15,30,12,0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        bCtx.fillStyle = '#c2c2c2';
+        bCtx.beginPath();
+        bCtx.moveTo(cx, cy - sh * 0.55);
+        bCtx.lineTo(cx + sw * 0.48, cy);
+        bCtx.lineTo(cx, cy + sh * 0.55);
+        bCtx.lineTo(cx - sw * 0.48, cy);
+        bCtx.closePath();
+        bCtx.fill();
+        bCtx.strokeStyle = '#363636';
+        bCtx.lineWidth = 1.5;
+        bCtx.stroke();
+      }
+    }
+  }
+
+  // Micro fur / hair / feather strand detail
+  const strandCount = pattern === 'sleek' ? 2400 : 3800;
+  const strandLen = pattern === 'sleek' ? 8 : 11;
+  for (let i = 0; i < strandCount; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const dx = (rand() - 0.5) * 2.2;
+    const dy = strandLen * (0.6 + rand() * 0.6);
+
+    const pick = rand();
+    ctx.strokeStyle =
+      pick < 0.38 ? undercoatColor : pick < 0.72 ? highlightColor : baseColor;
+    ctx.globalAlpha = pattern === 'sleek' ? 0.26 : 0.42;
+    ctx.lineWidth = pattern === 'sleek' ? 0.9 : 1.15;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dx, y + dy);
+    ctx.stroke();
+
+    bCtx.strokeStyle = pick < 0.5 ? '#c8c8c8' : '#585858';
+    bCtx.globalAlpha = 0.35;
+    bCtx.lineWidth = 1.0;
+    bCtx.beginPath();
+    bCtx.moveTo(x, y);
+    bCtx.lineTo(x + dx, y + dy);
+    bCtx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  bCtx.globalAlpha = 1;
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const result = { map, bumpMap };
+  textureCache.set(key, result);
+  return result;
+}
+
+/**
+ * Generates realistic layered animal eye texture (iris + pupil + radial fibers).
+ */
+export function createEyeTexture(irisColor = '#c8832a', slitPupil = false) {
+  const key = `eye_${irisColor}_${slitPupil}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Sclera / dark outer limbal ring
+  ctx.fillStyle = '#151210';
+  ctx.fillRect(0, 0, size, size);
+
+  // Outer iris gradient
+  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 52);
+  grad.addColorStop(0, irisColor);
+  grad.addColorStop(0.75, irisColor);
+  grad.addColorStop(1, '#11100e');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Radial iris fibers
+  ctx.strokeStyle = 'rgba(255,245,215,0.22)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+    ctx.lineTo(cx + Math.cos(a) * 48, cy + Math.sin(a) * 48);
+    ctx.stroke();
+  }
+
+  // Pupil
+  ctx.fillStyle = '#060606';
+  ctx.beginPath();
+  if (slitPupil) {
+    ctx.ellipse(cx, cy, 11, 34, 0, 0, Math.PI * 2);
+  } else {
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Specular catchlight dots for vivid lifelike eyes
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 14, cy - 16, 10, 7, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath();
+  ctx.arc(cx + 15, cy + 14, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates seamless environment textures (wood, bark, asphalt, grass, sand, snow, soil, tile).
+ */
+export function createEnvTexture(kind) {
+  const key = `env_${kind}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  const rand = seededRandom(kind.split('').reduce((a, ch) => a + ch.charCodeAt(0) * 31, 7));
+
+  if (kind === 'wood') {
+    ctx.fillStyle = '#9c6e44';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 3) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(65,40,18,0.16)' : 'rgba(215,175,130,0.12)';
+      ctx.fillRect(0, y, size, 2 + rand() * 2);
+    }
+    ctx.strokeStyle = 'rgba(45,25,10,0.35)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < size; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, size);
+      ctx.stroke();
+    }
+  } else if (kind === 'bark') {
+    ctx.fillStyle = '#533b28';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.fillStyle = rand() > 0.45 ? '#3b281a' : '#6c503a';
+      ctx.fillRect(x, y, 2 + rand() * 5, 14 + rand() * 34);
+    }
+  } else if (kind === 'asphalt') {
+    ctx.fillStyle = '#3c4048';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 3500; i++) {
+      const v = 42 + Math.floor(rand() * 48);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.fillRect(rand() * size, rand() * size, 2, 2);
+    }
+  } else if (kind === 'floor') {
+    ctx.fillStyle = '#c89b6e';
+    ctx.fillRect(0, 0, size, size);
+    const plankH = 32;
+    for (let r = 0; r < size / plankH; r++) {
+      const shade = Math.floor((rand() - 0.5) * 18);
+      ctx.fillStyle = `rgb(${198 + shade},${150 + shade},${104 + shade})`;
+      ctx.fillRect(0, r * plankH, size, plankH - 1);
+      ctx.fillStyle = 'rgba(70,42,20,0.22)';
+      ctx.fillRect(0, r * plankH + plankH - 1, size, 1.5);
+    }
+  } else if (kind === 'soil') {
+    ctx.fillStyle = '#4e3522';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 2400; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1 + rand() * 3.5;
+      ctx.fillStyle =
+        rand() < 0.4 ? '#382315' : rand() < 0.78 ? '#65462e' : '#80644a';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'water') {
+    ctx.fillStyle = '#1b85a8';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 140; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const rx = 10 + rand() * 24;
+      const ry = 4 + rand() * 10;
+      ctx.strokeStyle = 'rgba(195,245,255,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rand() * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (kind === 'brick') {
+    ctx.fillStyle = '#b45a44';
+    ctx.fillRect(0, 0, size, size);
+    const bh = 24;
+    const bw = 48;
+    for (let r = 0; r < size / bh; r++) {
+      const offset = (r % 2) * (bw / 2);
+      for (let col = -1; col < size / bw + 1; col++) {
+        const s = Math.floor((rand() - 0.5) * 24);
+        ctx.fillStyle = `rgb(${176 + s},${88 + s},${66 + s})`;
+        ctx.fillRect(col * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    }
+  } else {
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  textureCache.set(key, tex);
+  return tex;
+}

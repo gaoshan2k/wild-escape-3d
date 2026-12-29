@@ -1,0 +1,540 @@
+import { WORLD_RADIUS, getCoastlineX } from './world.js';
+import { ZOO_BOUNDS } from './zoo_and_prey.js';
+import { CITY_RADIUS, SHELTER_BOUNDS } from './city_server.js';
+
+/**
+ * Renders both the live corner Minimap and the Full-Screen Interactive Map
+ * (supports "world" view, "house" floorplan view, and separate "city" Big City Server map!).
+ */
+export function renderMapCanvas(canvas, state, mode = 'world') {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  if (state.activeServer === 'city' && mode !== 'house') {
+    drawCityServerMap(ctx, w, h, state, mode);
+    return;
+  }
+
+  if (mode === 'house') {
+    drawHouseFloorplan(ctx, w, h, state);
+    return;
+  }
+
+  const range = mode === 'mini' ? 115 : WORLD_RADIUS + 5;
+  const centerX = mode === 'mini' ? state.playerPos.x : 0;
+  const centerZ = mode === 'mini' ? state.playerPos.z : 0;
+
+  const toX = (wx) => ((wx - centerX) / (range * 2) + 0.5) * w;
+  const toY = (wz) => ((wz - centerZ) / (range * 2) + 0.5) * h;
+  const scale = w / (range * 2);
+
+  // 1. Background biome zones
+  // Big Forest (NW)
+  ctx.fillStyle = '#2d5c2c';
+  ctx.fillRect(0, 0, w, h);
+
+  // Neighborhood Meadow (center)
+  ctx.fillStyle = '#5a9c46';
+  ctx.fillRect(toX(-56), toY(-24), 112 * scale, 66 * scale);
+
+  // Snow Places (NE)
+  ctx.fillStyle = '#dcebf7';
+  ctx.fillRect(toX(10), toY(-210), 195 * scale, 192 * scale);
+
+  // Golden Desert (SW)
+  ctx.fillStyle = '#dfae60';
+  ctx.fillRect(toX(-210), toY(36), 275 * scale, 174 * scale);
+
+  // Desert Oasis
+  ctx.fillStyle = '#26a0c4';
+  ctx.beginPath();
+  ctx.arc(toX(-92), toY(118), Math.max(4, 13 * scale), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sandy Coastline & Deep Ocean (East)
+  ctx.fillStyle = '#e7cf93';
+  ctx.beginPath();
+  ctx.moveTo(w, 0);
+  for (let z = -210; z <= 210; z += 12) {
+    ctx.lineTo(toX(getCoastlineX(z) - 10), toY(z));
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#187ca3';
+  ctx.beginPath();
+  ctx.moveTo(w, 0);
+  for (let z = -210; z <= 210; z += 12) {
+    ctx.lineTo(toX(getCoastlineX(z) + 1), toY(z));
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ocean Pier
+  ctx.fillStyle = '#9c6e44';
+  const pierX = getCoastlineX(26) - 4;
+  ctx.fillRect(toX(pierX), toY(23.5), 28 * scale, Math.max(2.5, 5 * scale));
+
+  // 2. Little Streets
+  ctx.fillStyle = '#474c54';
+  // Main East-West street
+  ctx.fillRect(toX(-60), toY(21.4), 128 * scale, Math.max(3, 9.2 * scale));
+  // West & East Avenues
+  ctx.fillRect(toX(-48.3), toY(-36), Math.max(3, 8.6 * scale), 76 * scale);
+  ctx.fillRect(toX(39.7), toY(-36), Math.max(3, 8.6 * scale), 76 * scale);
+
+  // Dashed yellow street center lines
+  ctx.strokeStyle = '#f2ca46';
+  ctx.lineWidth = Math.max(1, scale * 0.6);
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(toX(-58), toY(26));
+  ctx.lineTo(toX(66), toY(26));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Neighbor Cottages
+  ctx.fillStyle = '#c4a682';
+  for (const c of state.world.cottages) {
+    ctx.fillRect(toX(c.x - c.w / 2), toY(c.z - c.d / 2), c.w * scale, c.d * scale);
+  }
+
+  // 3. The Owner's Entire House (with internal room walls visible!)
+  ctx.fillStyle = '#f4ead8';
+  ctx.strokeStyle = '#73452c';
+  ctx.lineWidth = Math.max(1.2, 0.8 * scale);
+  ctx.fillRect(toX(-14), toY(-10), 28 * scale, 18 * scale);
+  ctx.strokeRect(toX(-14), toY(-10), 28 * scale, 18 * scale);
+  // Internal room cross lines
+  ctx.beginPath();
+  ctx.moveTo(toX(-14), toY(-1));
+  ctx.lineTo(toX(14), toY(-1));
+  ctx.moveTo(toX(0), toY(-10));
+  ctx.lineTo(toX(0), toY(8));
+  ctx.stroke();
+
+  // 4. 3D City Zoo Compound + Inner Enclosure + Live Spotlights!
+  ctx.fillStyle = 'rgba(130,136,134,0.88)';
+  ctx.fillRect(
+    toX(ZOO_BOUNDS.minX),
+    toY(ZOO_BOUNDS.minZ),
+    (ZOO_BOUNDS.maxX - ZOO_BOUNDS.minX) * scale,
+    (ZOO_BOUNDS.maxZ - ZOO_BOUNDS.minZ) * scale
+  );
+  ctx.strokeStyle = '#2c6e49';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(
+    toX(ZOO_BOUNDS.minX),
+    toY(ZOO_BOUNDS.minZ),
+    (ZOO_BOUNDS.maxX - ZOO_BOUNDS.minX) * scale,
+    (ZOO_BOUNDS.maxZ - ZOO_BOUNDS.minZ) * scale
+  );
+  // Inner enclosure
+  ctx.fillStyle = '#5e9145';
+  ctx.fillRect(
+    toX(ZOO_BOUNDS.enclosureMinX),
+    toY(ZOO_BOUNDS.enclosureMinZ),
+    (ZOO_BOUNDS.enclosureMaxX - ZOO_BOUNDS.enclosureMinX) * scale,
+    (ZOO_BOUNDS.enclosureMaxZ - ZOO_BOUNDS.enclosureMinZ) * scale
+  );
+  // Live sweeping Spotlight beams
+  for (const sp of state.zoo.spotlights) {
+    ctx.fillStyle = 'rgba(255, 232, 95, 0.55)';
+    ctx.beginPath();
+    ctx.arc(toX(sp.target.x), toY(sp.target.z), Math.max(3, sp.radius * scale), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Wild Freedom Sanctuary Arch
+  const sp = state.world.sanctuaryPos;
+  ctx.fillStyle = state.sanctuaryUnlocked ? '#4ef2b0' : '#a8b5b0';
+  ctx.beginPath();
+  ctx.arc(toX(sp.x), toY(sp.z), mode === 'mini' ? 5 : 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Player's Cozy 3D Nest Marker
+  if (state.nestPos) {
+    ctx.fillStyle = '#ff9be0';
+    ctx.beginPath();
+    ctx.arc(toX(state.nestPos.x), toY(state.nestPos.z), mode === 'mini' ? 4.8 : 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#4a1b39';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+
+  // 6. 3D Prey Dots
+  ctx.fillStyle = '#a8ff78';
+  for (const p of state.zoo.preyList) {
+    if (!p.alive) continue;
+    ctx.beginPath();
+    ctx.arc(toX(p.pos.x), toY(p.pos.z), mode === 'mini' ? 2.2 : 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 7. Escape Tokens
+  for (const t of state.world.tokens) {
+    if (t.collected) continue;
+    ctx.fillStyle = t.underwater ? '#5cf2ff' : '#ffd845';
+    ctx.beginPath();
+    ctx.arc(toX(t.x), toY(t.z), mode === 'mini' ? 4.2 : 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // 8. Owners (Red), Zookeepers (Teal), and Brown-Uniform Hunters (Brown!)
+  for (const npc of state.npcs) {
+    if (npc.server !== 'wildlands') continue;
+    ctx.fillStyle = npc.role === 'zookeeper' ? '#2df2d0' : npc.role === 'hunter' ? '#9c5a24' : '#ff4d4d';
+    ctx.beginPath();
+    ctx.arc(toX(npc.pos.x), toY(npc.pos.z), mode === 'mini' ? 3.8 : 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // 9. Biome Labels (in full World Map mode)
+  if (mode === 'world') {
+    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    const labels = [
+      { text: '🏠 OWNER\'S HOUSE', x: 0, z: -1, col: '#2b1b10' },
+      { text: '🛣️ LITTLE STREETS', x: -16, z: 34, col: '#ffffff' },
+      { text: '🌲 BIG FOREST', x: -118, z: -72, col: '#eefbe8' },
+      { text: '✨ FREEDOM SANCTUARY', x: -118, z: -140, col: '#7affcb' },
+      { text: '❄️ SNOW PLACES', x: 75, z: -115, col: '#1c3b57' },
+      { text: '🏜️ GOLDEN DESERT', x: -102, z: 145, col: '#4a290b' },
+      { text: '🌊 DEEP OCEAN', x: 148, z: 5, col: '#e8fbff' },
+      { text: '🦁 CITY ZOO', x: 29, z: 93, col: '#ffe878' },
+    ];
+    for (const lb of labels) {
+      ctx.fillStyle = 'rgba(10,16,22,0.52)';
+      const m = ctx.measureText(lb.text);
+      const lx = toX(lb.x);
+      const ly = toY(lb.z);
+      ctx.fillRect(lx - m.width / 2 - 5, ly - 11, m.width + 10, 16);
+      ctx.fillStyle = lb.col;
+      ctx.fillText(lb.text, lx, ly + 1);
+    }
+  }
+
+  // 10. Player Directional Arrow
+  const px = toX(state.playerPos.x);
+  const py = toY(state.playerPos.z);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(-state.playerYaw + Math.PI);
+  ctx.fillStyle = state.isBurrowed ? '#d98a4a' : state.isUnderwater ? '#4df2ff' : '#ffffff';
+  ctx.strokeStyle = '#111820';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-6, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Detailed architectural floorplan map of the Whole Entire House + Backyard + Front Street.
+ */
+function drawHouseFloorplan(ctx, w, h, state) {
+  const minX = -26;
+  const maxX = 26;
+  const minZ = -24;
+  const maxZ = 32;
+  const toX = (wx) => ((wx - minX) / (maxX - minX)) * w;
+  const toY = (wz) => ((wz - minZ) / (maxZ - minZ)) * h;
+  const sx = w / (maxX - minX);
+  const sy = h / (maxZ - minZ);
+
+  // Yard grass
+  ctx.fillStyle = '#5c9c47';
+  ctx.fillRect(0, 0, w, h);
+
+  // Little Street at bottom
+  ctx.fillStyle = '#40454d';
+  ctx.fillRect(0, toY(21.4), w, 9.2 * sy);
+  ctx.strokeStyle = '#f2ca46';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(0, toY(26));
+  ctx.lineTo(w, toY(26));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Backyard fence outline
+  ctx.strokeStyle = '#7c5330';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(toX(-24), toY(-22), 48 * sx, 36 * sy);
+
+  // Porches
+  ctx.fillStyle = '#ad7e52';
+  ctx.fillRect(toX(-4), toY(8), 8 * sx, 3.6 * sy);
+  ctx.fillRect(toX(3), toY(-13.4), 8 * sx, 3.4 * sy);
+
+  // House Interior Wood Floor
+  ctx.fillStyle = '#dcb98e';
+  ctx.fillRect(toX(-14), toY(-10), 28 * sx, 18 * sy);
+
+  // Room tint fills
+  ctx.fillStyle = 'rgba(180,82,61,0.18)';
+  ctx.fillRect(toX(-14), toY(-1), 14 * sx, 9 * sy); // Living Room
+  ctx.fillStyle = 'rgba(215,230,238,0.35)';
+  ctx.fillRect(toX(0), toY(-1), 14 * sx, 9 * sy); // Kitchen
+  ctx.fillStyle = 'rgba(92,124,158,0.22)';
+  ctx.fillRect(toX(-14), toY(-10), 14 * sx, 9 * sy); // Bedroom
+  ctx.fillStyle = 'rgba(82,158,88,0.22)';
+  ctx.fillRect(toX(0), toY(-10), 14 * sx, 9 * sy); // Sunroom
+
+  // Furniture footprints
+  ctx.fillStyle = '#3f657d';
+  ctx.fillRect(toX(-11.8), toY(1), 2 * sx, 4.8 * sy); // Sofa
+  ctx.fillStyle = '#7c5332';
+  ctx.fillRect(toX(-8.3), toY(2), 1.8 * sx, 2.8 * sy); // Coffee table
+  ctx.fillStyle = '#d98a4a';
+  ctx.beginPath();
+  ctx.arc(toX(-5.8), toY(6.2), 1.15 * sx, 0, Math.PI * 2); // Pet bed
+  ctx.fill();
+  ctx.fillStyle = '#5c7c9e';
+  ctx.fillRect(toX(-12.6), toY(-7.7), 4.8 * sx, 3.8 * sy); // Bed
+  ctx.fillStyle = '#8f623d';
+  ctx.fillRect(toX(5), toY(2.7), 3.6 * sx, 2.2 * sy); // Kitchen Table
+
+  // Exterior & Interior Walls with Door Gaps!
+  ctx.strokeStyle = '#36261a';
+  ctx.lineWidth = 5;
+  const wallSegs = [
+    [-14, 8, -2.2, 8], [2.2, 8, 14, 8], // Front door gap
+    [-14, -10, 4.5, -10], [9.5, -10, 14, -10], // Back door gap
+    [-14, -10, -14, 1.5], [-14, 4.5, -14, 8], // Side pet flap gap
+    [14, -10, 14, 8],
+    [-14, -1, -7.5, -1], [-3.5, -1, 4.5, -1], [8.5, -1, 14, -1],
+    [0, -10, 0, -5.5], [0, -2, 0, 2.2], [0, 5.5, 0, 8],
+  ];
+  for (const [x1, z1, x2, z2] of wallSegs) {
+    ctx.beginPath();
+    ctx.moveTo(toX(x1), toY(z1));
+    ctx.lineTo(toX(x2), toY(z2));
+    ctx.stroke();
+  }
+
+  // Clear Room & Exit Labels
+  ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  const roomLabels = [
+    ['LIVING ROOM', -7, 3.2, '#2d1c10'],
+    ['🛏️ PET BED', -5.8, 6.6, '#5c2d0c'],
+    ['KITCHEN', 7, 3.6, '#1f2d38'],
+    ['BEDROOM', -7, -5.4, '#1c2a3a'],
+    ['SUNROOM', 7, -5.4, '#1b3b1e'],
+    ['🚪 FRONT DOOR', 0, 9.8, '#ffffff'],
+    ['🚪 BACK PATIO', 7, -11.8, '#ffffff'],
+    ['🐾 PET FLAP', -16.8, 3.0, '#ffffff'],
+    ['🛣️ LITTLE STREET', 0, 26.5, '#ffe066'],
+  ];
+  for (const [text, rx, rz, col] of roomLabels) {
+    ctx.fillStyle = col;
+    ctx.fillText(text, toX(rx), toY(rz));
+  }
+
+  // NPCs inside/around house
+  for (const npc of state.npcs) {
+    if (npc.pos.x < minX || npc.pos.x > maxX || npc.pos.z < minZ || npc.pos.z > maxZ) continue;
+    ctx.fillStyle = npc.role === 'zookeeper' ? '#2df2d0' : '#ff4d4d';
+    ctx.beginPath();
+    ctx.arc(toX(npc.pos.x), toY(npc.pos.z), 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Player marker if in house/yard range
+  if (
+    state.playerPos.x >= minX &&
+    state.playerPos.x <= maxX &&
+    state.playerPos.z >= minZ &&
+    state.playerPos.z <= maxZ
+  ) {
+    ctx.save();
+    ctx.translate(toX(state.playerPos.x), toY(state.playerPos.z));
+    ctx.rotate(-state.playerYaw + Math.PI);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(7, 7);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-7, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/**
+ * Dedicated Map for the separate Big City Server (far from any forest!)
+ * Shows skyscrapers, downtown avenues, central fountain, 3D Pet Shelter, Adopters, Hunters & City Tokens.
+ */
+function drawCityServerMap(ctx, w, h, state, mode) {
+  const range = mode === 'mini' ? 75 : CITY_RADIUS + 5;
+  const cx = mode === 'mini' ? state.playerPos.x : 0;
+  const cz = mode === 'mini' ? state.playerPos.z : 0;
+  const toX = (wx) => ((wx - cx) / (range * 2) + 0.5) * w;
+  const toY = (wz) => ((wz - cz) / (range * 2) + 0.5) * h;
+  const scale = w / (range * 2);
+
+  // Asphalt city base
+  ctx.fillStyle = '#383d45';
+  ctx.fillRect(0, 0, w, h);
+
+  // Dashed yellow downtown avenues
+  ctx.strokeStyle = '#f2ca46';
+  ctx.lineWidth = Math.max(1, scale * 0.6);
+  ctx.setLineDash([5, 5]);
+  for (const rz of [22, -32, 74]) {
+    ctx.beginPath();
+    ctx.moveTo(toX(-125), toY(rz));
+    ctx.lineTo(toX(125), toY(rz));
+    ctx.stroke();
+  }
+  for (const rx of [-52, 52]) {
+    ctx.beginPath();
+    ctx.moveTo(toX(rx), toY(-125));
+    ctx.lineTo(toX(rx), toY(125));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Skyscrapers
+  ctx.fillStyle = '#68788a';
+  ctx.strokeStyle = '#252c36';
+  ctx.lineWidth = 1.5;
+  for (const b of state.cityServer.buildings) {
+    ctx.fillRect(toX(b.x - b.w / 2), toY(b.z - b.d / 2), b.w * scale, b.d * scale);
+    ctx.strokeRect(toX(b.x - b.w / 2), toY(b.z - b.d / 2), b.w * scale, b.d * scale);
+  }
+
+  // Central City Plaza & Water Fountain
+  ctx.fillStyle = '#aeb4ba';
+  ctx.beginPath();
+  ctx.arc(toX(0), toY(48), 16 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#26b2d9';
+  ctx.beginPath();
+  ctx.arc(toX(0), toY(48), 6.8 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3D Pet Shelter Footprint + Kennel
+  ctx.fillStyle = '#f0ebe3';
+  ctx.strokeStyle = '#3686b8';
+  ctx.lineWidth = 2.2;
+  ctx.fillRect(
+    toX(SHELTER_BOUNDS.minX),
+    toY(SHELTER_BOUNDS.minZ),
+    (SHELTER_BOUNDS.maxX - SHELTER_BOUNDS.minX) * scale,
+    (SHELTER_BOUNDS.maxZ - SHELTER_BOUNDS.minZ) * scale
+  );
+  ctx.strokeRect(
+    toX(SHELTER_BOUNDS.minX),
+    toY(SHELTER_BOUNDS.minZ),
+    (SHELTER_BOUNDS.maxX - SHELTER_BOUNDS.minX) * scale,
+    (SHELTER_BOUNDS.maxZ - SHELTER_BOUNDS.minZ) * scale
+  );
+
+  // City Tokens
+  for (const t of state.cityServer.cityTokens) {
+    if (t.collected) continue;
+    ctx.fillStyle = '#ffd845';
+    ctx.beginPath();
+    ctx.arc(toX(t.x), toY(t.z), mode === 'mini' ? 4.2 : 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // City Prey
+  ctx.fillStyle = '#a8ff78';
+  for (const p of state.cityServer.cityPrey) {
+    if (!p.alive) continue;
+    ctx.beginPath();
+    ctx.arc(toX(p.pos.x), toY(p.pos.z), 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Adopters (Pink)
+  for (const ad of state.cityServer.adopters) {
+    ctx.fillStyle = '#ff6eb4';
+    ctx.beginPath();
+    ctx.arc(toX(ad.pos.x), toY(ad.pos.z), mode === 'mini' ? 4 : 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.stroke();
+  }
+
+  // City Hunters (Brown) & City Zookeepers (Teal)
+  for (const npc of state.npcs) {
+    if (npc.server !== 'city') continue;
+    ctx.fillStyle = npc.role === 'zookeeper' ? '#2df2d0' : '#9c5a24';
+    ctx.beginPath();
+    ctx.arc(toX(npc.pos.x), toY(npc.pos.z), mode === 'mini' ? 4 : 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.stroke();
+  }
+
+  if (mode === 'world') {
+    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    const labels = [
+      ['🏥 PET SHELTER', 0, -1, '#1d4d6e'],
+      ['⛲ CENTRAL PLAZA FOUNTAIN', 0, 56, '#dff8ff'],
+      ['🏙️ WEST SKYSCRAPERS', -82, 18, '#ffffff'],
+      ['🏙️ EAST SKYSCRAPERS', 82, 18, '#ffffff'],
+      ['🚕 DOWNTOWN AVENUE', 0, 24, '#ffe878'],
+    ];
+    for (const [text, lx, lz, col] of labels) {
+      ctx.fillStyle = 'rgba(10,16,22,0.58)';
+      const m = ctx.measureText(text);
+      ctx.fillRect(toX(lx) - m.width / 2 - 5, toY(lz) - 11, m.width + 10, 16);
+      ctx.fillStyle = col;
+      ctx.fillText(text, toX(lx), toY(lz) + 1);
+    }
+  }
+
+  // Player arrow
+  ctx.save();
+  ctx.translate(toX(state.playerPos.x), toY(state.playerPos.z));
+  ctx.rotate(-state.playerYaw + Math.PI);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-6, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

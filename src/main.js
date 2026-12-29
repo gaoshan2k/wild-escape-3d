@@ -1,0 +1,346 @@
+import { ANIMALS } from './animals.js';
+import { WildEscapeGame } from './game.js';
+import { sound } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+
+const canvas = $('game-canvas');
+const miniMapCanvas = $('minimap-canvas');
+const fullMapCanvas = $('fullmap-canvas');
+
+const selectOverlay = $('select-overlay');
+const hudOverlay = $('hud-overlay');
+const winOverlay = $('win-overlay');
+const loseOverlay = $('lose-overlay');
+const mapModal = $('map-modal');
+const packModal = $('pack-modal');
+const blackoutOverlay = $('blackout-overlay');
+
+let toastTimer = null;
+let speechTimer = null;
+
+function showToast(msg, type = 'info') {
+  const el = $('toast-banner');
+  el.textContent = msg;
+  el.className = `toast-banner visible ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 4600);
+}
+
+function showSpeech(text) {
+  const el = $('speech-banner');
+  el.textContent = text;
+  el.classList.add('visible');
+  clearTimeout(speechTimer);
+  speechTimer = setTimeout(() => el.classList.remove('visible'), 3400);
+}
+
+function updateDetailPanel(spec) {
+  $('sel-icon').textContent = spec.icon;
+  $('sel-name').textContent = spec.name;
+  $('sel-tag').textContent = spec.tag;
+  $('sel-summary').textContent = spec.summary;
+  $('sel-attack-name').textContent = spec.attackName;
+  $('sel-attack-desc').textContent = spec.attackDesc;
+  $('sel-special-name').textContent = spec.specialName;
+  $('sel-special-desc').textContent = spec.specialDesc;
+
+  const traits = [];
+  if (spec.canDiveUnderwater) traits.push('<span class="pill aqua">🌊 Can Dive Underwater</span>');
+  else traits.push('<span class="pill muted">🚫 No Underwater Diving</span>');
+  if (spec.canBurrow) traits.push('<span class="pill earth">🕳️ Can Burrow Underground</span>');
+  else traits.push('<span class="pill muted">🚫 No Burrowing</span>');
+  if (spec.canFly) traits.push('<span class="pill sky">🪽 Can Fly</span>');
+  $('sel-traits').innerHTML = traits.join('');
+}
+
+const game = new WildEscapeGame(canvas, {
+  miniMapCanvas,
+  fullMapCanvas,
+  onAnimalChanged: (spec) => {
+    updateDetailPanel(spec);
+    document.querySelectorAll('.animal-card').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.id === spec.id);
+    });
+    $('hud-animal-icon').textContent = spec.icon;
+    $('hud-animal-name').textContent = spec.name;
+    $('btn-attack-label').textContent = spec.attackName;
+    $('btn-special-label').textContent = spec.specialName;
+
+    // Show/hide Flight, Underwater & Cosmic Hamster Super-Power Bar dynamically
+    $('btn-dive').classList.toggle('locked', !spec.canDiveUnderwater);
+    $('btn-burrow').classList.toggle('locked', !spec.canBurrow);
+    $('fly-controls').classList.toggle('hidden', !spec.canFly);
+    $('hamster-power-bar').classList.toggle('hidden', !spec.isCosmicHamster);
+  },
+  onModeChanged: (mode) => {
+    selectOverlay.classList.toggle('hidden', mode !== 'select');
+    hudOverlay.classList.toggle('hidden', mode !== 'playing');
+    winOverlay.classList.toggle('hidden', mode !== 'won');
+    loseOverlay.classList.toggle('hidden', mode !== 'lost');
+    if (mode !== 'playing') {
+      mapModal.classList.add('hidden');
+      packModal.classList.add('hidden');
+    }
+  },
+  onToast: showToast,
+  onSpeech: showSpeech,
+  onBlackout: (active, title, subtitle) => {
+    $('blackout-title').textContent = title;
+    $('blackout-sub').textContent = subtitle;
+    blackoutOverlay.classList.toggle('hidden', !active);
+  },
+  onMapToggle: (open, mode) => {
+    mapModal.classList.toggle('hidden', !open);
+    $('tab-world-map').classList.toggle('active', mode === 'world');
+    $('tab-house-map').classList.toggle('active', mode === 'house');
+  },
+  onPackToggle: (open) => {
+    packModal.classList.toggle('hidden', !open);
+  },
+  onPackRefresh: (p) => {
+    $('pack-modal-title').textContent = p.started ? `🐺 Pack: ${p.name}` : '🐺 Animal Pack & World Conquest';
+    $('pack-start-section').classList.toggle('hidden', p.started);
+    $('pack-active-section').classList.toggle('hidden', !p.started);
+    if (!p.started) return;
+
+    $('pack-member-count').textContent = `${p.members.length}`;
+    $('pack-conquest-count').textContent = `${p.conquered.length}/${p.zones.length}`;
+
+    const nearbyBtn = $('btn-invite-nearby');
+    nearbyBtn.textContent = p.nearbyWild
+      ? `➕ Invite Nearby ${p.nearbyWild.icon} ${p.nearbyWild.name}`
+      : '➕ Invite Nearby Wild NPC';
+
+    const mList = $('pack-member-list');
+    mList.innerHTML = p.members.length
+      ? p.members.map((m) => `<span class="pack-member-chip">${m.icon} ${m.name}</span>`).join('')
+      : '<span class="pack-desc" style="margin:0">No pack members yet — invite animals below!</span>';
+
+    const zList = $('conquest-zone-list');
+    zList.innerHTML = p.zones
+      .map((z) => {
+        const done = p.conquered.includes(z.id);
+        return `<div class="zone-chip${done ? ' conquered' : ''}">${done ? '✅' : '⬜'} ${z.icon} ${z.name}</div>`;
+      })
+      .join('');
+  },
+  onHudUpdate: (s) => {
+    $('hud-hearts').textContent = '❤️'.repeat(s.hearts) + '🖤'.repeat(Math.max(0, s.maxHearts - s.hearts));
+    $('hud-tokens').textContent = `${s.tokensCollected}/${s.tokensNeeded}`;
+    $('hud-prey').textContent = `${s.preyCaught}`;
+    $('hud-babies').textContent = `${s.babyCount || 0}`;
+    $('hud-pack').textContent = `${s.packCount || 0}`;
+    $('hud-conquest').textContent = `${s.conquestCount || 0}/6`;
+    $('btn-pack-label').textContent = s.packStarted ? `Pack (${s.packCount})` : 'Start Pack';
+    $('hud-biome').textContent = s.biomeLabel;
+    $('hud-dayphase').textContent = s.dayPhase;
+
+    $('btn-server-switch').textContent =
+      s.activeServer === 'city' ? '🌲 Wildlands Server' : '🏙️ Big City Server';
+
+    const drowning = s.drownTimer > 0.08;
+    $('drown-banner').classList.toggle('hidden', !drowning);
+    if (drowning) {
+      const rem = Math.max(0, 5.0 - s.drownTimer);
+      $('drown-text').textContent = `🌊 DROWNING IN ${rem.toFixed(1)}s! Get back to dry land!`;
+      $('drown-fill').style.width = `${Math.min(100, (s.drownTimer / 5.0) * 100)}%`;
+    }
+
+    const stopped = s.timeStopTimer > 0;
+    $('timestop-banner').classList.toggle('hidden', !stopped);
+    if (stopped) {
+      $('timestop-banner').textContent = `⏱️ TIME STOPPED (${s.timeStopTimer.toFixed(1)}s)!!`;
+    }
+
+    if (!s.hasNest) {
+      $('btn-nest-icon').textContent = '🪺';
+      $('btn-nest-label').textContent = 'Build Nest';
+    } else if (s.nearNest) {
+      $('btn-nest-icon').textContent = '🐣';
+      $('btn-nest-label').textContent = `Have Baby (${s.babyCount}/5)`;
+    } else {
+      $('btn-nest-icon').textContent = '🪺';
+      $('btn-nest-label').textContent = 'Move Nest';
+    }
+
+    $('touch-jump-icon').textContent = s.spec.canFly ? '🪽' : '⬆️';
+    $('touch-jump-label').textContent = s.spec.canFly ? 'Hold Fly' : 'Jump';
+
+    const statusEl = $('hud-status-pill');
+    if (s.isRagdoll) {
+      statusEl.textContent = '💫 RAGDOLL (Waking up!)';
+      statusEl.className = 'status-pill danger';
+    } else if (stopped) {
+      statusEl.textContent = '⏱️ TIME FROZEN (Hamster God Mode)';
+      statusEl.className = 'status-pill aqua';
+    } else if (s.isBurrowed) {
+      statusEl.textContent = '🕳️ UNDERGROUND (Stay as long as you want)';
+      statusEl.className = 'status-pill earth';
+    } else if (s.isUnderwater) {
+      statusEl.textContent = '🌊 UNDERWATER (Breathing Underwater)';
+      statusEl.className = 'status-pill aqua';
+    } else if (s.isFlying) {
+      statusEl.textContent = '🪽 FLYING HIGH';
+      statusEl.className = 'status-pill sky';
+    } else if (s.sanctuaryUnlocked) {
+      statusEl.textContent = '✨ FREEDOM SANCTUARY OPEN (Wildlands NW)';
+      statusEl.className = 'status-pill gold';
+    } else {
+      statusEl.textContent = '🐾 ESCAPING';
+      statusEl.className = 'status-pill';
+    }
+
+    $('btn-attack-cd').textContent = s.attackCd > 0 ? `${s.attackCd.toFixed(1)}s` : 'F';
+    $('btn-special-cd').textContent = s.specialCd > 0 ? `${s.specialCd.toFixed(1)}s` : 'E';
+    $('btn-burrow-label').textContent = s.isBurrowed ? 'Surface Up' : 'Burrow';
+    $('btn-burrow').classList.toggle('active-toggle', s.isBurrowed);
+    $('btn-dive-label').textContent = s.isUnderwater ? 'Surface' : 'Dive Underwater';
+    $('btn-dive').classList.toggle('active-toggle', s.isUnderwater);
+  },
+});
+
+// Populate all 19 3D Animal Selection Cards + Pack Recruitment Grid!
+const grid = $('animal-grid');
+const recruitGrid = $('pack-recruit-grid');
+for (const a of ANIMALS) {
+  const btn = document.createElement('button');
+  btn.className = `animal-card${a.id === game.selectedAnimalId ? ' active' : ''}${a.isModAnimal ? ' mod-card' : ''}`;
+  btn.dataset.id = a.id;
+  btn.innerHTML = `
+    <span class="card-icon">${a.icon}</span>
+    <span class="card-name">${a.name}</span>
+    <span class="card-tag">${a.tag}</span>
+  `;
+  btn.addEventListener('click', () => game.setAnimal(a.id));
+  grid.appendChild(btn);
+
+  const rBtn = document.createElement('button');
+  rBtn.className = 'pack-recruit-btn';
+  rBtn.innerHTML = `<span>${a.icon}</span><span>${a.name}</span>`;
+  rBtn.addEventListener('click', () => game.inviteSpeciesToPack(a.id));
+  recruitGrid.appendChild(rBtn);
+}
+
+// Wire buttons
+$('btn-play').addEventListener('click', () => game.startGame());
+$('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
+$('btn-attack').addEventListener('click', () => game.triggerAttack());
+$('btn-special').addEventListener('click', () => game.triggerSpecial());
+$('btn-burrow').addEventListener('click', () => game.toggleBurrow());
+$('btn-dive').addEventListener('click', () => game.toggleUnderwaterDive());
+$('btn-nest').addEventListener('click', () => game.buildOrHatchNest());
+$('btn-pack').addEventListener('click', () => game.togglePackModal(true));
+$('btn-close-pack').addEventListener('click', () => game.togglePackModal(false));
+$('btn-start-pack').addEventListener('click', () => game.startPack($('pack-name-input').value));
+$('btn-invite-nearby').addEventListener('click', () => game.inviteNearbyToPack());
+$('btn-conquer-zone').addEventListener('click', () => game.conquerCurrentZone());
+$('btn-map').addEventListener('click', () => game.toggleMap(true, 'world'));
+$('minimap-wrap').addEventListener('click', () => game.toggleMap(true, 'world'));
+$('btn-close-map').addEventListener('click', () => game.toggleMap(false));
+$('tab-world-map').addEventListener('click', () => game.toggleMap(true, 'world'));
+$('tab-house-map').addEventListener('click', () => game.toggleMap(true, 'house'));
+
+// Separate Big City Server <-> Wildlands Server Switcher!
+$('btn-server-switch').addEventListener('click', () => {
+  const next = game.activeServer === 'city' ? 'wildlands' : 'city';
+  game.switchServer(next);
+});
+
+// Cosmic Hamster Super-Power Buttons!
+$('btn-ham-time').addEventListener('click', () => game.triggerTimeStop());
+$('btn-ham-fire').addEventListener('click', () => game.triggerHamsterFire());
+$('btn-ham-water').addEventListener('click', () => game.triggerHamsterWater());
+$('btn-ham-freeze').addEventListener('click', () => game.triggerHamsterFreeze());
+
+$('btn-time-toggle').addEventListener('click', () => {
+  game.toggleTimeOfDay();
+  showToast('🌗 Switched Day / Night phase!', 'info');
+});
+
+let touchControlsVisible = true;
+$('btn-touch-toggle').addEventListener('click', () => {
+  touchControlsVisible = !touchControlsVisible;
+  $('touch-joystick-wrap').classList.toggle('hidden', !touchControlsVisible);
+  $('touch-right-pad').classList.toggle('hidden', !touchControlsVisible);
+  showToast(touchControlsVisible ? '📱 Touchscreen controls enabled!' : '⌨️ Touchscreen joystick hidden.', 'info');
+});
+
+$('btn-mute').addEventListener('click', () => {
+  const muted = sound.toggleMute();
+  $('btn-mute').textContent = muted ? '🔇' : '🔊';
+});
+
+// Bird flight & Touchscreen Jump/Fly hold buttons
+const bindHold = (el, onDown, onUp) => {
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('pointerleave', onUp);
+};
+bindHold($('btn-fly-up'), () => { game.holdFlyUp = true; }, () => { game.holdFlyUp = false; });
+bindHold($('btn-fly-down'), () => { game.holdFlyDown = true; }, () => { game.holdFlyDown = false; });
+bindHold(
+  $('btn-touch-jump'),
+  () => {
+    game.triggerJump();
+    if (game.spec.canFly) game.holdFlyUp = true;
+  },
+  () => {
+    game.holdFlyUp = false;
+  }
+);
+
+// Virtual Touchscreen Joystick (supports touch, stylus, AND mouse pointer!)
+const joyBase = $('touch-joystick-base');
+const joyKnob = $('touch-joystick-knob');
+let joyPointerId = null;
+const maxJoyRadius = 42;
+
+function updateJoystickFromClient(clientX, clientY) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxJoyRadius) {
+    dx = (dx / dist) * maxJoyRadius;
+    dy = (dy / dist) * maxJoyRadius;
+  }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  game.joyX = dx / maxJoyRadius;
+  game.joyY = dy / maxJoyRadius;
+}
+
+function resetJoystick() {
+  joyPointerId = null;
+  joyKnob.style.transform = 'translate(0px, 0px)';
+  game.joyX = 0;
+  game.joyY = 0;
+}
+
+joyBase.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  joyPointerId = e.pointerId;
+  joyBase.setPointerCapture(e.pointerId);
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+joyBase.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  e.preventDefault();
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+joyBase.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  resetJoystick();
+});
+joyBase.addEventListener('pointercancel', resetJoystick);
+
+// Win / Lose modal buttons
+$('btn-freeroam').addEventListener('click', () => game.continueFreeRoam());
+$('btn-win-restart').addEventListener('click', () => game.returnToSelect());
+$('btn-lose-retry').addEventListener('click', () => game.startGame());
+$('btn-lose-switch').addEventListener('click', () => game.returnToSelect());
+
+updateDetailPanel(game.spec);
