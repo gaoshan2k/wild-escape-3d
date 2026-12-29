@@ -403,10 +403,23 @@ export function createNPCManager(scene, world) {
   }
 
   let activeServer = 'wildlands';
+  let spotlightAlertTimer = 0;
+  let spotlightAlertPos = null;
+
+  function triggerSpotlightAlert(pos) {
+    spotlightAlertTimer = 11.0;
+    spotlightAlertPos = pos.clone();
+  }
+
+  function clearSpotlightAlert() {
+    spotlightAlertTimer = 0;
+    spotlightAlertPos = null;
+  }
 
   function setActiveServer(server) {
     activeServer = server;
     clearDarts();
+    clearSpotlightAlert();
     for (const npc of npcs) {
       npc.rig.root.visible = npc.server === server;
       npc.alerted = false;
@@ -471,6 +484,7 @@ export function createNPCManager(scene, world) {
     activeWorld = world,
     onOwnerCatch,
     onHunterCatch,
+    onGuardCatch,
     onDartHit,
     onPackmateDartHit,
     onBabyDartHit,
@@ -478,6 +492,15 @@ export function createNPCManager(scene, world) {
     onSpeech,
   }) {
     if (timeFrozen) return;
+
+    if (spotlightAlertTimer > 0) {
+      spotlightAlertTimer = Math.max(0, spotlightAlertTimer - dt);
+      if (playerInZoo) {
+        spotlightAlertTimer = 0;
+      } else if (!playerCrouching && !playerBurrowed && !playerUnderwater && spotlightAlertPos) {
+        spotlightAlertPos.copy(playerPos);
+      }
+    }
 
     for (const npc of npcs) {
       if (npc.server !== activeServer) continue;
@@ -519,9 +542,21 @@ export function createNPCManager(scene, world) {
         continue;
       }
 
+      // Spotlight Guard Dispatch: When spotted by a spotlight outside the zoo, the 2 Zoo Guards come out to catch you & put you back in the zoo!
+      const isGuardSpotlightRush =
+        npc.role === 'zookeeper' &&
+        npc.subRole === 'guard' &&
+        spotlightAlertTimer > 0 &&
+        !playerInZoo &&
+        !playerCrouching &&
+        !playerBurrowed &&
+        !playerUnderwater &&
+        !ragdollActive &&
+        !momHoldingPlayer;
+
       // While crouching, burrowed, underwater, or ragdolling, guards won't notice you!
-      // Tranquilizer dart zoo people will NOT shoot you unless you have ESCAPED the zoo (and are outside the zoo)!
-      const zooSafeFromZookeeper = npc.role === 'zookeeper' && (playerInZoo || !hasEscapedZoo);
+      // Inside the zoo nobody shoots you; outside the zoo, the 2 Zoo Guards shoot whenever they see you (and rush out on spotlight alerts), while Searchers shoot once you escape!
+      const zooSafeFromZookeeper = npc.role === 'zookeeper' && !isGuardSpotlightRush && (playerInZoo || (npc.subRole !== 'guard' && !hasEscapedZoo));
       const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || momHoldingPlayer;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
       const effectiveVision = npc.visionRange * stealthFactor;
@@ -531,6 +566,9 @@ export function createNPCManager(scene, world) {
       let companionTarget = null;
       if (decoyPos && Math.hypot(decoyPos.x - npc.pos.x, decoyPos.z - npc.pos.z) < 28) {
         targetPos = decoyPos;
+        npc.alerted = true;
+      } else if (isGuardSpotlightRush && !tooHigh) {
+        targetPos = playerPos;
         npc.alerted = true;
       } else if (!hidden && !tooHigh && distPlayer < effectiveVision) {
         targetPos = playerPos;
@@ -575,7 +613,7 @@ export function createNPCManager(scene, world) {
         npc.rig.alertDot.position.y = 2.88 + Math.sin(elapsed * 9) * 0.12;
       }
 
-      let moveSpeed = npc.speed * (npc.alerted ? 1.08 : 0.62) * owlSlowFactor;
+      let moveSpeed = npc.speed * (isGuardSpotlightRush ? 1.48 : npc.alerted ? 1.08 : 0.62) * owlSlowFactor;
       let goal = targetPos;
       if (!goal) {
         goal = npc.waypoints[npc.wpIndex];
@@ -595,12 +633,17 @@ export function createNPCManager(scene, world) {
       }
 
       let aiming = false;
-      const canShootPlayer = targetPos === playerPos && hasEscapedZoo && !playerInZoo && !playerCrouching && distPlayer < npc.visionRange;
+      const canShootPlayer =
+        targetPos === playerPos &&
+        (npc.subRole === 'guard' || hasEscapedZoo) &&
+        !playerInZoo &&
+        !playerCrouching &&
+        distPlayer < npc.visionRange;
       const canShootCompanion = !!companionTarget && targetPos === companionTarget && hasEscapedZoo && distGoal < npc.visionRange;
       if (npc.role === 'zookeeper' && npc.alerted && (canShootPlayer || canShootCompanion)) {
         aiming = true;
         npc.rig.arms[1].rotation.x = -Math.PI / 2 + 0.12;
-        if (distGoal < 12) moveSpeed *= 0.35;
+        if (distGoal < 12 && !isGuardSpotlightRush) moveSpeed *= 0.35;
 
         if (npc.shootCooldown <= 0) {
           npc.shootCooldown = 2.35;
@@ -636,13 +679,20 @@ export function createNPCManager(scene, world) {
       npc.rig.arms[0].rotation.x = -swing * 0.7;
       if (!aiming) npc.rig.arms[1].rotation.x = swing * 0.7;
 
-      // Owner melee catch
+      // Spotlight-dispatched Zoo Guard physical catch -> puts you right back into the Zoo!
+      if (isGuardSpotlightRush && npc.grabCooldown <= 0 && distPlayer < 2.55 && Math.abs(playerPos.y - npc.pos.y) < 2.2) {
+        npc.grabCooldown = 5.0;
+        clearSpotlightAlert();
+        if (onGuardCatch) onGuardCatch(npc);
+      }
+
+      // Owner melee catch (owners can NEVER kill you!)
       if (npc.role === 'owner' && !hidden && npc.grabCooldown <= 0 && distPlayer < 2.05 && Math.abs(playerPos.y - npc.pos.y) < 1.8) {
         npc.grabCooldown = 2.6;
         if (onOwnerCatch) onOwnerCatch(npc);
       }
 
-      // Brown-Uniform Hunter Net Capture -> Drives you to the Big City Pet Shelter!
+      // Brown-Uniform Hunter Net Capture -> Brings you to the Connected Town Pet Adoption Center!
       if (npc.role === 'hunter' && !hidden && npc.grabCooldown <= 0 && distPlayer < 2.35 && Math.abs(playerPos.y - npc.pos.y) < 2.0) {
         npc.grabCooldown = 5.0;
         if (onHunterCatch) onHunterCatch(npc);
@@ -712,6 +762,8 @@ export function createNPCManager(scene, world) {
     npcs,
     darts,
     setActiveServer,
+    triggerSpotlightAlert,
+    clearSpotlightAlert,
     stunNearby,
     freezeNearby,
     clearDarts,

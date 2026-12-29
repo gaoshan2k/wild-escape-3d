@@ -28,9 +28,9 @@ export class WildEscapeGame {
     this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0020);
+    this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0011);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 1250);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 3200);
 
     // Lighting rig
     this.hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x5c6e46, 0.85);
@@ -123,8 +123,9 @@ export class WildEscapeGame {
     this.blackoutTimer = 0;
     this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown'
     this.spotlightLockout = 0;
+    this.spotlightAlarmCooldown = 0;
     this.drownTimer = 0; // Land animals drown if in water > 5.0 seconds!
-    this.timeStopTimer = 0; // Cosmic Hamster Time Stop!
+    this.timeStopTimer = 0;
     this.hamsterPowerCooldown = 0;
 
     // Fox decoy + Dog scent beam + 3D projectiles/particles
@@ -409,16 +410,21 @@ export class WildEscapeGame {
     if (
       this.spec.id === 'cat' || this.spec.id === 'fox' || this.spec.id === 'snake' ||
       this.spec.id === 'python' || this.spec.id === 'falcon' || this.spec.id === 'cougar' ||
-      this.spec.id === 'hummingbird' || this.spec.id === 'crow'
+      this.spec.id === 'hummingbird' || this.spec.id === 'crow' || this.spec.id === 'wolf' ||
+      this.spec.id === 'tiger' || this.spec.id === 'cheetah' || this.spec.id === 'shark' ||
+      this.spec.id === 'eagle' || this.spec.id === 'alligator' || this.spec.id === 'deer'
     ) {
-      const lunge = this.spec.id === 'cougar' || this.spec.id === 'hummingbird' ? 15 : 11;
+      const lunge =
+        this.spec.id === 'cheetah' ? 19 :
+        this.spec.id === 'cougar' || this.spec.id === 'hummingbird' || this.spec.id === 'tiger' || this.spec.id === 'shark' ? 15 :
+        11;
       this.playerVel.x += forward.x * lunge;
       this.playerVel.z += forward.z * lunge;
     }
 
     const stunDur =
-      this.spec.id === 'lion' || this.spec.id === 'python' || this.spec.id === 'dragon' ? 6.0 :
-      this.spec.id === 'snake' || this.spec.id === 'owl' || this.spec.id === 'bat' || this.spec.id === 'hedgehog' ? 5.5 :
+      this.spec.id === 'lion' || this.spec.id === 'python' || this.spec.id === 'dragon' || this.spec.id === 'elephant' || this.spec.id === 'bear' || this.spec.id === 'polar_bear' || this.spec.id === 'alligator' ? 6.0 :
+      this.spec.id === 'snake' || this.spec.id === 'owl' || this.spec.id === 'bat' || this.spec.id === 'hedgehog' || this.spec.id === 'shark' || this.spec.id === 'wolf' || this.spec.id === 'dolphin' || this.spec.id === 'parrot' ? 5.5 :
       4.2;
     const hitCount = this.npcManager.stunNearby(strikePos, radius, stunDur);
     // Also stun Pet Shelter / Main Adoption Adopters!
@@ -449,9 +455,9 @@ export class WildEscapeGame {
         this.spawnParticles(new THREE.Vector3(gx, 1.8, gz), gateRes.which === 'inner' ? 0xb57b3d : 0xffe066, 20, 6);
         if (gateRes.broken) {
           if (gateRes.which === 'inner') {
-            this.ui.onToast('🔓 Smashed the Inner Zoo Cage Gate! Watch out for 6 Spotlights & hostile Zoo Habitats — reach the North Exit Gate!', 'success');
+            this.ui.onToast('🔓 Smashed the Inner Zoo Cage Gate! Avoid hostile Zoo Habitats & reach the North Exit Gate!', 'success');
           } else {
-            this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Crouch (C) before walking out so Zookeepers won\'t shoot you!', 'success');
+            this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Crouch (C) before walking out past the outside spotlights & guards!', 'success');
           }
         } else {
           this.ui.onToast(
@@ -475,11 +481,11 @@ export class WildEscapeGame {
     this.tryCatchPrey(strikePos, radius * 0.72);
   }
 
-  // === TIME FREEZE (15 of 19 animals can Freeze Time! Also breaks you free if Mom grabbed you!) ===
+  // === TIME FREEZE (33 of 37 animals can Freeze Time! Also breaks you free if Mom grabbed you!) ===
   triggerTimeStop() {
     if (this.mode !== 'playing') return;
     if (!this.spec.canFreezeTime) {
-      this.ui.onToast(`🚫 ${this.spec.name} cannot Freeze Time! (Most animals — 15 of 19 — have Freeze Time!)`, 'warn');
+      this.ui.onToast(`🚫 ${this.spec.name} cannot Freeze Time! (Most animals — 33 of 37 — have Freeze Time!)`, 'warn');
       return;
     }
     if (this.hamsterPowerCooldown > 0) return;
@@ -788,6 +794,116 @@ export class WildEscapeGame {
         this.speedBoostTimer = 3.2;
         this.spawnParticles(this.playerPos, 0xffffff, 18, 5);
         this.ui.onToast('🐇 Super Zig-Zag Hop! Massive vertical bound!', 'info');
+        break;
+      case 'wolf':
+        this.specialActiveTimer = 4.5;
+        this.speedBoostTimer = 4.5;
+        this.spawnShockwave(this.playerPos, 11, 0x9ec5ff);
+        this.spawnParticles(this.playerPos, 0xc7e0ff, 22, 5.5);
+        this.npcManager.stunNearby(this.playerPos, 11, 5.0);
+        this.ui.onToast('🐺 Moonlight Pack Howl! Nearby enemies frozen & wolf speed surged!', 'success');
+        break;
+      case 'tiger':
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        this.isGrounded = false;
+        this.playerVel.y = 15.5;
+        this.playerVel.x = forward.x * 26;
+        this.playerVel.z = forward.z * 26;
+        this.spawnParticles(this.playerPos, 0xff8c24, 22, 6);
+        this.ui.onToast('🐅 Jungle Ambush Dash! Blazing tiger strike!', 'success');
+        break;
+      case 'cheetah':
+        this.specialActiveTimer = 5.0;
+        this.speedBoostTimer = 5.0;
+        this.playerVel.x = forward.x * 36;
+        this.playerVel.z = forward.z * 36;
+        this.spawnParticles(this.playerPos, 0xffe066, 24, 7);
+        this.ui.onToast('🐆 MACH-SPEED SPRINT! Fastest animal on the 10x platform!', 'success');
+        break;
+      case 'bear':
+      case 'polar_bear':
+        this.specialActiveTimer = 4.5;
+        this.speedBoostTimer = 4.5;
+        this.playerVel.x = forward.x * 24;
+        this.playerVel.z = forward.z * 24;
+        this.spawnShockwave(this.playerPos, 10.5, this.spec.id === 'polar_bear' ? 0x9ef8ff : 0x9c6538);
+        this.spawnParticles(this.playerPos, this.spec.id === 'polar_bear' ? 0xdcf7ff : 0x80502c, 24, 6);
+        this.npcManager.stunNearby(this.playerPos, 10.5, 5.5);
+        this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Unstoppable heavy charge!`, 'success');
+        break;
+      case 'panda':
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        this.playerVel.x = forward.x * 26;
+        this.playerVel.z = forward.z * 26;
+        this.spawnShockwave(this.playerPos, 7.5, 0xffffff);
+        this.spawnParticles(this.playerPos, 0x63f5be, 20, 6);
+        this.npcManager.stunNearby(this.playerPos, 7.5, 4.8);
+        this.ui.onToast('🐼 ROLLING PANDA TUMBLE! Bouncing through danger!', 'success');
+        break;
+      case 'elephant':
+        this.specialActiveTimer = 4.8;
+        this.speedBoostTimer = 4.8;
+        this.playerVel.x = forward.x * 22;
+        this.playerVel.z = forward.z * 22;
+        this.spawnShockwave(this.playerPos, 14, 0xd9e0e8);
+        this.spawnParticles(this.playerPos, 0xf5f0e0, 28, 7);
+        this.npcManager.stunNearby(this.playerPos, 14, 6.0);
+        this.ui.onToast('🐘 IVORY STAMPEDE! Massive earthquake shockwave stunned every guard!', 'success');
+        break;
+      case 'giraffe':
+      case 'zebra':
+      case 'deer':
+        this.specialActiveTimer = 4.5;
+        this.speedBoostTimer = 4.5;
+        this.isGrounded = false;
+        this.playerVel.y = this.spec.id === 'deer' ? 17.5 : 14.2;
+        this.playerVel.x = forward.x * 29;
+        this.playerVel.z = forward.z * 29;
+        this.spawnParticles(this.playerPos, 0xffe49e, 20, 6);
+        this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Blazing savanna stride!`, 'success');
+        break;
+      case 'kangaroo':
+        this.isGrounded = false;
+        this.playerVel.y = 22.0;
+        this.playerVel.x += forward.x * 20;
+        this.playerVel.z += forward.z * 20;
+        this.speedBoostTimer = 3.5;
+        this.spawnParticles(this.playerPos, 0xe88b55, 22, 6);
+        this.ui.onToast('🦘 MEGA OUTBACK BOUND! Soaring straight over houses & Zoo walls!', 'success');
+        break;
+      case 'alligator':
+      case 'dolphin':
+      case 'shark':
+      case 'penguin':
+      case 'turtle':
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        if (this.spec.id === 'dolphin') {
+          this.isGrounded = false;
+          this.playerVel.y = 15.5;
+        }
+        this.playerVel.x = forward.x * 27;
+        this.playerVel.z = forward.z * 27;
+        this.spawnShockwave(this.playerPos, 8.5, 0x4ae6ff);
+        this.spawnParticles(this.playerPos, 0x8ef5ff, 22, 6);
+        this.npcManager.stunNearby(this.playerPos, 8.5, 4.5);
+        this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Blasting across land & all 5 Ocean Biomes!`, 'success');
+        break;
+      case 'eagle':
+      case 'parrot':
+        this.isFlying = true;
+        this.isGrounded = false;
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        this.playerVel.y = Math.max(this.playerVel.y, 14.5);
+        this.playerVel.x += forward.x * 26;
+        this.playerVel.z += forward.z * 26;
+        this.spawnShockwave(this.playerPos, 9, this.spec.id === 'eagle' ? 0xffd24a : 0xff4c5b);
+        this.spawnParticles(this.playerPos, this.spec.id === 'eagle' ? 0xffe680 : 0x42b4ff, 22, 6);
+        this.npcManager.stunNearby(this.playerPos, 9, 4.8);
+        this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Soaring high above the 10x platform!`, 'success');
         break;
     }
   }
@@ -1157,9 +1273,9 @@ export class WildEscapeGame {
     this.spotlightLockout = 5.5;
     this.npcManager.clearDarts();
 
-    if (reason === 'spotlight') {
+    if (reason === 'guard_capture' || reason === 'spotlight') {
       sound.playAlarm();
-      this.ui.onBlackout(true, '🚨 SPOTTED BY ZOO SPOTLIGHT!', 'Guards caught you and put you right back inside the Zoo Enclosure...');
+      this.ui.onBlackout(true, '🚨 CAUGHT BY ZOO GUARDS!', 'The guards came out after the spotlight spotted you and put you right back inside the Zoo Enclosure...');
     } else {
       sound.playTranquilized();
       this.ui.onBlackout(
@@ -1478,7 +1594,7 @@ export class WildEscapeGame {
       this.scene.fog.density = 0.0055;
     } else {
       this.scene.fog.color.copy(envState.fogColor);
-      this.scene.fog.density = 0.0020;
+      this.scene.fog.density = 0.0011;
     }
 
     if (this.mode === 'select') {
@@ -1615,7 +1731,7 @@ export class WildEscapeGame {
     const packName = this.packManager.startPack(name);
     sound.playVictory();
     this.spawnShockwave(this.playerPos, 10, 0x63f5be);
-    this.ui.onToast(`🐺 Pack "${packName}" started! Invite NPC animals & conquer all 6 territories together!`, 'success');
+    this.ui.onToast(`🐺 Pack "${packName}" started! Invite NPC animals & conquer all 13 territories together!`, 'success');
     if (this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
   }
 
@@ -1933,9 +2049,16 @@ export class WildEscapeGame {
       sound.playToken();
     }
 
-    // Check Zoo Spotlight Capture (never triggers while crouching!)
+    // Outside-the-Zoo Spotlight Alert -> Guards physically rush out to shoot & catch you and put you back in the zoo! (Never triggers while crouching!)
+    if (this.spotlightAlarmCooldown > 0) this.spotlightAlarmCooldown -= dt;
     if (this.activeServer === 'wildlands' && envState.spottedBySpotlight && !this.isCrouching && this.spotlightLockout <= 0 && this.blackoutTimer <= 0) {
-      this.triggerTranquilizedToZoo('spotlight');
+      this.npcManager.triggerSpotlightAlert(this.playerPos);
+      if (this.spotlightAlarmCooldown <= 0) {
+        this.spotlightAlarmCooldown = 5.0;
+        sound.playAlarm();
+        this.ui.onToast('🚨 SPOTTED BY ZOO SPOTLIGHT! Guards are coming out to catch you & put you back in the zoo! (Run or Crouch!)', 'warn');
+        this.ui.onSpeech('🚨 Zoo Guard: "Spotlight caught an escaped animal! Moving out to recapture it!"');
+      }
     }
 
     // Update Owners, 4 Zookeepers (2 Guards + 2 Searchers), & ONLY 2 Brown-Uniform Hunters!
@@ -1966,6 +2089,10 @@ export class WildEscapeGame {
         if (this.invulnTimer > 0) return;
         this.triggerTranquilizedToZoo('dart');
       },
+      onGuardCatch: () => {
+        if (this.invulnTimer > 0) return;
+        this.triggerTranquilizedToZoo('guard_capture');
+      },
       onPackmateDartHit: (member) => {
         sound.playTranquilized();
         this.spawnParticles(member.pos, 0x2df2d0, 14, 4);
@@ -1983,7 +2110,7 @@ export class WildEscapeGame {
       onOwnerCatch: (owner) => {
         if (this.invulnTimer > 0 || this.momGrabbed) return;
         if (owner.name === 'Owner (Mom)') {
-          // If Mom grabs you, you CANNOT get out (unless you Freeze Time)!
+          // If Mom grabs you, you CANNOT get out (unless you Freeze Time) — she never kills you!
           this.momGrabbed = true;
           this.momRef = owner;
           this.isCrouching = false;
@@ -1999,23 +2126,17 @@ export class WildEscapeGame {
           );
           return;
         }
+        // Your owner CANNOT kill you! Dad gently shoos/nudges you without taking hearts or killing you!
         this.invulnTimer = 2.4;
-        this.hearts = Math.max(0, this.hearts - 1);
-        sound.playHurt();
-        this.spawnParticles(this.playerPos, 0xff4d4d, 16, 5);
+        sound.playAttack();
+        this.spawnParticles(this.playerPos, 0xffd266, 14, 4.5);
         const dx = this.playerPos.x - owner.pos.x;
         const dz = this.playerPos.z - owner.pos.z;
         const len = Math.max(0.01, Math.hypot(dx, dz));
         this.playerVel.x = (dx / len) * 14;
         this.playerVel.z = (dz / len) * 14;
-        this.playerVel.y = 6.5;
-
-        if (this.hearts <= 0) {
-          this.mode = 'lost';
-          this.ui.onModeChanged('lost');
-        } else {
-          this.ui.onToast(`💔 ${owner.name} grabbed you! (${this.hearts} hearts left — Attack or Burrow to escape!)`, 'warn');
-        }
+        this.playerVel.y = 6.0;
+        this.ui.onToast(`🏠 ${owner.name} shooed you back! (Your owners can't kill you — keep escaping!)`, 'info');
       },
       onSpeech: (name, line, role) => {
         const icon = role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';

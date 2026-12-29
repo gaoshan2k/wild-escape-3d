@@ -403,11 +403,13 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     return count;
   }
 
-  // --- 2 ZOO WATCHTOWERS WITH SWEEPING 3D VOLUMETRIC SPOTLIGHTS (less cluttered, dodgeable by Crouching!) ---
+  // --- 2 ZOO WATCHTOWERS OUTSIDE THE ZOO, NEXT TO THE PERIMETER (dodgeable by Crouching!) ---
   const spotlights = [];
   const towerDefs = [
-    { x: 13.5, z: 58.0, sweepCenterX: 22, sweepCenterZ: 59.0, sweepAmpX: 8.0, sweepAmpZ: 3.0, speed: 0.78, phase: 0.0 },
-    { x: 30.5, z: 78.0, sweepCenterX: 22, sweepCenterZ: 79.0, sweepAmpX: 8.0, sweepAmpZ: 3.2, speed: 0.72, phase: 2.8 },
+    // Outside North Zoo Gate & Street edge (z < 52)
+    { x: 10.0, z: 48.0, sweepCenterX: 16.0, sweepCenterZ: 42.0, sweepAmpX: 11.0, sweepAmpZ: 4.5, speed: 0.72, phase: 0.0 },
+    // Outside East Zoo Perimeter Wall (x > 56)
+    { x: 60.5, z: 68.0, sweepCenterX: 67.5, sweepCenterZ: 74.0, sweepAmpX: 6.5, sweepAmpZ: 12.0, speed: 0.68, phase: 2.4 },
   ];
 
   const coneMat = new THREE.MeshBasicMaterial({
@@ -449,23 +451,23 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     tower.add(head);
     zooGroup.add(tower);
 
-    const beamGeo = new THREE.ConeGeometry(4.0, 1, 16, 1, true);
+    const beamGeo = new THREE.ConeGeometry(4.3, 1, 16, 1, true);
     beamGeo.translate(0, -0.5, 0);
     beamGeo.rotateX(-Math.PI / 2);
     const beamMesh = new THREE.Mesh(beamGeo, coneMat.clone());
     beamMesh.position.set(td.x, zooGroundY + 9.2, td.z);
-    scene.add(beamMesh);
+    zooGroup.add(beamMesh);
 
-    const spotDisc = new THREE.Mesh(new THREE.CircleGeometry(3.85, 22), discMat.clone());
+    const spotDisc = new THREE.Mesh(new THREE.CircleGeometry(4.15, 22), discMat.clone());
     spotDisc.rotation.x = -Math.PI / 2;
     spotDisc.position.set(td.sweepCenterX, zooGroundY + 0.25, td.sweepCenterZ);
-    scene.add(spotDisc);
+    zooGroup.add(spotDisc);
 
     spotlights.push({
       ...td,
       origin: new THREE.Vector3(td.x, zooGroundY + 9.2, td.z),
       target: new THREE.Vector3(td.sweepCenterX, zooGroundY + 0.25, td.sweepCenterZ),
-      radius: 3.8,
+      radius: 4.15,
       beamMesh,
       spotDisc,
       head,
@@ -747,12 +749,12 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       sp.spotDisc.material.opacity = 0.35 + nightFactor * 0.35;
       sp.head.lookAt(sp.target);
 
-      if (!timeFrozen && !playerBurrowed && !playerUnderwater && !playerCrouching && isInsideZoo(playerPos.x, playerPos.z) && playerPos.y < zooGroundY + 7.5) {
+      if (!timeFrozen && !playerBurrowed && !playerUnderwater && !playerCrouching && !isInsideZoo(playerPos.x, playerPos.z) && playerPos.y < zooGroundY + 9.0) {
         const dPlayer = Math.hypot(playerPos.x - tx, playerPos.z - tz);
         if (dPlayer < sp.radius) {
           spottedBySpotlight = true;
-          sp.spotDisc.material.color.setHex(0xff3838);
-          sp.beamMesh.material.color.setHex(0xff5252);
+          sp.spotDisc.material.color.setHex(0xff2e2e);
+          sp.beamMesh.material.color.setHex(0xff4242);
         } else {
           sp.spotDisc.material.color.setHex(0xffe966);
           sp.beamMesh.material.color.setHex(0xfff08a);

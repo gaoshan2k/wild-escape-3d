@@ -31,14 +31,16 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   const toY = (wz) => ((wz - centerZ) / (range * 2) + 0.5) * h;
   const scale = w / (range * 2);
 
-  // 1. Background biome zones across the 10x BIGGER (1,300 x 1,300) World!
+  const R = WORLD_RADIUS + 20;
+
+  // 1. Background biome zones across the 10x BIGGER (4,100 x 4,100) World Platform!
   // Big Forest (Base NW/Central-West)
   ctx.fillStyle = '#2d5c2c';
   ctx.fillRect(0, 0, w, h);
 
   // 🌋 Volcanic Caldera (Far-NW: x < -210, z < -190)
   ctx.fillStyle = '#382a2c';
-  ctx.fillRect(toX(-660), toY(-660), 450 * scale, 470 * scale);
+  ctx.fillRect(toX(-R), toY(-R), (R - 210) * scale, (R - 190) * scale);
   // Glowing Volcanic Lava Crater
   ctx.fillStyle = '#ff571a';
   ctx.beginPath();
@@ -47,11 +49,11 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
 
   // 🌴 Tropical Rainforest Jungle (Far-West: x < -220, -190..150)
   ctx.fillStyle = '#146632';
-  ctx.fillRect(toX(-660), toY(-190), 440 * scale, 340 * scale);
+  ctx.fillRect(toX(-R), toY(-190), (R - 220) * scale, 340 * scale);
 
   // 🍄 Glowing Mushroom Highlands (Far-North: -210..10, z < -220)
   ctx.fillStyle = '#5c4273';
-  ctx.fillRect(toX(-210), toY(-660), 220 * scale, 440 * scale);
+  ctx.fillRect(toX(-210), toY(-R), 220 * scale, (R - 220) * scale);
 
   // ❄️ Snow Places (NE: x >= 10, -250..-22)
   ctx.fillStyle = '#dcebf7';
@@ -59,11 +61,11 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
 
   // 🔮 Crystal Cavern Peaks (Far-NE: x >= 10, z < -250)
   ctx.fillStyle = '#b49ce8';
-  ctx.fillRect(toX(10), toY(-660), 220 * scale, 410 * scale);
+  ctx.fillRect(toX(10), toY(-R), 220 * scale, (R - 250) * scale);
 
   // 🦒 Golden Savanna (Far-SW: x < -210, z >= 150)
   ctx.fillStyle = '#c49642';
-  ctx.fillRect(toX(-660), toY(150), 450 * scale, 510 * scale);
+  ctx.fillRect(toX(-R), toY(150), (R - 210) * scale, (R - 150) * scale);
 
   // 🏜️ Golden Desert (South-Central: -210..coast, 38..280)
   ctx.fillStyle = '#dfae60';
@@ -71,9 +73,9 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
 
   // 🌸 Cherry Blossom Valley (Far-South: -210..coast, z >= 280)
   ctx.fillStyle = '#99cc7a';
-  ctx.fillRect(toX(-210), toY(280), 420 * scale, 380 * scale);
+  ctx.fillRect(toX(-210), toY(280), 420 * scale, (R - 280) * scale);
   ctx.fillStyle = 'rgba(255, 166, 201, 0.55)';
-  ctx.fillRect(toX(-210), toY(280), 420 * scale, 380 * scale);
+  ctx.fillRect(toX(-210), toY(280), 420 * scale, (R - 280) * scale);
   // Koi Pond in Cherry Blossom Valley
   ctx.fillStyle = '#2ea8d4';
   ctx.beginPath();
@@ -90,11 +92,11 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.arc(toX(-92), toY(118), Math.max(3.5, 13 * scale), 0, Math.PI * 2);
   ctx.fill();
 
-  // Sandy Coastline & 5 Colossal Ocean Biomes (East: x = 155..650!)
+  // Sandy Coastline & 5 Colossal Ocean Biomes (East: x = 155..WORLD_RADIUS!)
   ctx.fillStyle = '#e7cf93';
   ctx.beginPath();
   ctx.moveTo(w, 0);
-  for (let z = -660; z <= 660; z += 24) {
+  for (let z = -R; z <= R; z += 40) {
     ctx.lineTo(toX(getCoastlineX(z) - 16), toY(z));
   }
   ctx.lineTo(w, h);
@@ -104,7 +106,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(w, 0);
-  for (let z = -660; z <= 660; z += 20) {
+  for (let z = -R; z <= R; z += 36) {
     ctx.lineTo(toX(getCoastlineX(z) + 1), toY(z));
   }
   ctx.lineTo(w, h);
@@ -119,10 +121,10 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.fillRect(0, toY(95), w, 245 * scale);
   // 3) Frozen Arctic Sea
   ctx.fillStyle = '#7ac5e0';
-  ctx.fillRect(0, toY(-660), w, 450 * scale);
+  ctx.fillRect(0, toY(-R), w, (R - 210) * scale);
   // 4) Shipwreck Lagoon
   ctx.fillStyle = '#208088';
-  ctx.fillRect(0, toY(340), w, 320 * scale);
+  ctx.fillRect(0, toY(340), w, (R - 340) * scale);
   // 5) Bioluminescent Abyss Trench
   ctx.fillStyle = '#0c2345';
   ctx.beginPath();

@@ -384,9 +384,369 @@ export const ANIMALS = [
     summary: 'Special Mod Character — adorable spiky woodland hedgehog with 3D layered quills and supersonic spin-dash!',
     accent: '#8c694a',
   },
+  {
+    id: 'wolf',
+    name: 'Timber Wolf',
+    tag: 'Land Pack Alpha',
+    icon: '🐺',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 15.0,
+    jumpForce: 11.4,
+    scale: 1.18,
+    attackName: 'Alpha Fang Rush',
+    attackDesc: 'Lunges forward with razor fangs, knocking back & stunning guards!',
+    attackCooldown: 1.35,
+    specialName: 'Moonlight Pack Howl',
+    specialDesc: 'Unleashes a chilling howl shockwave that freezes nearby enemies & supercharges your speed!',
+    specialCooldown: 5.5,
+    summary: 'Silver-gray forest pack leader built for relentless pursuit and booming howls.',
+    accent: '#7a8a99',
+  },
+  {
+    id: 'tiger',
+    name: 'Bengal Tiger',
+    tag: 'Land Apex Cat',
+    icon: '🐅',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: true,
+    speed: 15.4,
+    jumpForce: 12.6,
+    scale: 1.3,
+    attackName: 'Striped Claw Rend',
+    attackDesc: 'Ferocious leaping slash that sends guards reeling!',
+    attackCooldown: 1.35,
+    specialName: 'Jungle Ambush Dash',
+    specialDesc: 'Tigers love water too! Blazing striped sprint & dive-capable powerhouse!',
+    specialCooldown: 5.0,
+    summary: 'Bold black-striped orange jungle apex cat — swims underwater, leaps tall walls, and strikes hard.',
+    accent: '#eb7a1c',
+  },
+  {
+    id: 'cheetah',
+    name: 'Savanna Cheetah',
+    tag: 'Fastest Animal!',
+    icon: '🐆',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 17.6,
+    jumpForce: 12.2,
+    scale: 1.12,
+    attackName: 'Supersonic Swipe',
+    attackDesc: 'Blur-speed forward lunge that stuns enemies before they can blink!',
+    attackCooldown: 1.15,
+    specialName: 'Mach-Speed Sprint',
+    specialDesc: 'Fastest creature on Earth! Rockets across the 10x world platform at lightning velocity!',
+    specialCooldown: 4.5,
+    summary: 'Spotted golden sprinter with tear-stripe markings and unmatched top speed.',
+    accent: '#e6b84c',
+  },
+  {
+    id: 'bear',
+    name: 'Grizzly Bear',
+    tag: 'Land Heavy Titan',
+    icon: '🐻',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 12.8,
+    jumpForce: 9.8,
+    scale: 1.38,
+    attackName: 'Earth-Crushing Maul',
+    attackDesc: 'Massive heavy paw slam that creates a giant 360° stun shockwave!',
+    attackCooldown: 1.75,
+    specialName: 'Grizzly Rampage',
+    specialDesc: 'Unstoppable charging stampede that bowls over guards, owners & hunters!',
+    specialCooldown: 6.0,
+    summary: 'Towering chocolate-brown mountain grizzly with immense strength and earth-shaking slams.',
+    accent: '#6b4226',
+  },
+  {
+    id: 'polar_bear',
+    name: 'Polar Bear',
+    tag: 'Arctic Swimmer',
+    icon: '🐻‍❄️',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: true,
+    speed: 13.0,
+    jumpForce: 10.0,
+    scale: 1.4,
+    attackName: 'Glacial Paw Smash',
+    attackDesc: 'Icy frost slam that freezes & stuns nearby guards!',
+    attackCooldown: 1.7,
+    specialName: 'Arctic Tide Surge',
+    specialDesc: 'Master of snow & frozen seas! Dives underwater AND burrows into snowbanks!',
+    specialCooldown: 5.5,
+    summary: 'Snow-white Arctic giant — fearless in icy oceans and unstoppable on land.',
+    accent: '#d8ecf7',
+  },
+  {
+    id: 'panda',
+    name: 'Giant Panda',
+    tag: 'Land Tumbler',
+    icon: '🐼',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 12.4,
+    jumpForce: 10.2,
+    scale: 1.24,
+    attackName: 'Bamboo Belly Slam',
+    attackDesc: 'Bouncy heavy slam that sends shockwaves knocking pursuers back!',
+    attackCooldown: 1.5,
+    specialName: 'Rolling Panda Tumble',
+    specialDesc: 'Tucks into a giant rolling black-and-white panda ball that blasts forward!',
+    specialCooldown: 4.8,
+    summary: 'Iconic black-and-white bamboo bear with joyful high-speed somersault rolls.',
+    accent: '#e8edf2',
+  },
+  {
+    id: 'elephant',
+    name: 'African Elephant',
+    tag: 'Colossal Titan',
+    icon: '🐘',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: false,
+    speed: 12.4,
+    jumpForce: 9.0,
+    scale: 1.58,
+    attackName: 'Trunk Quake Stomp',
+    attackDesc: 'Thundering tusk & stomp earthquake that stuns everything in a massive radius!',
+    attackCooldown: 1.85,
+    specialName: 'Ivory Stampede',
+    specialDesc: 'Colossal armored charge + snorkel-trunk swimming through deep water!',
+    specialCooldown: 6.0,
+    summary: 'Towering gray giant with curved ivory tusks, swinging trunk, and mighty earthquakes.',
+    accent: '#7c828a',
+  },
+  {
+    id: 'giraffe',
+    name: 'Savanna Giraffe',
+    tag: 'Tallest Animal',
+    icon: '🦒',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 14.6,
+    jumpForce: 11.4,
+    scale: 1.32,
+    attackName: 'Sky-High Neck Whip',
+    attackDesc: 'Sweeping long-neck swing and heavy hoof stomp with huge reach!',
+    attackCooldown: 1.5,
+    specialName: 'Long-Stride Gallop',
+    specialDesc: 'Covers huge ground across the 10x platform with towering leaping strides!',
+    specialCooldown: 5.0,
+    summary: 'Graceful spotted savanna tower that sees over walls and gallops at highway speed.',
+    accent: '#e0a943',
+  },
+  {
+    id: 'zebra',
+    name: 'Plains Zebra',
+    tag: 'Striped Sprinter',
+    icon: '🦓',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 15.8,
+    jumpForce: 11.8,
+    scale: 1.18,
+    attackName: 'Double Hoof Kick',
+    attackDesc: 'Blistering twin hoof buck that launches guards backward!',
+    attackCooldown: 1.35,
+    specialName: 'Dazzle Stripe Dash',
+    specialDesc: 'Blinding black-and-white optical blur dash that confuses & outruns every guard!',
+    specialCooldown: 4.8,
+    summary: 'High-contrast striped stallion with blazing speed and a wicked rear kick.',
+    accent: '#d9dfe6',
+  },
+  {
+    id: 'kangaroo',
+    name: 'Red Kangaroo',
+    tag: 'Mega Jumper',
+    icon: '🦘',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 14.8,
+    jumpForce: 15.6,
+    scale: 1.18,
+    attackName: 'Outback Boxing Kick',
+    attackDesc: 'Balances on its thick tail to unleash a double kangaroo dropkick!',
+    attackCooldown: 1.35,
+    specialName: 'Mega Outback Bound',
+    specialDesc: 'Launches sky-high over entire houses, streets, and Zoo walls in one giant hop!',
+    specialCooldown: 4.2,
+    summary: 'Muscular rust-red marsupial with a cozy pouch, massive tail, and colossal leaps.',
+    accent: '#c9673c',
+  },
+  {
+    id: 'deer',
+    name: 'Forest Stag',
+    tag: 'Antlered Sprinter',
+    icon: '🦌',
+    canFly: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 15.5,
+    jumpForce: 13.6,
+    scale: 1.2,
+    attackName: 'Antler Ram Charge',
+    attackDesc: 'Lowers its branching crown of antlers to ram and stun pursuers!',
+    attackCooldown: 1.4,
+    specialName: 'Woodland Crown Leap',
+    specialDesc: 'Graceful high-altitude stag vault & forest sprint burst!',
+    specialCooldown: 4.6,
+    summary: 'Regal chestnut woodland stag crowned with tall 3D antlers and effortless agility.',
+    accent: '#9c6239',
+  },
+  {
+    id: 'alligator',
+    name: 'Marsh Alligator',
+    tag: 'Aquatic & Land',
+    icon: '🐊',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: true,
+    speed: 13.2,
+    jumpForce: 8.6,
+    scale: 1.26,
+    attackName: 'Death Roll Snap',
+    attackDesc: 'Snapping armored jaws + spinning tail whip that stuns enemies for extra long!',
+    attackCooldown: 1.45,
+    specialName: 'Swamp Torpedo Rush',
+    specialDesc: 'Armored aquatic ambush! Dives deep underwater, burrows in mud, and rockets forward!',
+    specialCooldown: 5.0,
+    summary: 'Armored emerald-green crocodilian with spiked scutes, fierce jaws, and amphibious speed.',
+    accent: '#3b7542',
+  },
+  {
+    id: 'dolphin',
+    name: 'Bottlenose Dolphin',
+    tag: 'Ocean Acrobat',
+    icon: '🐬',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: false,
+    speed: 15.4,
+    jumpForce: 12.8,
+    scale: 1.18,
+    attackName: 'Sonar Wave Pulse',
+    attackDesc: 'Emits a dazzling 360° echolocation shockwave that disorients guards!',
+    attackCooldown: 1.4,
+    specialName: 'Hydro Breach Leap',
+    specialDesc: 'Master of all 5 Ocean Biomes! Launches out of the waves in an acrobatic turbo arc!',
+    specialCooldown: 4.4,
+    summary: 'Sleek silver-blue marine acrobat with dorsal fin, sonar pulse, and ocean turbo speed.',
+    accent: '#49a6d1',
+  },
+  {
+    id: 'shark',
+    name: 'Great White Shark',
+    tag: 'Ocean Apex Hunter',
+    icon: '🦈',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: false,
+    speed: 16.0,
+    jumpForce: 11.2,
+    scale: 1.35,
+    attackName: 'Jaws Chomp Frenzy',
+    attackDesc: 'Colossal toothy lunge that terrifies & stuns nearby enemies!',
+    attackCooldown: 1.45,
+    specialName: 'Fin Torpedo Rush',
+    specialDesc: 'Blasts through all 5 Ocean Biomes & glides across beaches at apex predator speed!',
+    specialCooldown: 4.8,
+    summary: 'Fearsome slate-gray ocean predator with iconic dorsal fin, gills, and turbo torpedo rush.',
+    accent: '#5d7385',
+  },
+  {
+    id: 'penguin',
+    name: 'Emperor Penguin',
+    tag: 'Aquatic Slider',
+    icon: '🐧',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: false,
+    speed: 13.0,
+    jumpForce: 9.2,
+    scale: 1.0,
+    attackName: 'Tuxedo Flipper Slap',
+    attackDesc: 'Rapid double flipper smack with an icy splash ring!',
+    attackCooldown: 1.3,
+    specialName: 'Ice Belly Rocket',
+    specialDesc: 'Dives deep underwater + slides at rocket speed on its sleek tuxedo belly!',
+    specialCooldown: 4.2,
+    summary: 'Charming Antarctic diver with golden collar, waddling gait, and turbo belly-slides.',
+    accent: '#2c3e50',
+  },
+  {
+    id: 'eagle',
+    name: 'Bald Eagle',
+    tag: 'Giant Flying Bird',
+    icon: '🦅',
+    canFly: true,
+    canDiveUnderwater: false,
+    canBurrow: false,
+    speed: 16.0,
+    jumpForce: 11.4,
+    scale: 1.18,
+    attackName: 'Golden Talon Dive',
+    attackDesc: 'Thunderous aerial talon strike & gust wave that stuns guards below!',
+    attackCooldown: 1.4,
+    specialName: 'Freedom Thermal Soar',
+    specialDesc: 'Hold Space to FLY! Rockets skyward on a golden thermal gust over the 10x map!',
+    specialCooldown: 4.8,
+    summary: 'Majestic white-headed giant eagle with massive wingspan and unmatched sky mastery.',
+    accent: '#d99f26',
+  },
+  {
+    id: 'parrot',
+    name: 'Scarlet Macaw',
+    tag: 'Tropical Flyer',
+    icon: '🦜',
+    canFly: true,
+    canDiveUnderwater: false,
+    canBurrow: false,
+    speed: 15.2,
+    jumpForce: 11.0,
+    scale: 0.92,
+    attackName: 'Rainbow Sonic Squawk',
+    attackDesc: 'Ear-splitting tropical squawk ring that startles & freezes every nearby guard!',
+    attackCooldown: 1.35,
+    specialName: 'Canopy Barrel Roll',
+    specialDesc: 'Hold Space to FLY! Spirals through the air in a vibrant high-speed rainbow dash!',
+    specialCooldown: 4.2,
+    summary: 'Brilliant red, gold, and cobalt tropical parrot with colorful tail plumes and sonic squawks.',
+    accent: '#e63946',
+  },
+  {
+    id: 'turtle',
+    name: 'Giant Sea Turtle',
+    tag: 'Armored Swimmer',
+    icon: '🐢',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: false,
+    speed: 12.6,
+    jumpForce: 8.4,
+    scale: 1.18,
+    attackName: 'Armored Shell Spin',
+    attackDesc: 'Tucks into its emerald hexagonal shell and spins into pursuers like a wrecking ball!',
+    attackCooldown: 1.5,
+    specialName: 'Ocean Current Glide',
+    specialDesc: 'Effortless aquatic swimmer! Rides a glowing ocean current across land and all 5 Ocean Biomes!',
+    specialCooldown: 4.8,
+    summary: 'Ancient armored sea voyager with sculpted emerald shell and wide sweeping flippers.',
+    accent: '#2e8b57',
+  },
 ];
 
-// Most animals (15 of 19!) can Freeze Time (T) — also the ONLY way to escape if Owner (Mom) grabs you!
+// Most animals (33 of 37!) can Freeze Time (T) — also the ONLY way to escape if Owner (Mom) grabs you!
 const NO_FREEZE_TIME_IDS = new Set(['cat', 'dog', 'red_panda', 'rabbit']);
 for (const a of ANIMALS) {
   a.canFreezeTime = !NO_FREEZE_TIME_IDS.has(a.id);
@@ -2016,6 +2376,643 @@ export function buildAnimalModel(id) {
       torso.add(limb.hip);
       parts.legs.push(limb);
     }
+  } else if (id === 'wolf') {
+    parts.style = 'quadruped';
+    parts.baseHeight = 0.72;
+    const fur = makeFurMat({ id: 'wolf', baseColor: '#7c858e', undercoatColor: '#4c535b', highlightColor: '#b8c0c8', pattern: 'sleek', seed: 101 }, 0.88);
+    const saddle = makeSimpleMat(0x3a4047, 0.9);
+    const cream = makeSimpleMat(0xdbe0e5, 0.85);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(0.28, 0.92, fur);
+    body.rotation.x = Math.PI / 2;
+    torso.add(body);
+    const backSaddle = makeSphereMesh(0.26, saddle, 0.95, 0.72, 1.65);
+    backSaddle.position.set(0, 0.08, -0.05);
+    torso.add(backSaddle);
+    const chest = makeSphereMesh(0.24, cream, 0.9, 0.85, 1.1);
+    chest.position.set(0, -0.06, 0.34);
+    torso.add(chest);
+    const head = new THREE.Group();
+    head.position.set(0, 0.24, 0.62);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.21, fur, 1.0, 0.95, 1.12));
+    const snout = makeCapsuleMesh(0.085, 0.24, cream);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, -0.04, 0.24);
+    head.add(snout);
+    const nose = makeSphereMesh(0.045, noseMat, 1.2, 0.9, 0.9);
+    nose.position.set(0, -0.01, 0.39);
+    head.add(nose);
+    addRealisticEyes(head, { x: 0.11, y: 0.06, z: 0.16, radius: 0.044, iris: '#e8b638' });
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 8), fur);
+      ear.position.set(s * 0.13, 0.23, -0.02);
+      ear.rotation.z = -s * 0.12;
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+    const tail = makeSegmentedTail(4, 0.11, 0.04, 0.18, saddle);
+    tail.root.position.set(0, 0.04, -0.56);
+    torso.add(tail.root);
+    parts.tail = tail;
+    for (const [lx, ly, lz] of [[-0.18, -0.14, 0.36], [0.18, -0.14, 0.36], [-0.19, -0.14, -0.36], [0.19, -0.14, -0.36]]) {
+      const limb = makeArticulatedLimb(0.28, 0.28, 0.078, 0.056, fur, cream);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'tiger' || id === 'cheetah') {
+    const isTiger = id === 'tiger';
+    parts.style = 'quadruped';
+    parts.baseHeight = isTiger ? 0.74 : 0.78;
+    const fur = makeFurMat(
+      {
+        id,
+        baseColor: isTiger ? '#e6781e' : '#e8be5a',
+        undercoatColor: isTiger ? '#b8500b' : '#b88b32',
+        highlightColor: isTiger ? '#ff9f45' : '#f7d883',
+        pattern: isTiger ? 'striped' : 'spotted',
+        seed: isTiger ? 102 : 103,
+      },
+      0.84
+    );
+    const bellyMat = makeSimpleMat(0xf5ead6, 0.88);
+    const stripeMat = makeSimpleMat(0x171412, 0.85);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(isTiger ? 0.3 : 0.23, isTiger ? 1.02 : 0.98, fur);
+    body.rotation.x = Math.PI / 2;
+    torso.add(body);
+    const belly = makeSphereMesh(isTiger ? 0.26 : 0.2, bellyMat, 0.9, 0.65, 1.8);
+    belly.position.set(0, -0.12, 0);
+    torso.add(belly);
+    if (isTiger) {
+      for (const sz of [-0.36, -0.12, 0.14, 0.36]) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.032, 6, 14), stripeMat);
+        band.position.set(0, 0.02, sz);
+        torso.add(band);
+      }
+    }
+    const head = new THREE.Group();
+    head.position.set(0, 0.22, 0.66);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(isTiger ? 0.24 : 0.18, fur, 1.08, 0.95, 1.05));
+    const muzzle = makeSphereMesh(isTiger ? 0.13 : 0.1, bellyMat, 1.1, 0.82, 1.0);
+    muzzle.position.set(0, -0.05, 0.19);
+    head.add(muzzle);
+    const nose = makeSphereMesh(0.048, pinkNoseMat, 1.2, 0.8, 0.8);
+    nose.position.set(0, -0.01, 0.29);
+    head.add(nose);
+    addRealisticEyes(head, { x: 0.11, y: 0.06, z: 0.17, radius: 0.045, iris: '#e8b030', slit: true });
+    addWhiskers(head, { x: 0.1, y: -0.04, z: 0.22, len: 0.24 });
+    for (const s of [-1, 1]) {
+      const ear = makeSphereMesh(0.068, fur, 0.9, 1.0, 0.45);
+      ear.position.set(s * 0.16, 0.19, -0.03);
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+    const tail = makeSegmentedTail(5, 0.075, 0.038, 0.2, fur);
+    tail.root.position.set(0, 0.04, -0.58);
+    torso.add(tail.root);
+    parts.tail = tail;
+    const legUpper = isTiger ? 0.29 : 0.34;
+    const legLower = isTiger ? 0.28 : 0.33;
+    for (const [lx, ly, lz] of [[-0.2, -0.14, 0.38], [0.2, -0.14, 0.38], [-0.21, -0.14, -0.38], [0.21, -0.14, -0.38]]) {
+      const limb = makeArticulatedLimb(legUpper, legLower, isTiger ? 0.095 : 0.068, isTiger ? 0.07 : 0.048, fur, bellyMat);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'bear' || id === 'polar_bear' || id === 'panda') {
+    parts.style = 'quadruped';
+    parts.baseHeight = id === 'panda' ? 0.68 : 0.78;
+    const isPolar = id === 'polar_bear';
+    const isPanda = id === 'panda';
+    const bodyCol = isPolar ? '#eef4f8' : isPanda ? '#f4f6f8' : '#5e3c23';
+    const fur = makeFurMat({ id, baseColor: bodyCol, undercoatColor: isPolar ? '#cfdbe6' : isPanda ? '#d8dfe6' : '#3a2313', highlightColor: isPolar ? '#ffffff' : isPanda ? '#ffffff' : '#7d5334', pattern: 'sleek', seed: 105 }, 0.9);
+    const blackMat = makeSimpleMat(0x18181b, 0.88);
+    const snoutMat = isPanda ? fur : makeSimpleMat(isPolar ? 0xdfe7ed : 0x855c3c, 0.82);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeSphereMesh(0.42, fur, 1.0, 0.94, 1.38);
+    torso.add(body);
+    if (isPanda) {
+      const band = makeCapsuleMesh(0.41, 0.24, blackMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, 0.01, 0.24);
+      torso.add(band);
+    } else {
+      const hump = makeSphereMesh(0.32, fur, 1.05, 0.85, 0.95);
+      hump.position.set(0, 0.19, 0.28);
+      torso.add(hump);
+    }
+    const head = new THREE.Group();
+    head.position.set(0, 0.24, 0.62);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.27, fur, 1.06, 0.98, 1.04));
+    const muzzle = makeSphereMesh(0.14, snoutMat, 1.05, 0.82, 1.15);
+    muzzle.position.set(0, -0.05, 0.24);
+    head.add(muzzle);
+    const nose = makeSphereMesh(0.058, noseMat, 1.2, 0.85, 0.85);
+    nose.position.set(0, -0.01, 0.37);
+    head.add(nose);
+    if (isPanda) {
+      for (const s of [-1, 1]) {
+        const patch = makeSphereMesh(0.088, blackMat, 1.05, 0.82, 0.45);
+        patch.position.set(s * 0.125, 0.06, 0.21);
+        patch.rotation.z = s * 0.28;
+        head.add(patch);
+      }
+    }
+    addRealisticEyes(head, { x: 0.125, y: 0.06, z: 0.23, radius: 0.045, iris: '#2a1d14' });
+    for (const s of [-1, 1]) {
+      const ear = makeSphereMesh(0.085, isPanda ? blackMat : fur, 1.0, 1.0, 0.45);
+      ear.position.set(s * 0.2, 0.22, -0.02);
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+    const stubTail = makeSphereMesh(0.11, isPanda ? blackMat : fur);
+    stubTail.position.set(0, 0.04, -0.56);
+    torso.add(stubTail);
+    const limbMat = isPanda ? blackMat : fur;
+    const pawMat = makeSimpleMat(0x1f1916, 0.82);
+    for (const [lx, ly, lz] of [[-0.27, -0.18, 0.34], [0.27, -0.18, 0.34], [-0.28, -0.18, -0.34], [0.28, -0.18, -0.34]]) {
+      const limb = makeArticulatedLimb(0.28, 0.26, 0.12, 0.095, limbMat, pawMat, [1.25, 0.65, 1.4]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'elephant') {
+    parts.style = 'quadruped';
+    parts.baseHeight = 0.96;
+    const skin = makeFurMat({ id: 'elephant', baseColor: '#767b82', undercoatColor: '#555a60', highlightColor: '#989ea6', pattern: 'sleek', seed: 108 }, 0.94);
+    const ivory = makeSimpleMat(0xf7f2e4, 0.28, 0.08);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeSphereMesh(0.52, skin, 0.98, 0.96, 1.32);
+    torso.add(body);
+    const head = new THREE.Group();
+    head.position.set(0, 0.26, 0.66);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.36, skin, 1.0, 1.05, 1.0));
+    addRealisticEyes(head, { x: 0.22, y: 0.08, z: 0.24, radius: 0.048, iris: '#3a2b1c' });
+    // Huge flapping elephant ears
+    for (const s of [-1, 1]) {
+      const ear = makeSphereMesh(0.34, skin, 0.14, 1.08, 0.92);
+      ear.position.set(s * 0.38, 0.06, -0.06);
+      ear.rotation.y = s * 0.42;
+      head.add(ear);
+      parts.ears.push(ear);
+      // Curved Ivory Tusks!
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.56, 10), ivory);
+      tusk.rotation.x = Math.PI / 2 - 0.32;
+      tusk.rotation.z = -s * 0.16;
+      tusk.position.set(s * 0.14, -0.14, 0.42);
+      head.add(tusk);
+    }
+    // Sculpted Elephant Trunk!
+    const trunk = new THREE.Group();
+    trunk.position.set(0, -0.06, 0.32);
+    let tp = trunk;
+    for (let i = 0; i < 4; i++) {
+      const seg = makeCapsuleMesh(0.11 - i * 0.018, 0.2, skin);
+      seg.position.set(0, -0.11, 0.04);
+      seg.rotation.x = 0.18 - i * 0.12;
+      tp.add(seg);
+      const next = new THREE.Group();
+      next.position.set(0, -0.19, 0.05);
+      tp.add(next);
+      tp = next;
+    }
+    head.add(trunk);
+    const tail = makeSegmentedTail(3, 0.04, 0.02, 0.2, skin);
+    tail.root.position.set(0, 0.0, -0.66);
+    torso.add(tail.root);
+    parts.tail = tail;
+    for (const [lx, ly, lz] of [[-0.3, -0.24, 0.38], [0.3, -0.24, 0.38], [-0.32, -0.24, -0.38], [0.32, -0.24, -0.38]]) {
+      const limb = makeArticulatedLimb(0.36, 0.32, 0.15, 0.13, skin, ivory, [1.05, 0.6, 1.05]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'giraffe') {
+    parts.style = 'quadruped';
+    parts.baseHeight = 0.96;
+    const fur = makeFurMat({ id: 'giraffe', baseColor: '#e6b24c', undercoatColor: '#7a451a', highlightColor: '#f5d284', pattern: 'spotted', seed: 109 }, 0.85);
+    const hornMat = makeSimpleMat(0x6e3d19, 0.8);
+    const hoofMat = makeSimpleMat(0x26201c, 0.7);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(0.28, 0.88, fur);
+    body.rotation.x = Math.PI / 2 - 0.14;
+    torso.add(body);
+    // Iconic towering giraffe neck!
+    const neck = makeCapsuleMesh(0.125, 1.25, fur);
+    neck.position.set(0, 0.72, 0.52);
+    neck.rotation.x = 0.18;
+    torso.add(neck);
+    const head = new THREE.Group();
+    head.position.set(0, 1.42, 0.68);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.16, fur, 0.92, 0.9, 1.35));
+    const snout = makeSphereMesh(0.095, makeSimpleMat(0xc4955c, 0.85), 0.9, 0.75, 1.3);
+    snout.position.set(0, -0.04, 0.22);
+    head.add(snout);
+    addRealisticEyes(head, { x: 0.11, y: 0.05, z: 0.12, radius: 0.042, iris: '#382515' });
+    for (const s of [-1, 1]) {
+      const ossicone = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.18, 6), hornMat);
+      ossicone.position.set(s * 0.06, 0.18, -0.02);
+      head.add(ossicone);
+      const ear = makeSphereMesh(0.06, fur, 1.4, 0.5, 0.5);
+      ear.position.set(s * 0.16, 0.08, -0.08);
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+    const tail = makeSegmentedTail(3, 0.038, 0.022, 0.2, hornMat);
+    tail.root.position.set(0, -0.04, -0.52);
+    torso.add(tail.root);
+    parts.tail = tail;
+    for (const [lx, ly, lz] of [[-0.2, -0.16, 0.34], [0.2, -0.16, 0.34], [-0.2, -0.22, -0.34], [0.2, -0.22, -0.34]]) {
+      const limb = makeArticulatedLimb(0.42, 0.4, 0.072, 0.052, fur, hoofMat, [1.0, 0.8, 1.1]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'zebra' || id === 'deer') {
+    const isZebra = id === 'zebra';
+    parts.style = 'quadruped';
+    parts.baseHeight = 0.82;
+    const fur = makeFurMat(
+      {
+        id,
+        baseColor: isZebra ? '#f2f4f7' : '#9c6438',
+        undercoatColor: isZebra ? '#1a1c20' : '#6e4221',
+        highlightColor: isZebra ? '#ffffff' : '#c28955',
+        pattern: isZebra ? 'striped' : 'sleek',
+        seed: isZebra ? 110 : 111,
+      },
+      0.84
+    );
+    const darkMat = makeSimpleMat(0x1b1c20, 0.82);
+    const creamMat = makeSimpleMat(0xf0e4d0, 0.85);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(0.27, 0.96, fur);
+    body.rotation.x = Math.PI / 2;
+    torso.add(body);
+    if (isZebra) {
+      for (const sz of [-0.36, -0.16, 0.04, 0.24, 0.42]) {
+        const st = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.032, 6, 14), darkMat);
+        st.position.set(0, 0, sz);
+        torso.add(st);
+      }
+    }
+    const neck = makeCapsuleMesh(0.14, 0.44, fur);
+    neck.position.set(0, 0.26, 0.54);
+    neck.rotation.x = 0.35;
+    torso.add(neck);
+    if (isZebra) {
+      const mane = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.14), darkMat);
+      mane.position.set(0, 0.32, 0.45);
+      mane.rotation.x = 0.35;
+      torso.add(mane);
+    }
+    const head = new THREE.Group();
+    head.position.set(0, 0.52, 0.72);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.16, fur, 0.9, 0.92, 1.38));
+    const muzzle = makeSphereMesh(0.095, isZebra ? darkMat : creamMat, 0.92, 0.8, 1.25);
+    muzzle.position.set(0, -0.05, 0.24);
+    head.add(muzzle);
+    addRealisticEyes(head, { x: 0.11, y: 0.05, z: 0.12, radius: 0.04, iris: '#3a2414' });
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 7), fur);
+      ear.position.set(s * 0.11, 0.18, -0.04);
+      ear.rotation.z = -s * 0.22;
+      head.add(ear);
+      parts.ears.push(ear);
+      if (!isZebra) {
+        // Branching 3D Stag Antlers!
+        const antMat = makeSimpleMat(0xd9ccb4, 0.65);
+        const mainBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.58, 7), antMat);
+        mainBeam.position.set(s * 0.18, 0.36, -0.02);
+        mainBeam.rotation.z = -s * 0.45;
+        mainBeam.rotation.x = -0.15;
+        head.add(mainBeam);
+        const tine1 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.24, 6), antMat);
+        tine1.position.set(s * 0.22, 0.42, 0.08);
+        tine1.rotation.x = 0.55;
+        const tine2 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.24, 6), antMat);
+        tine2.position.set(s * 0.32, 0.56, 0.02);
+        tine2.rotation.z = -s * 0.12;
+        head.add(tine1, tine2);
+      }
+    }
+    const tail = makeSegmentedTail(3, 0.055, 0.03, 0.16, isZebra ? darkMat : creamMat);
+    tail.root.position.set(0, 0.06, -0.54);
+    torso.add(tail.root);
+    parts.tail = tail;
+    for (const [lx, ly, lz] of [[-0.19, -0.16, 0.38], [0.19, -0.16, 0.38], [-0.19, -0.16, -0.38], [0.19, -0.16, -0.38]]) {
+      const limb = makeArticulatedLimb(0.34, 0.34, 0.072, 0.048, fur, darkMat);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'kangaroo') {
+    parts.style = 'rabbit';
+    parts.baseHeight = 0.72;
+    const fur = makeFurMat({ id: 'kangaroo', baseColor: '#c46438', undercoatColor: '#8c3f1d', highlightColor: '#e38a5b', pattern: 'sleek', seed: 112 }, 0.88);
+    const belly = makeSimpleMat(0xf0dec4, 0.88);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(0.28, 0.68, fur);
+    body.rotation.x = 0.38;
+    torso.add(body);
+    const pouch = makeSphereMesh(0.22, belly, 0.9, 1.0, 0.75);
+    pouch.position.set(0, -0.05, 0.22);
+    torso.add(pouch);
+    const head = new THREE.Group();
+    head.position.set(0, 0.56, 0.34);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.16, fur, 0.92, 0.92, 1.25));
+    const snout = makeSphereMesh(0.085, belly, 0.9, 0.8, 1.2);
+    snout.position.set(0, -0.04, 0.2);
+    head.add(snout);
+    head.add(makeSphereMesh(0.04, noseMat).translateZ(0.3));
+    addRealisticEyes(head, { x: 0.1, y: 0.05, z: 0.12, radius: 0.042, iris: '#3a2212' });
+    for (const s of [-1, 1]) {
+      const ear = makeCapsuleMesh(0.045, 0.22, fur);
+      ear.position.set(s * 0.1, 0.22, -0.04);
+      ear.rotation.z = -s * 0.2;
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+    // Muscular balancing kangaroo tail!
+    const tail = makeSegmentedTail(4, 0.14, 0.055, 0.26, fur);
+    tail.root.position.set(0, -0.22, -0.32);
+    tail.root.rotation.x = -0.22;
+    torso.add(tail.root);
+    parts.tail = tail;
+    // Small boxing forelimbs + huge springy hind legs
+    for (const s of [-1, 1]) {
+      const arm = makeArticulatedLimb(0.16, 0.14, 0.05, 0.04, fur, belly);
+      arm.hip.position.set(s * 0.2, 0.22, 0.24);
+      arm.hip.rotation.x = -0.75;
+      torso.add(arm.hip);
+      parts.legs.push(arm);
+    }
+    for (const s of [-1, 1]) {
+      const leg = makeArticulatedLimb(0.3, 0.34, 0.11, 0.075, fur, belly, [1.1, 0.55, 2.3]);
+      leg.hip.position.set(s * 0.22, -0.18, -0.06);
+      torso.add(leg.hip);
+      parts.legs.push(leg);
+    }
+  } else if (id === 'alligator') {
+    parts.style = 'otter';
+    parts.baseHeight = 0.34;
+    const scaleMat = makeFurMat({ id: 'alligator', baseColor: '#366638', undercoatColor: '#1d3b21', highlightColor: '#568c52', pattern: 'spotted', seed: 113 }, 0.62, 0.22);
+    const bellyMat = makeSimpleMat(0xc7c293, 0.78);
+    const scuteMat = makeSimpleMat(0x214224, 0.65);
+    const toothMat = makeSimpleMat(0xfafaf2, 0.3);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(0.28, 1.08, scaleMat);
+    body.rotation.x = Math.PI / 2;
+    body.scale.set(1.18, 1.0, 0.68);
+    torso.add(body);
+    const belly = makeSphereMesh(0.26, bellyMat, 1.05, 0.45, 2.1);
+    belly.position.set(0, -0.12, 0);
+    torso.add(belly);
+    for (let z = -0.5; z <= 0.45; z += 0.18) {
+      for (const s of [-0.1, 0.1]) {
+        const scute = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 5), scuteMat);
+        scute.position.set(s, 0.2, z);
+        torso.add(scute);
+      }
+    }
+    const head = new THREE.Group();
+    head.position.set(0, 0.04, 0.74);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.2, scaleMat, 1.15, 0.68, 1.1));
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.54), scaleMat);
+    snout.position.set(0, -0.02, 0.34);
+    head.add(snout);
+    for (let t = 0; t < 4; t++) {
+      for (const s of [-0.13, 0.13]) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 5), toothMat);
+        tooth.rotation.x = Math.PI;
+        tooth.position.set(s, -0.09, 0.18 + t * 0.11);
+        head.add(tooth);
+      }
+    }
+    addRealisticEyes(head, { x: 0.13, y: 0.11, z: 0.06, radius: 0.046, iris: '#e8c430', slit: true });
+    const tail = makeSegmentedTail(5, 0.18, 0.04, 0.26, scaleMat);
+    tail.root.position.set(0, -0.02, -0.66);
+    torso.add(tail.root);
+    parts.tail = tail;
+    for (const [lx, ly, lz] of [[-0.32, -0.08, 0.38], [0.32, -0.08, 0.38], [-0.34, -0.08, -0.36], [0.34, -0.08, -0.36]]) {
+      const limb = makeArticulatedLimb(0.14, 0.13, 0.082, 0.06, scaleMat, scuteMat, [1.4, 0.45, 1.5]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+  } else if (id === 'dolphin' || id === 'shark') {
+    const isShark = id === 'shark';
+    parts.style = 'seal';
+    parts.baseHeight = 0.46;
+    const topMat = new THREE.MeshPhysicalMaterial({
+      color: isShark ? 0x5c6e7d : 0x4c9ec4,
+      roughness: 0.24,
+      metalness: 0.08,
+      clearcoat: 0.65,
+    });
+    const bellyMat = makeSimpleMat(isShark ? 0xeaf0f5 : 0xcce8f5, 0.45);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeCapsuleMesh(isShark ? 0.34 : 0.28, isShark ? 1.24 : 1.08, topMat);
+    body.rotation.x = Math.PI / 2;
+    body.scale.set(0.95, 1.0, 0.95);
+    torso.add(body);
+    const belly = makeSphereMesh(isShark ? 0.31 : 0.25, bellyMat, 0.88, 0.68, 1.95);
+    belly.position.set(0, -0.12, 0.05);
+    torso.add(belly);
+    // Iconic Dorsal Fin!
+    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(isShark ? 0.22 : 0.15, isShark ? 0.56 : 0.36, 5), topMat);
+    dorsal.scale.set(0.28, 1, 1.2);
+    dorsal.position.set(0, isShark ? 0.46 : 0.36, 0.02);
+    dorsal.rotation.x = -0.35;
+    torso.add(dorsal);
+    const head = new THREE.Group();
+    head.position.set(0, 0.02, 0.72);
+    torso.add(head);
+    parts.head = head;
+    if (isShark) {
+      const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.56, 12), topMat);
+      noseCone.rotation.x = Math.PI / 2;
+      noseCone.position.set(0, 0.02, 0.14);
+      head.add(noseCone);
+      const jaw = makeSphereMesh(0.2, makeSimpleMat(0xf5f5f5, 0.3), 0.95, 0.45, 0.9);
+      jaw.position.set(0, -0.12, 0.08);
+      head.add(jaw);
+      addRealisticEyes(head, { x: 0.2, y: 0.04, z: 0.05, radius: 0.045, iris: '#111111' });
+    } else {
+      head.add(makeSphereMesh(0.24, topMat, 0.95, 0.95, 1.1));
+      const beak = makeCapsuleMesh(0.065, 0.26, topMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, -0.06, 0.26);
+      head.add(beak);
+      addRealisticEyes(head, { x: 0.19, y: 0.02, z: 0.08, radius: 0.042, iris: '#1b2630' });
+    }
+    for (const s of [-1, 1]) {
+      const fin = makeSphereMesh(isShark ? 0.28 : 0.22, topMat, 1.4, 0.18, 0.65);
+      fin.position.set(s * 0.38, -0.1, 0.16);
+      fin.rotation.y = -s * 0.32;
+      torso.add(fin);
+      parts.flippers.push(fin);
+    }
+    const tail = makeSegmentedTail(3, 0.17, 0.07, 0.26, topMat);
+    tail.root.position.set(0, 0, -0.66);
+    const fluke = makeSphereMesh(0.32, topMat, isShark ? 0.2 : 1.55, isShark ? 1.45 : 0.16, 0.65);
+    fluke.position.set(0, 0, -0.65);
+    tail.root.add(fluke);
+    torso.add(tail.root);
+    parts.tail = tail;
+  } else if (id === 'penguin') {
+    parts.style = 'seal';
+    parts.baseHeight = 0.56;
+    const blackMat = makeSimpleMat(0x1b222c, 0.45);
+    const whiteMat = makeSimpleMat(0xf5f8fa, 0.65);
+    const goldMat = makeSimpleMat(0xf5b82e, 0.5);
+    const orangeMat = makeSimpleMat(0xe87a24, 0.55);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeSphereMesh(0.32, blackMat, 0.96, 1.42, 0.92);
+    torso.add(body);
+    const belly = makeSphereMesh(0.28, whiteMat, 0.88, 1.3, 0.65);
+    belly.position.set(0, -0.04, 0.14);
+    torso.add(belly);
+    const collar = makeSphereMesh(0.22, goldMat, 1.0, 0.55, 0.85);
+    collar.position.set(0, 0.32, 0.08);
+    torso.add(collar);
+    const head = new THREE.Group();
+    head.position.set(0, 0.48, 0.04);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.2, blackMat, 0.98, 0.96, 1.02));
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 8), orangeMat);
+    beak.rotation.x = Math.PI / 2 + 0.12;
+    beak.position.set(0, -0.02, 0.24);
+    head.add(beak);
+    addRealisticEyes(head, { x: 0.12, y: 0.05, z: 0.14, radius: 0.038, iris: '#2a1d14' });
+    for (const s of [-1, 1]) {
+      const wing = makeSphereMesh(0.22, blackMat, 0.24, 1.45, 0.58);
+      wing.position.set(s * 0.32, 0.02, 0.02);
+      wing.rotation.z = -s * 0.25;
+      torso.add(wing);
+      parts.flippers.push(wing);
+      const foot = makeSphereMesh(0.11, orangeMat, 1.0, 0.32, 1.45);
+      foot.position.set(s * 0.14, -0.45, 0.08);
+      torso.add(foot);
+    }
+  } else if (id === 'eagle' || id === 'parrot') {
+    const isEagle = id === 'eagle';
+    parts.style = 'bird';
+    parts.baseHeight = isEagle ? 0.68 : 0.55;
+    const bodyMat = makeSimpleMat(isEagle ? 0x422c1b : 0xe02828, 0.78);
+    const headMat = makeSimpleMat(isEagle ? 0xf7f7f5 : 0xe62e2e, 0.76);
+    const wing2Mat = makeSimpleMat(isEagle ? 0x2a1b10 : 0x1d5fd6, 0.72);
+    const accentMat = makeSimpleMat(isEagle ? 0xf2ba24 : 0xffd22b, 0.45);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    const body = makeSphereMesh(isEagle ? 0.28 : 0.22, bodyMat, 0.92, 0.9, 1.48);
+    torso.add(body);
+    const head = new THREE.Group();
+    head.position.set(0, 0.24, 0.38);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(isEagle ? 0.18 : 0.15, headMat));
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(isEagle ? 0.075 : 0.07, isEagle ? 0.24 : 0.2, 8), isEagle ? accentMat : makeSimpleMat(0x262626, 0.4));
+    beak.rotation.x = Math.PI / 2 + 0.32;
+    beak.position.set(0, -0.02, 0.2);
+    head.add(beak);
+    addRealisticEyes(head, { x: 0.11, y: 0.05, z: 0.1, radius: 0.04, iris: isEagle ? '#f0c420' : '#1c1c1c' });
+    // Articulated Flapping Bird Wings
+    for (const side of [-1, 1]) {
+      const wRoot = new THREE.Group();
+      wRoot.position.set(side * 0.22, 0.08, 0.04);
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(isEagle ? 0.75 : 0.54, 0.06, isEagle ? 0.42 : 0.3), isEagle ? bodyMat : accentMat);
+      inner.position.x = side * (isEagle ? 0.36 : 0.26);
+      wRoot.add(inner);
+      const outer = new THREE.Group();
+      outer.position.x = side * (isEagle ? 0.72 : 0.5);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(isEagle ? 0.68 : 0.46, 0.05, isEagle ? 0.34 : 0.24), wing2Mat);
+      tip.position.x = side * (isEagle ? 0.32 : 0.22);
+      outer.add(tip);
+      wRoot.add(outer);
+      torso.add(wRoot);
+      parts.wings.push({ root: wRoot, outer, side });
+    }
+    const tailFan = new THREE.Mesh(new THREE.BoxGeometry(isEagle ? 0.36 : 0.22, 0.05, isEagle ? 0.52 : 0.72), isEagle ? headMat : wing2Mat);
+    tailFan.position.set(0, -0.04, -0.58);
+    torso.add(tailFan);
+    for (const s of [-1, 1]) {
+      const leg = makeArticulatedLimb(0.16, 0.16, 0.042, 0.03, accentMat, accentMat, [1.2, 0.4, 1.5]);
+      leg.hip.position.set(s * 0.12, -0.2, -0.02);
+      torso.add(leg.hip);
+      parts.legs.push(leg);
+    }
+  } else if (id === 'turtle') {
+    parts.style = 'seal';
+    parts.baseHeight = 0.4;
+    const shellMat = makeFurMat({ id: 'turtle_shell', baseColor: '#2a6b43', undercoatColor: '#163d25', highlightColor: '#56a36b', pattern: 'spotted', seed: 118 }, 0.55, 0.28);
+    const skinMat = makeSimpleMat(0x528f5c, 0.72);
+    const bellyMat = makeSimpleMat(0xd9cc9c, 0.78);
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+    // Domed Armored Turtle Carapace
+    const shell = makeSphereMesh(0.46, shellMat, 1.08, 0.58, 1.28);
+    shell.position.y = 0.08;
+    torso.add(shell);
+    const plastron = makeSphereMesh(0.42, bellyMat, 1.0, 0.28, 1.18);
+    plastron.position.y = -0.06;
+    torso.add(plastron);
+    const head = new THREE.Group();
+    head.position.set(0, 0.02, 0.64);
+    torso.add(head);
+    parts.head = head;
+    head.add(makeSphereMesh(0.16, skinMat, 0.95, 0.85, 1.25));
+    addRealisticEyes(head, { x: 0.11, y: 0.05, z: 0.1, radius: 0.04, iris: '#241a10' });
+    for (const s of [-1, 1]) {
+      const fFlipper = makeSphereMesh(0.28, skinMat, 1.55, 0.18, 0.62);
+      fFlipper.position.set(s * 0.48, -0.04, 0.24);
+      fFlipper.rotation.y = -s * 0.35;
+      torso.add(fFlipper);
+      parts.flippers.push(fFlipper);
+      const bFlipper = makeSphereMesh(0.18, skinMat, 1.0, 0.16, 0.72);
+      bFlipper.position.set(s * 0.32, -0.06, -0.44);
+      torso.add(bFlipper);
+    }
   }
 
   // Cosmic Hamster glowing flight halo ring (only visible when airborne!)
@@ -2122,14 +3119,14 @@ export function animateAnimal(rig, {
 
   // Special ability overrides
   if (specialTimer > 0) {
-    if (animalId === 'hamster' || animalId === 'hedgehog') {
+    if (animalId === 'hamster' || animalId === 'hedgehog' || animalId === 'panda') {
       bodyPivot.rotation.x = time * 19;
       bodyPivot.position.y = baseHeight + Math.abs(Math.sin(time * 19)) * 0.14;
       return;
     }
-    if (animalId === 'seal') {
+    if (animalId === 'seal' || animalId === 'penguin') {
       bodyPivot.position.y = baseHeight * 0.65;
-      bodyPivot.rotation.x = 0.08;
+      bodyPivot.rotation.x = animalId === 'penguin' ? Math.PI / 2 - 0.15 : 0.08;
       if (head) head.rotation.x = -0.25;
       flippers.forEach((f, i) => {
         f.rotation.y = (i === 0 ? 1 : -1) * 0.55;
@@ -2154,16 +3151,16 @@ export function animateAnimal(rig, {
   // Attack pose animations
   if (attackTimer > 0) {
     const t = Math.sin((attackTimer / 0.45) * Math.PI);
-    if (animalId === 'otter') {
+    if (animalId === 'otter' || animalId === 'turtle' || animalId === 'alligator') {
       bodyPivot.rotation.y = (1 - attackTimer / 0.45) * Math.PI * 2;
-    } else if (animalId === 'red_panda') {
+    } else if (animalId === 'red_panda' || animalId === 'bear' || animalId === 'polar_bear') {
       bodyPivot.rotation.x = -0.82 * t;
       bodyPivot.position.y = baseHeight + 0.25 * t;
       if (legs[0] && legs[1]) {
         legs[0].hip.rotation.x = -1.2 * t + Math.sin(time * 32) * 0.5;
         legs[1].hip.rotation.x = -1.2 * t - Math.sin(time * 32) * 0.5;
       }
-    } else if (animalId === 'seal') {
+    } else if (animalId === 'seal' || animalId === 'panda') {
       bodyPivot.position.y = baseHeight + 0.35 * t;
       bodyPivot.rotation.z = Math.sin(attackTimer * 24) * 0.45;
     } else if (animalId === 'hamster') {
@@ -2172,7 +3169,7 @@ export function animateAnimal(rig, {
       bodyPivot.position.y = baseHeight + 0.25 * t;
       bodyPivot.position.z = 0.48 * t;
       if (head) head.rotation.x = -0.28 * t;
-    } else if (animalId === 'dragon' || animalId === 'lion') {
+    } else if (animalId === 'dragon' || animalId === 'lion' || animalId === 'wolf' || animalId === 'elephant') {
       if (head) head.rotation.x = -0.35 * t;
       bodyPivot.position.y = baseHeight + 0.16 * t;
     } else {
@@ -2206,7 +3203,7 @@ export function animateAnimal(rig, {
     return;
   }
 
-  // Underwater swimming for Otter & Seal
+  // Underwater swimming for Otter, Seal, Alligator, Dolphin, Shark, Penguin, Turtle
   if (isUnderwater && (style === 'otter' || style === 'seal')) {
     bodyPivot.rotation.x = Math.sin(time * 6.5) * 0.14;
     bodyPivot.rotation.y += Math.sin(time * 5.2) * 0.12;
@@ -2312,10 +3309,10 @@ export function animateAnimal(rig, {
 
   if (style === 'seal') {
     if (moving) {
-      // Authentic seal galumphing / inchworm undulation
       const g = Math.sin(time * 9.5);
       bodyPivot.position.y = baseHeight + Math.max(0, g) * 0.16;
-      bodyPivot.rotation.x = Math.cos(time * 9.5) * 0.18;
+      bodyPivot.rotation.x = animalId === 'penguin' ? 0 : Math.cos(time * 9.5) * 0.18;
+      if (animalId === 'penguin') bodyPivot.rotation.z = Math.sin(time * 10) * 0.18;
       flippers.forEach((f, idx) => {
         f.rotation.z = (idx === 0 ? 1 : -1) * (0.2 + g * 0.35);
         f.rotation.y = (idx === 0 ? -1 : 1) * (0.25 + Math.cos(time * 9.5) * 0.3);

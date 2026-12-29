@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createEnvTexture } from './textures.js';
 
-// 10x bigger world area (1,300 x 1,300 vs previous 410 x 410)!
-export const WORLD_RADIUS = 650;
+// 10x bigger world platform area (4,100 x 4,100 = 10x larger than 1,300 x 1,300)!
+export const WORLD_RADIUS = 2050;
 export const WATER_LEVEL = -0.35;
 
 /**
@@ -189,8 +189,8 @@ export function createWorld(scene, skyScene = scene) {
   const animatedTokens = [];
   const burrowMounds = [];
 
-  // 1. SKY DOME + ATMOSPHERE (Scaled for 10x bigger 1,300 x 1,300 world!)
-  const skyGeo = new THREE.SphereGeometry(1150, 32, 20);
+  // 1. SKY DOME + ATMOSPHERE (Scaled for 10x bigger 4,100 x 4,100 world platform!)
+  const skyGeo = new THREE.SphereGeometry(2800, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -228,24 +228,24 @@ export function createWorld(scene, skyScene = scene) {
   const cloudGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
   const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 64; i++) {
     const cg = new THREE.Group();
-    const angle = (i / 42) * Math.PI * 2;
-    const dist = 70 + (i % 7) * 85;
-    cg.position.set(Math.cos(angle) * dist, 72 + (i % 4) * 14, Math.sin(angle) * dist);
+    const angle = (i / 64) * Math.PI * 2;
+    const dist = 90 + (i % 10) * 195;
+    cg.position.set(Math.cos(angle) * dist, 85 + (i % 4) * 18, Math.sin(angle) * dist);
     for (let p = 0; p < 4; p++) {
       const puff = new THREE.Mesh(cloudGeo, cloudMat);
-      puff.position.set((p - 1.5) * 6.5, (p % 2) * 1.8, (p % 3 - 1) * 3.0);
-      puff.scale.set(9.5 + (p % 2) * 3.5, 4.2, 6.8);
+      puff.position.set((p - 1.5) * 8.5, (p % 2) * 2.2, (p % 3 - 1) * 4.0);
+      puff.scale.set(12.5 + (p % 2) * 4.5, 5.2, 8.8);
       cg.add(puff);
     }
     cloudGroup.add(cg);
   }
   skyScene.add(cloudGroup);
 
-  // 2. CONTINUOUS VERTEX-COLORED 10x MULTI-BIOME TERRAIN MESH (1,380 x 1,380!)
-  const terrainSize = 1380;
-  const segs = 160;
+  // 2. CONTINUOUS VERTEX-COLORED 10x BIGGER PLATFORM TERRAIN MESH (4,200 x 4,200!)
+  const terrainSize = 4200;
+  const segs = 180;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -325,7 +325,7 @@ export function createWorld(scene, skyScene = scene) {
 
   // 3. ANIMATED SHIMMERING 10x OCEAN + DESERT OASIS + SAKURA KOI POND
   const waterTex = createEnvTexture('water');
-  waterTex.repeat.set(48, 66);
+  waterTex.repeat.set(140, 190);
   const waterMat = new THREE.MeshPhysicalMaterial({
     map: waterTex,
     color: 0x1e9cc4,
@@ -336,10 +336,10 @@ export function createWorld(scene, skyScene = scene) {
     opacity: 0.78,
     side: THREE.DoubleSide,
   });
-  const oceanGeo = new THREE.PlaneGeometry(580, 1380, 44, 72);
+  const oceanGeo = new THREE.PlaneGeometry(2100, 4200, 44, 72);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMesh = new THREE.Mesh(oceanGeo, waterMat);
-  oceanMesh.position.set(400, WATER_LEVEL, 0);
+  oceanMesh.position.set(1120, WATER_LEVEL, 0);
   oceanMesh.receiveShadow = true;
   scene.add(oceanMesh);
 

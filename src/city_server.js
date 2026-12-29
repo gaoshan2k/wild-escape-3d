@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createEnvTexture } from './textures.js';
 
-export const CITY_RADIUS = 260;
+export const CITY_RADIUS = 820;
 
 export const SHELTER_BOUNDS = {
   minX: -16,
@@ -23,7 +23,7 @@ export function isInsideShelter(x, z) {
 }
 
 /**
- * Separate 3D "Big City Server" (far away from any forest! Now 4x bigger metropolis!)
+ * Separate 3D "Big City Server" (far away from any forest! Now 10x bigger platform!)
  * Features skyscrapers with glowing night windows, wide downtown avenues,
  * central plaza fountain, parked buses/cars, the 3D Pet Shelter with Adopters,
  * and 3D city prey (pigeons & alley mice).
@@ -38,7 +38,7 @@ export function createCityServer(scene) {
   root.add(shelterRoofGroup);
 
   const asphaltTex = createEnvTexture('asphalt');
-  asphaltTex.repeat.set(64, 64);
+  asphaltTex.repeat.set(180, 180);
   const floorTex = createEnvTexture('floor');
   floorTex.repeat.set(6, 5);
   const brickTex = createEnvTexture('brick');
