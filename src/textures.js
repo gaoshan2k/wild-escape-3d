@@ -193,8 +193,8 @@ export function createFurTextures({
     }
   }
 
-  // Micro fur / hair / feather strand detail (high-density realistic coat)
-  const strandCount = pattern === 'sleek' ? 3200 : 4800;
+  // Micro fur / hair / feather strand detail (crisp high-speed procedural coat)
+  const strandCount = pattern === 'sleek' ? 850 : 1200;
   const strandLen = pattern === 'sleek' ? 8 : 11;
   for (let i = 0; i < strandCount; i++) {
     const x = rand() * size;
@@ -205,8 +205,8 @@ export function createFurTextures({
     const pick = rand();
     ctx.strokeStyle =
       pick < 0.38 ? undercoatColor : pick < 0.72 ? highlightColor : baseColor;
-    ctx.globalAlpha = pattern === 'sleek' ? 0.28 : 0.44;
-    ctx.lineWidth = pattern === 'sleek' ? 0.9 : 1.15;
+    ctx.globalAlpha = pattern === 'sleek' ? 0.32 : 0.48;
+    ctx.lineWidth = pattern === 'sleek' ? 1.0 : 1.25;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + dx, y + dy);

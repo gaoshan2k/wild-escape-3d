@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight } from './world.js';
+import { getTerrainHeight, WATER_LEVEL } from './world.js';
 
 const OWNER_LINES = [
   'Come back inside!',
@@ -14,6 +14,13 @@ const ZOOKEEPER_LINES = [
   'Back to the Zoo you go!',
   'Hold still—tranq dart!',
   'Escaped animal spotted!',
+];
+
+const FISHER_LINES = [
+  'Sonar locked! Firing marine tranquilizer dart!',
+  'Huge catch under the boat—haul it to the Zoo Aquarium!',
+  'Ready the harpoon tranq! Sea creature spotted!',
+  'Dropping the ocean net—off to the Zoo water tank!',
 ];
 
 export function buildHumanMesh({
@@ -443,18 +450,116 @@ export function createNPCManager(scene, world) {
         new THREE.Vector3(-135, 0, 128),
       ],
     },
+    // OCEAN FISHER 1 (Realistic 3D Fishing Trawler Boat patrolling Vibrant Coral Reef!)
+    {
+      server: 'wildlands',
+      role: 'fisher',
+      name: 'Ocean Fisher 1',
+      shirtColor: 0xf2c12e, // Bright yellow marine rain slicker!
+      pantsColor: 0x1e3a5f,
+      hatColor: 0xe6a817,
+      speed: 7.6,
+      visionRange: 54,
+      waypoints: [
+        new THREE.Vector3(238, WATER_LEVEL, -18),
+        new THREE.Vector3(272, WATER_LEVEL, 42),
+        new THREE.Vector3(226, WATER_LEVEL, 88),
+        new THREE.Vector3(205, WATER_LEVEL, 32),
+      ],
+    },
+    // OCEAN FISHER 2 (Realistic 3D Fishing Boat patrolling Giant Kelp Forest & Shipwreck Sea!)
+    {
+      server: 'wildlands',
+      role: 'fisher',
+      name: 'Ocean Fisher 2',
+      shirtColor: 0xeb9b23,
+      pantsColor: 0x1b3354,
+      hatColor: 0xd98a16,
+      speed: 7.8,
+      visionRange: 54,
+      waypoints: [
+        new THREE.Vector3(235, WATER_LEVEL, 125),
+        new THREE.Vector3(288, WATER_LEVEL, 185),
+        new THREE.Vector3(252, WATER_LEVEL, 245),
+        new THREE.Vector3(212, WATER_LEVEL, 175),
+      ],
+    },
   ];
 
+  function attachFishingBoat(rig) {
+    const boat = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.42, metalness: 0.12 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1b4d82, roughness: 0.48 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x9c6e44, roughness: 0.82 });
+    const cabinGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x1d3b54, roughness: 0.08, clearcoat: 1.0 });
+    const buoyMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.55 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x38424d, metalness: 0.72, roughness: 0.35 });
+
+    // Tapered trawler hull + blue waterline stripe + timber deck
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.25, 7.2), hullMat);
+    hull.position.set(0, 0.35, 0);
+    hull.castShadow = true;
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.65, 2.6, 4), hullMat);
+    bow.rotation.x = Math.PI / 2;
+    bow.rotation.y = Math.PI / 4;
+    bow.scale.set(1.38, 0.54, 1.0);
+    bow.position.set(0, 0.42, 4.7);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.28, 7.25), stripeMat);
+    stripe.position.set(0, 0.72, 0);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.14, 6.8), deckMat);
+    deck.position.set(0, 0.98, 0);
+
+    // White Wheelhouse Cabin + Windshield + Mast & Radar Dome
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.0, 2.5), hullMat);
+    cabin.position.set(0, 1.98, -1.3);
+    cabin.castShadow = true;
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.72, 0.14), cabinGlassMat);
+    windshield.position.set(0, 2.35, -0.02);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.6, 8), metalMat);
+    mast.position.set(0, 4.1, -1.4);
+    const radar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.22), hullMat);
+    radar.position.set(0, 5.2, -1.4);
+
+    // Red-and-white Lifebuoy + Trailing Underwater Capture Net Hoist
+    const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.1, 8, 16), buoyMat);
+    buoy.rotation.y = Math.PI / 2;
+    buoy.position.set(1.65, 1.15, -0.4);
+    const netHoist = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.2, 0.65, 2.2, 8, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xb09a78, wireframe: true, side: THREE.DoubleSide })
+    );
+    netHoist.position.set(0, -0.9, -2.8);
+
+    // Glowing green & red maritime navigation lamps
+    const portLamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+    portLamp.position.set(-1.3, 2.95, -0.2);
+    const stbdLamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: 0x30d158 }));
+    stbdLamp.position.set(1.3, 2.95, -0.2);
+
+    boat.add(hull, bow, stripe, deck, cabin, windshield, mast, radar, buoy, netHoist, portLamp, stbdLamp);
+    // Stand the sculpted 3D Fisher cleanly on the front deck aiming forward!
+    rig.body.position.set(0, 2.38, 1.35);
+    rig.legs[0].position.set(-0.18, 1.85, 1.35);
+    rig.legs[1].position.set(0.18, 1.85, 1.35);
+    rig.stunGroup.position.set(0, 3.7, 1.35);
+    rig.alertDot.position.set(0, 3.95, 1.35);
+    rig.root.add(boat);
+  }
+
   for (const def of definitions) {
+    const isFisher = def.role === 'fisher';
     const rig = buildHumanMesh({
       shirtColor: def.shirtColor,
       pantsColor: def.pantsColor,
       hatColor: def.hatColor,
-      isZookeeper: def.role === 'zookeeper',
+      isZookeeper: def.role === 'zookeeper' || isFisher,
       isHunter: def.role === 'hunter',
     });
+    if (isFisher) {
+      attachFishingBoat(rig);
+    }
     const start = def.waypoints[0].clone();
-    start.y = def.server === 'wildlands' ? getTerrainHeight(start.x, start.z) : 0.15;
+    start.y = isFisher ? WATER_LEVEL : def.server === 'wildlands' ? getTerrainHeight(start.x, start.z) : 0.15;
     rig.root.position.copy(start);
     rig.root.visible = def.server === 'wildlands';
     scene.add(rig.root);
@@ -483,16 +588,16 @@ export function createNPCManager(scene, world) {
   });
   const dartTailMat = new THREE.MeshStandardMaterial({ color: 0xff4c5b, emissive: 0xa81828, emissiveIntensity: 0.5 });
 
-  function fireDart(origin, targetPos, onDartFired) {
+  function fireDart(origin, targetPos, onDartFired, isOceanDart = false) {
     const dg = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.44, 8), dartBodyMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(isOceanDart ? 0.065 : 0.045, isOceanDart ? 0.065 : 0.045, isOceanDart ? 0.65 : 0.44, 8), dartBodyMat);
     body.rotation.x = Math.PI / 2;
-    const needle = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.18, 6), dartTipMat);
+    const needle = new THREE.Mesh(new THREE.ConeGeometry(isOceanDart ? 0.045 : 0.03, 0.22, 6), dartTipMat);
     needle.rotation.x = Math.PI / 2;
-    needle.position.z = 0.28;
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 6), dartTailMat);
+    needle.position.z = isOceanDart ? 0.36 : 0.28;
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 6), dartTailMat);
     tuft.rotation.x = -Math.PI / 2;
-    tuft.position.z = -0.26;
+    tuft.position.z = isOceanDart ? -0.34 : -0.26;
     dg.add(body, needle, tuft);
 
     dg.position.copy(origin);
@@ -505,8 +610,9 @@ export function createNPCManager(scene, world) {
     darts.push({
       mesh: dg,
       pos: origin.clone(),
-      vel: dir.multiplyScalar(28),
-      life: 2.2,
+      vel: dir.multiplyScalar(isOceanDart ? 24 : 28),
+      life: isOceanDart ? 2.8 : 2.2,
+      isOceanDart,
     });
     if (onDartFired) onDartFired();
   }
@@ -595,6 +701,7 @@ export function createNPCManager(scene, world) {
     onOwnerCatch,
     onMomPutInHouse,
     onHunterCatch,
+    onFisherCatch,
     onGuardCatch,
     onDartHit,
     onPackmateDartHit,
@@ -672,6 +779,9 @@ export function createNPCManager(scene, world) {
         continue;
       }
 
+      const isFisher = npc.role === 'fisher';
+      const playerInOpenOcean = activeServer === 'wildlands' && playerPos.x > world.getCoastlineX(playerPos.z) + 2;
+
       // Spotlight Guard Dispatch: When spotted by a spotlight outside the zoo, the 2 Zoo Guards come out to catch you & put you back in the zoo!
       const isGuardSpotlightRush =
         npc.role === 'zookeeper' &&
@@ -684,19 +794,20 @@ export function createNPCManager(scene, world) {
         !ragdollActive &&
         !momHoldingPlayer;
 
-      // While crouching, burrowed, underwater, or ragdolling, guards won't notice you!
-      // Inside the zoo nobody shoots you; outside the zoo, the 2 Zoo Guards shoot whenever they see you (and rush out on spotlight alerts), while Searchers shoot once you escape!
-      // Mom ONLY chases & grabs you if you go OUT of the house!
+      // While crouching, burrowed, underwater, or ragdolling, land guards won't notice you!
+      // Ocean Fishers use boat sonar to spot underwater / ocean swimmers out in the open sea!
       const zooSafeFromZookeeper = npc.role === 'zookeeper' && !isGuardSpotlightRush && (playerInZoo || (npc.subRole !== 'guard' && !hasEscapedZoo));
       const houseSafeFromMom = npc.name === 'Owner (Mom)' && playerInHouse;
-      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || houseSafeFromMom || momHoldingPlayer;
+      const hidden = isFisher
+        ? !playerInOpenOcean || playerBurrowed || playerInZoo || ragdollActive || momHoldingPlayer
+        : playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || houseSafeFromMom || momHoldingPlayer;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
-      const effectiveVision = npc.visionRange * stealthFactor;
+      const effectiveVision = npc.visionRange * (isFisher ? 1.0 : stealthFactor);
       const tooHigh = playerPos.y > npc.pos.y + 13;
 
       let targetPos = null;
       let companionTarget = null;
-      if (decoyPos && Math.hypot(decoyPos.x - npc.pos.x, decoyPos.z - npc.pos.z) < 28) {
+      if (!isFisher && decoyPos && Math.hypot(decoyPos.x - npc.pos.x, decoyPos.z - npc.pos.z) < 28) {
         targetPos = decoyPos;
         npc.alerted = true;
       } else if (isGuardSpotlightRush && !tooHigh) {
@@ -706,7 +817,7 @@ export function createNPCManager(scene, world) {
         targetPos = playerPos;
         if (!npc.alerted && elapsed - npc.lastSpeechTime > 6.5) {
           npc.lastSpeechTime = elapsed;
-          const pool = npc.role === 'zookeeper' ? ZOOKEEPER_LINES : npc.role === 'hunter' ? HUNTER_LINES : OWNER_LINES;
+          const pool = isFisher ? FISHER_LINES : npc.role === 'zookeeper' ? ZOOKEEPER_LINES : npc.role === 'hunter' ? HUNTER_LINES : OWNER_LINES;
           const line = pool[Math.floor(Math.random() * pool.length)];
           if (onSpeech) onSpeech(npc.name, line, npc.role);
         }
@@ -742,14 +853,14 @@ export function createNPCManager(scene, world) {
 
       npc.rig.alertDot.visible = npc.alerted;
       if (npc.alerted) {
-        npc.rig.alertDot.position.y = 2.88 + Math.sin(elapsed * 9) * 0.12;
+        npc.rig.alertDot.position.y = (isFisher ? 3.95 : 2.88) + Math.sin(elapsed * 9) * 0.12;
       }
 
       let moveSpeed = npc.speed * (isGuardSpotlightRush ? 1.48 : npc.alerted ? 1.08 : 0.62) * owlSlowFactor;
       let goal = targetPos;
       if (!goal) {
         goal = npc.waypoints[npc.wpIndex];
-        if (Math.hypot(goal.x - npc.pos.x, goal.z - npc.pos.z) < 1.8) {
+        if (Math.hypot(goal.x - npc.pos.x, goal.z - npc.pos.z) < (isFisher ? 5.5 : 1.8)) {
           npc.wpIndex = (npc.wpIndex + 1) % npc.waypoints.length;
           goal = npc.waypoints[npc.wpIndex];
         }
@@ -767,29 +878,47 @@ export function createNPCManager(scene, world) {
       let aiming = false;
       const canShootPlayer =
         targetPos === playerPos &&
-        (npc.subRole === 'guard' || hasEscapedZoo) &&
-        !playerInZoo &&
-        !playerCrouching &&
+        (isFisher || ((npc.subRole === 'guard' || hasEscapedZoo) && !playerInZoo && !playerCrouching)) &&
         distPlayer < npc.visionRange;
       const canShootCompanion = !!companionTarget && targetPos === companionTarget && hasEscapedZoo && distGoal < npc.visionRange;
-      if (npc.role === 'zookeeper' && npc.alerted && (canShootPlayer || canShootCompanion)) {
+      if ((npc.role === 'zookeeper' || isFisher) && npc.alerted && (canShootPlayer || canShootCompanion)) {
         aiming = true;
-        npc.rig.arms[1].rotation.x = -Math.PI / 2 + 0.12;
-        if (distGoal < 12 && !isGuardSpotlightRush) moveSpeed *= 0.35;
+        npc.rig.arms[1].rotation.x = -Math.PI / 2 + (isFisher ? 0.35 : 0.12);
+        if (distGoal < 12 && !isGuardSpotlightRush && !isFisher) moveSpeed *= 0.35;
 
         if (npc.shootCooldown <= 0) {
-          npc.shootCooldown = 2.35;
+          npc.shootCooldown = isFisher ? 2.6 : 2.35;
           const muzzlePos = new THREE.Vector3();
           if (npc.rig.gunTip) {
             npc.rig.gunTip.getWorldPosition(muzzlePos);
           } else {
-            muzzlePos.set(npc.pos.x, npc.pos.y + 1.65, npc.pos.z);
+            muzzlePos.set(npc.pos.x, npc.pos.y + (isFisher ? 2.6 : 1.65), npc.pos.z);
           }
-          const aimAt = targetPos.clone().add(new THREE.Vector3(0, 0.55, 0));
-          fireDart(muzzlePos, aimAt, onDartFired);
+          const aimAt = targetPos.clone().add(new THREE.Vector3(0, isFisher ? 0.15 : 0.55, 0));
+          fireDart(muzzlePos, aimAt, onDartFired, isFisher);
         }
       } else {
         npc.rig.arms[1].rotation.x *= 0.85;
+      }
+
+      if (isFisher) {
+        if (distGoal > 3.0) {
+          npc.pos.x += (dx / distGoal) * moveSpeed * dt;
+          npc.pos.z += (dz / distGoal) * moveSpeed * dt;
+          const minSeaX = world.getCoastlineX(npc.pos.z) + 22;
+          if (npc.pos.x < minSeaX) npc.pos.x = minSeaX;
+        }
+        // Realistic gentle ocean wave heave & roll on the 3D Fishing Boat!
+        npc.pos.y = WATER_LEVEL + Math.sin(elapsed * 2.1 + npc.pos.z * 0.08) * 0.18;
+        npc.rig.root.position.copy(npc.pos);
+        npc.rig.root.rotation.z = Math.sin(elapsed * 1.7 + npc.pos.x * 0.05) * 0.055;
+        npc.rig.root.rotation.x = Math.cos(elapsed * 1.9) * 0.035;
+        // Boat trawl net catch directly beneath fishing boat
+        if (!hidden && npc.grabCooldown <= 0 && distPlayer < 3.6) {
+          npc.grabCooldown = 5.5;
+          if (onFisherCatch) onFisherCatch(npc);
+        }
+        continue;
       }
 
       if (distGoal > 1.2) {
@@ -831,7 +960,7 @@ export function createNPCManager(scene, world) {
       }
     }
 
-    // Update flying 3D Tranquilizer Darts (hits Player, Packmates, OR Babies!)
+    // Update flying 3D Tranquilizer Darts & Marine Harpoon Darts (hits Player, Packmates, OR Babies!)
     for (let i = darts.length - 1; i >= 0; i--) {
       const d = darts[i];
       d.life -= dt;
@@ -846,12 +975,19 @@ export function createNPCManager(scene, world) {
       }
 
       let consumed = false;
-      if (!playerBurrowed && !playerUnderwater && !playerCrouching && !ragdollActive && !momHoldingPlayer) {
+      const canHitPlayer = d.isOceanDart
+        ? (!playerBurrowed && !ragdollActive && !momHoldingPlayer)
+        : (!playerBurrowed && !playerUnderwater && !playerCrouching && !ragdollActive && !momHoldingPlayer);
+      if (canHitPlayer) {
         const hitDist = Math.hypot(d.pos.x - playerPos.x, d.pos.z - playerPos.z);
-        const dy = Math.abs(d.pos.y - (playerPos.y + 0.6));
-        if (hitDist < 1.05 && dy < 1.05) {
+        const dy = Math.abs(d.pos.y - (playerPos.y + 0.55));
+        if (hitDist < (d.isOceanDart ? 1.45 : 1.05) && dy < (d.isOceanDart ? 1.45 : 1.05)) {
           consumed = true;
-          if (onDartHit) onDartHit();
+          if (d.isOceanDart && onFisherCatch) {
+            onFisherCatch({ name: 'Ocean Fisher' });
+          } else if (onDartHit) {
+            onDartHit();
+          }
         }
       }
 

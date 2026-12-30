@@ -79,6 +79,39 @@ export function isInsideMainAdoption(x, z) {
   );
 }
 
+export const ZOO_AQUARIUM_BOUNDS = {
+  minX: 56,
+  maxX: 84,
+  minZ: 76,
+  maxZ: 118,
+  dropPos: new THREE.Vector3(70, WATER_LEVEL - 2.2, 97),
+  tunnelMinX: 84,
+  tunnelMaxX: 176,
+  tunnelMinZ: 92,
+  tunnelMaxZ: 102,
+  gateX: 84,
+  gateZ: 97,
+};
+
+export function isInsideZooAquarium(x, z) {
+  return (
+    x >= ZOO_AQUARIUM_BOUNDS.minX &&
+    x <= ZOO_AQUARIUM_BOUNDS.maxX &&
+    z >= ZOO_AQUARIUM_BOUNDS.minZ &&
+    z <= ZOO_AQUARIUM_BOUNDS.maxZ
+  );
+}
+
+export function isInsideZooAquariumOrTunnel(x, z) {
+  if (isInsideZooAquarium(x, z)) return true;
+  return (
+    x >= ZOO_AQUARIUM_BOUNDS.tunnelMinX &&
+    x <= ZOO_AQUARIUM_BOUNDS.tunnelMaxX + 4 &&
+    z >= ZOO_AQUARIUM_BOUNDS.tunnelMinZ &&
+    z <= ZOO_AQUARIUM_BOUNDS.tunnelMaxZ
+  );
+}
+
 /**
  * Winding eastern coastline X coordinate as a function of Z across the 10x bigger map.
  */
@@ -88,9 +121,14 @@ export function getCoastlineX(z) {
 
 /**
  * Smooth terrain heightfield covering flat house/streets/town/adoption/zoo, all 12 land biomes,
- * towering volcano caldera, and sloping 5-biome ocean seabed + Abyss Trench.
+ * towering volcano caldera, All-Water Zoo Aquarium + Ocean Tunnel, and sloping 5-biome ocean seabed.
  */
 export function getTerrainHeight(x, z) {
+  // Deep underwater basin for the Zoo's All-Water Marine Aquarium Tank & Underwater Ocean Escape Tunnel!
+  if (isInsideZooAquariumOrTunnel(x, z)) {
+    return -4.8;
+  }
+
   // Keep house + expanded Town streets + connected Pet Adoption Center clean and flat
   const flatDist = Math.max(
     Math.abs(x) - 115,
@@ -121,7 +159,7 @@ export function getTerrainHeight(x, z) {
 
   let h = 0;
   const coastFade = THREE.MathUtils.clamp((coastX - 20 - x) / 28, 0, 1);
-  const zooDist = Math.max(Math.abs(x - 22) - 40, Math.abs(z - 102) - 58);
+  const zooDist = Math.max(Math.abs(x - 36) - 54, Math.abs(z - 102) - 58);
   const zooFade = THREE.MathUtils.clamp(zooDist / 16, 0, 1);
 
   // Forest / Jungle rolling terrain (West & NW)
@@ -161,6 +199,9 @@ export function getTerrainHeight(x, z) {
 }
 
 export function getWaterDepthAt(x, z) {
+  if (isInsideZooAquariumOrTunnel(x, z)) {
+    return WATER_LEVEL - -4.8; // Full 4.45m crystal-clear water depth inside Aquarium Tank & Ocean Tunnel!
+  }
   const groundY = getTerrainHeight(x, z);
   const coastX = getCoastlineX(z);
   const inOcean = x > coastX - 2;
@@ -323,25 +364,113 @@ export function createWorld(scene, skyScene = scene) {
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // 3. ANIMATED SHIMMERING 10x OCEAN + DESERT OASIS + SAKURA KOI POND
+  // 3. HYPER-REALISTIC SHIMMERING 10x OCEAN + COASTAL SURF FOAM + UNDERWATER SUNBEAM SHAFTS
   const waterTex = createEnvTexture('water');
-  waterTex.repeat.set(140, 190);
+  waterTex.repeat.set(160, 210);
   const waterMat = new THREE.MeshPhysicalMaterial({
     map: waterTex,
-    color: 0x1e9cc4,
-    roughness: 0.14,
-    metalness: 0.08,
-    transmission: 0.25,
+    bumpMap: waterTex,
+    bumpScale: 0.16,
+    color: 0x1690ba,
+    roughness: 0.09,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.8,
     side: THREE.DoubleSide,
   });
-  const oceanGeo = new THREE.PlaneGeometry(2100, 4200, 44, 72);
+  const oceanGeo = new THREE.PlaneGeometry(2100, 4200, 52, 84);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMesh = new THREE.Mesh(oceanGeo, waterMat);
   oceanMesh.position.set(1120, WATER_LEVEL, 0);
   oceanMesh.receiveShadow = true;
   scene.add(oceanMesh);
+
+  // Shimmering white coastal seafoam surf along the natural shoreline
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: 0.42, depthWrite: false });
+  const foamGeo = new THREE.CircleGeometry(4.2, 10);
+  foamGeo.rotateX(-Math.PI / 2);
+  for (let fz = -340; fz <= 360; fz += 14) {
+    const fx = getCoastlineX(fz) + 1.5;
+    const foam = new THREE.Mesh(foamGeo, foamMat);
+    foam.scale.set(0.85 + Math.sin(fz * 0.13) * 0.3, 1, 1.9);
+    foam.position.set(fx, WATER_LEVEL + 0.04, fz);
+    scene.add(foam);
+  }
+
+  // Realistic Underwater Sunbeam God-Rays piercing into the Ocean Reef, Kelp Forest & Tunnel Exit!
+  const godRayMat = new THREE.MeshBasicMaterial({
+    color: 0x8ef5ff,
+    transparent: true,
+    opacity: 0.11,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const godRayGeo = new THREE.CylinderGeometry(1.1, 3.6, 11.5, 10, 1, true);
+  for (const [rx, rz] of [
+    [186, 97], [212, 12], [235, 38], [220, -45], [250, 96], [245, 165], [198, -12], [268, 28],
+  ]) {
+    const ray = new THREE.Mesh(godRayGeo, godRayMat);
+    ray.position.set(rx, WATER_LEVEL - 4.4, rz);
+    ray.rotation.z = 0.22;
+    ray.rotation.x = 0.08;
+    scene.add(ray);
+  }
+
+  // Real-life Micro-Details: Wildflowers, Grass Tufts, River Stones, Mailbox & Red Fire Hydrants!
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x3b7a30, roughness: 0.92 });
+  const petalColors = [0xffde59, 0xff7597, 0x99d6ff, 0xffffff, 0xc77dff];
+  const stoneMatMicro = new THREE.MeshStandardMaterial({ color: 0x7e8387, roughness: 0.88 });
+  for (let i = 0; i < 65; i++) {
+    const ang = i * 2.39996;
+    const rad = 16 + (i % 13) * 8.5;
+    const gx = Math.cos(ang) * rad;
+    const gz = Math.sin(ang) * rad;
+    if (Math.abs(gx) < 16 && gz > -12 && gz < 12) continue;
+    if (gx > getCoastlineX(gz) - 22) continue;
+    if (gx > -14 && gx < 86 && gz > 50 && gz < 154) continue;
+    const gy = getTerrainHeight(gx, gz);
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.52, 5), tuftMat);
+    tuft.position.set(gx, gy + 0.24, gz);
+    scene.add(tuft);
+    if (i % 2 === 0) {
+      const bloom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 6, 5),
+        new THREE.MeshStandardMaterial({ color: petalColors[i % petalColors.length], roughness: 0.6 })
+      );
+      bloom.position.set(gx + 0.14, gy + 0.42, gz - 0.08);
+      scene.add(bloom);
+    } else if (i % 3 === 0) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), stoneMatMicro);
+      rock.scale.set(1.3, 0.55, 1.0);
+      rock.position.set(gx - 0.22, gy + 0.12, gz + 0.18);
+      scene.add(rock);
+    }
+  }
+
+  // Realistic Suburban Mailbox at Owner's Front Walk + Street Fire Hydrants along Little Streets
+  const mbPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.85 }));
+  mbPost.position.set(5.2, 0.65, 16.4);
+  const mbBox = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.52, 10), new THREE.MeshStandardMaterial({ color: 0x2a4563, metalness: 0.45, roughness: 0.4 }));
+  mbBox.rotation.z = Math.PI / 2;
+  mbBox.position.set(5.2, 1.36, 16.4);
+  const mbFlag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.09), new THREE.MeshStandardMaterial({ color: 0xd93829 }));
+  mbFlag.position.set(5.42, 1.46, 16.58);
+  scene.add(mbPost, mbBox, mbFlag);
+
+  const hydMat = new THREE.MeshStandardMaterial({ color: 0xc92c24, roughness: 0.35, metalness: 0.32 });
+  for (const [hx, hz] of [[-22, 19.2], [24, 19.2], [-48, 29.2], [52, 29.2]]) {
+    const hBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.82, 10), hydMat);
+    hBody.position.set(hx, 0.42, hz);
+    const hCap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), hydMat);
+    hCap.position.set(hx, 0.84, hz);
+    const hNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 6), hydMat);
+    hNoz.rotation.z = Math.PI / 2;
+    hNoz.position.set(hx, 0.64, hz);
+    scene.add(hBody, hCap, hNoz);
+  }
 
   // Desert Oasis Pond & Cherry Blossom Koi Pond
   const oasisWater = new THREE.Mesh(new THREE.CircleGeometry(12.5, 28), waterMat);

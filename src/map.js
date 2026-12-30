@@ -256,6 +256,15 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     Math.max(2, (ZOO_BOUNDS.enclosureMaxX - ZOO_BOUNDS.enclosureMinX) * scale),
     Math.max(2, (ZOO_BOUNDS.enclosureMaxZ - ZOO_BOUNDS.enclosureMinZ) * scale)
   );
+  // 7th Zoo Habitat: All-Water Marine Aquarium Tank (56..84, 76..118) + Underwater Ocean Tunnel (84..176, 92..102)!
+  ctx.fillStyle = '#18b4db';
+  ctx.strokeStyle = '#9cf7ff';
+  ctx.lineWidth = 1.4;
+  ctx.fillRect(toX(56), toY(76), Math.max(3, 28 * scale), Math.max(3, 42 * scale));
+  ctx.strokeRect(toX(56), toY(76), Math.max(3, 28 * scale), Math.max(3, 42 * scale));
+  // Underwater Water Tunnel connecting Aquarium Tank straight East to the Ocean!
+  ctx.fillStyle = 'rgba(46, 224, 255, 0.78)';
+  ctx.fillRect(toX(84), toY(92), Math.max(4, 92 * scale), Math.max(2.5, 10 * scale));
   // 2 Live Outside Spotlight beams (next to the zoo perimeter!)
   for (const sp of state.zoo.spotlights) {
     ctx.fillStyle = 'rgba(255, 232, 95, 0.62)';
@@ -350,12 +359,16 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     ctx.stroke();
   }
 
-  // 8. Owners (Red), Zookeepers (Teal), and Brown-Uniform Hunters (Brown!)
+  // 8. Owners (Red), Zookeepers (Teal), Brown-Uniform Hunters (Brown), and Ocean Fishers (Yellow Boats!)
   for (const npc of state.npcs) {
     if (npc.server !== 'wildlands') continue;
-    ctx.fillStyle = npc.role === 'zookeeper' ? '#2df2d0' : npc.role === 'hunter' ? '#9c5a24' : '#ff4d4d';
+    ctx.fillStyle =
+      npc.role === 'fisher' ? '#ffd230' :
+      npc.role === 'zookeeper' ? '#2df2d0' :
+      npc.role === 'hunter' ? '#9c5a24' :
+      '#ff4d4d';
     ctx.beginPath();
-    ctx.arc(toX(npc.pos.x), toY(npc.pos.z), mode === 'mini' ? 3.8 : 4.5, 0, Math.PI * 2);
+    ctx.arc(toX(npc.pos.x), toY(npc.pos.z), npc.role === 'fisher' ? (mode === 'mini' ? 5 : 6) : (mode === 'mini' ? 3.8 : 4.5), 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#111';
     ctx.lineWidth = 1;

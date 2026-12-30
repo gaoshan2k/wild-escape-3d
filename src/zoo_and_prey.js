@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight, getCoastlineX } from './world.js';
+import { getTerrainHeight, getCoastlineX, WATER_LEVEL, ZOO_AQUARIUM_BOUNDS, isInsideZooAquarium } from './world.js';
 import { createEnvTexture, createSignTexture } from './textures.js';
 import { buildAnimalModel, animateAnimal, getAnimalSpec } from './animals.js';
 import { buildHumanMesh } from './owners.js';
@@ -112,6 +112,7 @@ export const ZOO_HABITATS = [
 ];
 
 export function isInsideZoo(x, z) {
+  if (isInsideZooAquarium(x, z)) return true;
   return x >= ZOO_BOUNDS.minX && x <= ZOO_BOUNDS.maxX && z >= ZOO_BOUNDS.minZ && z <= ZOO_BOUNDS.maxZ;
 }
 
@@ -156,8 +157,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   const viewingGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0xdff6ff,
     roughness: 0.06,
-    metalness: 0.05,
-    transmission: 0.55,
+    metalness: 0.12,
     transparent: true,
     opacity: 0.34,
     clearcoat: 1.0,
@@ -495,11 +495,197 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   let outerGateOpen = false;
   let outerGateHp = 3;
 
+  // =========================================================================
+  // 1B. 7TH ZOO HABITAT: ALL-WATER MARINE AQUARIUM TERRARIUM + OCEAN TUNNEL!
+  // Tank (x: 56..84, z: 76..118) filled 100% with deep water + 2-Hit Underwater Gate (x: 84, z: 97)
+  // leading into the built-for-you 92m Underwater Glass/Concrete Water Tunnel -> Open Ocean (x: 176)!
+  // =========================================================================
+  const aqFloorY = -4.8;
+  const aqSurfaceY = WATER_LEVEL;
+  const aqWaterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x169ec4,
+    roughness: 0.08,
+    metalness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+  });
+  const aqSandMat = new THREE.MeshStandardMaterial({ color: 0xdcc592, roughness: 0.94 });
+  const aqConcreteMat = new THREE.MeshStandardMaterial({ color: 0x5c6d7a, roughness: 0.82 });
+  const tunnelLampMat = new THREE.MeshStandardMaterial({ color: 0xb8fbff, emissive: 0x3ae8ff, emissiveIntensity: 1.5 });
+
+  // Aquarium Sandy Seabed & Shimmering Water Surface (28 x 42)
+  const aqBed = new THREE.Mesh(new THREE.BoxGeometry(28.4, 0.4, 42.4), aqSandMat);
+  aqBed.position.set(70, aqFloorY - 0.15, 97);
+  aqBed.receiveShadow = true;
+  const aqWaterTop = new THREE.Mesh(new THREE.PlaneGeometry(28.2, 42.2), aqWaterMat);
+  aqWaterTop.rotation.x = -Math.PI / 2;
+  aqWaterTop.position.set(70, aqSurfaceY, 97);
+  zooGroup.add(aqBed, aqWaterTop);
+
+  // Aquarium Perimeter Glass & Concrete Retaining Walls (West x=56, North z=76, South z=118, East x=84 w/ tunnel mouth z=92..102)
+  function addAqWall(x1, z1, x2, z2, glass = true) {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const wallH = 8.4; // Extends from floor (-4.8) up above water (+3.6)!
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, wallH, 0.65), glass ? viewingGlassMat : aqConcreteMat);
+    mesh.position.set((x1 + x2) / 2, aqFloorY + wallH / 2, (z1 + z2) / 2);
+    mesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    zooGroup.add(mesh);
+    // Steel coping rail along top of aquarium wall
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.25, 0.78), ironMat);
+    rail.position.set((x1 + x2) / 2, aqFloorY + wallH, (z1 + z2) / 2);
+    rail.rotation.y = mesh.rotation.y;
+    zooGroup.add(rail);
+    colliders.push({
+      minX: Math.min(x1, x2) - 0.45,
+      maxX: Math.max(x1, x2) + 0.45,
+      minZ: Math.min(z1, z2) - 0.45,
+      maxZ: Math.max(z1, z2) + 0.45,
+      height: 8.5,
+      tag: 'zoo_wall',
+    });
+  }
+  addAqWall(56, 76, 84, 76, true);
+  addAqWall(56, 118, 84, 118, true);
+  addAqWall(56, 76, 56, 118, true); // Panoramic West glass facing Zoo Promenade!
+  addAqWall(84, 76, 84, 92, false);
+  addAqWall(84, 102, 84, 118, false);
+
+  // Readable Zoo Aquarium Plaque facing the Zoo & inside the tank
+  const aqSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 1.5),
+    new THREE.MeshStandardMaterial({
+      map: createSignTexture('MARINE AQUARIUM TERRARIUM', '100% WATER HABITAT · OCEAN TUNNEL EAST →', '#0d4766', '#8cf5ff'),
+      side: THREE.DoubleSide,
+    })
+  );
+  aqSign.position.set(55.4, zooGroundY + 3.2, 97);
+  aqSign.rotation.y = -Math.PI / 2;
+  zooGroup.add(aqSign);
+
+  // Realistic Coral Formations, Underwater Rocks & Swaying Kelp inside the All-Water Aquarium Tank
+  const coralColors = [0xff6b8a, 0xff9f43, 0x38d9a9, 0xa855f7, 0xffd166];
+  const kelpAqMat = new THREE.MeshStandardMaterial({ color: 0x24824e, roughness: 0.78 });
+  for (let i = 0; i < 14; i++) {
+    const cx = 59 + (i % 5) * 5.2;
+    const cz = 80 + Math.floor(i / 5) * 14 + (i % 2) * 3;
+    if (Math.hypot(cx - 70, cz - 97) < 4.5) continue;
+    const cMesh = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.65 + (i % 3) * 0.28, 1),
+      new THREE.MeshStandardMaterial({ color: coralColors[i % coralColors.length], roughness: 0.72 })
+    );
+    cMesh.scale.set(1.1, 0.75, 1.0);
+    cMesh.position.set(cx, aqFloorY + 0.55, cz);
+    zooGroup.add(cMesh);
+    if (i % 2 === 0) {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 3.2, 6), kelpAqMat);
+      stalk.position.set(cx + 0.9, aqFloorY + 1.6, cz - 0.5);
+      zooGroup.add(stalk);
+    }
+  }
+
+  // 3) 2-HIT BREAKABLE UNDERWATER OCEAN-TUNNEL GATE (x: 84, z: 92..102)
+  const aquariumGateGroup = new THREE.Group();
+  aquariumGateGroup.position.set(84, aqFloorY, 97);
+  const aqBarMat = new THREE.MeshStandardMaterial({ color: 0x90a8ba, metalness: 0.88, roughness: 0.22, emissive: 0x1b465c, emissiveIntensity: 0.45 });
+  for (let bz = -4.5; bz <= 4.51; bz += 0.75) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 5.2, 8), aqBarMat);
+    bar.position.set(0, 2.6, bz);
+    aquariumGateGroup.add(bar);
+  }
+  const aqCross1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 9.8), dangerStripeMat);
+  aqCross1.position.set(0, 1.6, 0);
+  const aqCross2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 9.8), dangerStripeMat);
+  aqCross2.position.set(0, 3.4, 0);
+  const aqGateSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 1.15),
+    new THREE.MeshStandardMaterial({
+      map: createSignTexture('BREAK GATE (2 HITS · F)', 'SWIM EAST THROUGH OCEAN TUNNEL →', '#7a1c1c', '#ffe878'),
+      side: THREE.DoubleSide,
+    })
+  );
+  aqGateSign.position.set(-0.22, 2.6, 0);
+  aqGateSign.rotation.y = -Math.PI / 2;
+  aquariumGateGroup.add(aqCross1, aqCross2, aqGateSign);
+  zooGroup.add(aquariumGateGroup);
+
+  const aquariumGateCollider = {
+    minX: 83.4,
+    maxX: 84.6,
+    minZ: 91.6,
+    maxZ: 102.4,
+    height: 8.0,
+    tag: 'fence',
+  };
+  colliders.push(aquariumGateCollider);
+
+  let aquariumGateOpen = false;
+  let aquariumGateHp = 2;
+
+  // BUILT-FOR-YOU ARCHED UNDERWATER WATER TUNNEL (x: 84 -> 176, z: 92..102) LEADING STRAIGHT INTO THE OCEAN!
+  const tunnelLen = 92;
+  const tunnelMidX = 84 + tunnelLen / 2;
+  const tunnelBed = new THREE.Mesh(new THREE.BoxGeometry(tunnelLen, 0.4, 10.6), aqSandMat);
+  tunnelBed.position.set(tunnelMidX, aqFloorY - 0.15, 97);
+  const tunnelWater = new THREE.Mesh(new THREE.PlaneGeometry(tunnelLen + 4, 10.2), aqWaterMat);
+  tunnelWater.rotation.x = -Math.PI / 2;
+  tunnelWater.position.set(tunnelMidX, aqSurfaceY, 97);
+  // Translucent curved glass tunnel roof arching cleanly over the water corridor!
+  const tunnelArchGeo = new THREE.CylinderGeometry(5.3, 5.3, tunnelLen, 16, 1, true, 0, Math.PI);
+  tunnelArchGeo.rotateZ(Math.PI / 2);
+  const tunnelArch = new THREE.Mesh(tunnelArchGeo, viewingGlassMat);
+  tunnelArch.position.set(tunnelMidX, aqSurfaceY - 0.2, 97);
+  zooGroup.add(tunnelBed, tunnelWater, tunnelArch);
+
+  // Ribbed Steel Structural Arches & Glowing Cyan Underwater Guide Lamps every 10 units all the way to the Ocean!
+  const ribGeo = new THREE.TorusGeometry(5.35, 0.2, 8, 20, Math.PI);
+  ribGeo.rotateY(Math.PI / 2);
+  for (let tx = 86; tx <= 174; tx += 11) {
+    const rib = new THREE.Mesh(ribGeo, ironMat);
+    rib.position.set(tx, aqSurfaceY - 0.2, 97);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 0.48), tunnelLampMat);
+    lamp.position.set(tx, aqSurfaceY - 0.42, 97);
+    zooGroup.add(rib, lamp);
+  }
+  // Open Ocean Exit Arch Sign at x = 175
+  const oceanExitSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 1.3),
+    new THREE.MeshStandardMaterial({
+      map: createSignTexture('OPEN OCEAN FREEDOM →', 'SWIM OUT INTO THE CORAL REEF!', '#0b5e66', '#9effd8'),
+      side: THREE.DoubleSide,
+    })
+  );
+  oceanExitSign.position.set(175.5, aqSurfaceY + 1.8, 97);
+  oceanExitSign.rotation.y = -Math.PI / 2;
+  zooGroup.add(oceanExitSign);
+
+  // Tunnel Side Walls (z = 92 & z = 102) keeping swimmers guided straight from Aquarium to Open Ocean!
+  for (const tz of [91.8, 102.2]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(tunnelLen, 5.2, 0.45), aqConcreteMat);
+    sideWall.position.set(tunnelMidX, aqFloorY + 2.6, tz);
+    zooGroup.add(sideWall);
+    colliders.push({
+      minX: 84,
+      maxX: 175.5,
+      minZ: tz - 0.45,
+      maxZ: tz + 0.45,
+      height: 5.5,
+      tag: 'zoo_wall',
+    });
+  }
+
   function setEnclosureGateOpen(open) {
     enclosureGateOpen = open;
     innerGateHp = open ? 0 : 2;
     gateDoorMesh.visible = !open;
     gateCollider.height = open ? -10 : 6.4;
+
+    aquariumGateOpen = open;
+    aquariumGateHp = open ? 0 : 2;
+    aquariumGateGroup.visible = !open;
+    aquariumGateCollider.height = open ? -10 : 8.0;
 
     if (!open) {
       outerGateOpen = false;
@@ -510,6 +696,17 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   }
 
   function damageGates(pos, radius = 5.5) {
+    // 1. Aquarium Ocean-Tunnel Gate (EXACTLY 2 HITS to swim through the water tunnel to the Ocean!)
+    if (!aquariumGateOpen && Math.hypot(pos.x - 84, pos.z - 97) < radius + 2.8) {
+      aquariumGateHp--;
+      if (aquariumGateHp <= 0) {
+        aquariumGateOpen = true;
+        aquariumGateGroup.visible = false;
+        aquariumGateCollider.height = -10;
+        return { broken: true, which: 'aquarium', remaining: 0 };
+      }
+      return { broken: false, which: 'aquarium', remaining: aquariumGateHp };
+    }
     const nearHabitatBars =
       Math.hypot(pos.x - 22, pos.z - 86) < radius + 1.5 ||
       (pos.x >= 14.5 && pos.x <= 29.5 && Math.abs(pos.z - 86) < 4.5);

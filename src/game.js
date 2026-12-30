@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANIMALS, getAnimalSpec, buildAnimalModel, animateAnimal } from './animals.js';
-import { createWorld, WATER_LEVEL, getBiomeLabel, isOceanBiome, ADOPTION_BOUNDS, isInsideMainAdoption } from './world.js';
+import { createWorld, WATER_LEVEL, getBiomeLabel, isOceanBiome, ADOPTION_BOUNDS, isInsideMainAdoption, ZOO_AQUARIUM_BOUNDS, isInsideZooAquarium } from './world.js';
 import { createZooPreyAndSky, ZOO_BOUNDS, isInsideZoo, isInsideEnclosure } from './zoo_and_prey.js';
 import { createCityServer, SHELTER_BOUNDS, isInsideShelter } from './city_server.js';
 import { createNPCManager } from './owners.js';
@@ -18,52 +18,31 @@ export class WildEscapeGame {
     this.selectedAnimalId = 'otter';
     this.spec = getAnimalSpec(this.selectedAnimalId);
 
-    // Core Three.js renderer with photorealistic filmic tonemapping, PMREM PBR reflections & crisp 2K soft shadows
+    // Core Three.js renderer with photorealistic filmic tonemapping & crisp soft shadows
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0011);
 
-    // Procedural Outdoor PMREM Environment Map (gives realistic specular reflections on water, glass, wet noses, eyes & skyscrapers!)
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    const envSky = new THREE.Mesh(
-      new THREE.SphereGeometry(20, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x8ec8f5, side: THREE.BackSide })
-    );
-    const envGround = new THREE.Mesh(
-      new THREE.SphereGeometry(19.5, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x5c6e4a, side: THREE.BackSide })
-    );
-    const envSun = new THREE.Mesh(
-      new THREE.SphereGeometry(3.2, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
-    );
-    envSun.position.set(10, 12, 8);
-    envScene.add(envSky, envGround, envSun);
-    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-    if ('environmentIntensity' in this.scene) this.scene.environmentIntensity = 0.52;
-    pmrem.dispose();
-
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 3200);
 
     // Photorealistic 3-point outdoor lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xd9f2ff, 0x586b42, 0.88);
+    this.hemiLight = new THREE.HemisphereLight(0xd9f2ff, 0x586b42, 0.94);
     this.scene.add(this.hemiLight);
 
-    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.34);
     this.scene.add(this.ambientLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4dd, 2.05);
+    this.sunLight = new THREE.DirectionalLight(0xfff4dd, 2.1);
     this.sunLight.position.set(55, 85, 45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(1536, 1536);
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 260;
     const d = 105;
@@ -515,18 +494,25 @@ export class WildEscapeGame {
     if (this.activeServer === 'wildlands') {
       const gateRes = this.zoo.damageGates(this.playerPos, 5.5);
       if (gateRes) {
-        const gx = 22;
-        const gz = gateRes.which === 'inner' ? 86 : 52;
-        this.spawnParticles(new THREE.Vector3(gx, 1.8, gz), gateRes.which === 'inner' ? 0xb57b3d : 0xffe066, 20, 6);
+        const gx = gateRes.which === 'aquarium' ? 84 : 22;
+        const gy = gateRes.which === 'aquarium' ? -2.0 : 1.8;
+        const gz = gateRes.which === 'aquarium' ? 97 : gateRes.which === 'inner' ? 86 : 52;
+        this.spawnParticles(new THREE.Vector3(gx, gy, gz), gateRes.which === 'aquarium' ? 0x6ef7ff : gateRes.which === 'inner' ? 0xb57b3d : 0xffe066, 22, 6);
         if (gateRes.broken) {
-          if (gateRes.which === 'inner') {
+          if (gateRes.which === 'aquarium') {
+            this.ui.onToast('🔓 BROKE THE OCEAN TUNNEL GATE (2/2 HITS)!! Swim East through the Underwater Water Tunnel straight back to the Ocean!', 'success');
+          } else if (gateRes.which === 'inner') {
             this.ui.onToast('🔓 SMASHED THE ZOO HABITAT BARS!! You broke out of your habitat! Avoid other Zoo exhibits & reach the North Exit!', 'success');
           } else {
             this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Hide (C) above Jump/Fly before walking out past spotlights & guards!', 'success');
           }
         } else {
+          const gateLabel =
+            gateRes.which === 'aquarium' ? 'Aquarium Ocean-Tunnel Gate' :
+            gateRes.which === 'inner' ? 'Zoo habitat bars' :
+            'Heavy Outer Security Gate';
           this.ui.onToast(
-            `🔨 Hit the ${gateRes.which === 'inner' ? 'Zoo habitat bars' : 'Heavy Outer Security Gate'}! (${gateRes.remaining} more hit${gateRes.remaining > 1 ? 's' : ''} to break out!)`,
+            `🔨 Hit the ${gateLabel}! (${gateRes.remaining} more hit${gateRes.remaining > 1 ? 's' : ''} to break out!)`,
             'info'
           );
         }
@@ -1525,6 +1511,31 @@ export class WildEscapeGame {
     );
   }
 
+  triggerFisherCaptureToAquarium(fisher) {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
+    this.drownTimer = 0;
+    this.beachedTimer = 0;
+    this.playerVel.set(0, 0, 0);
+    this.ragdollTimer = 3.8;
+    this.blackoutTimer = 3.8;
+    this.blackoutAction = 'aquarium';
+    this.blackoutReason = 'fisher';
+    this.npcManager.clearDarts();
+    sound.playTranquilized();
+    this.ui.onBlackout(
+      true,
+      '🎣 CAPTURED BY OCEAN FISHERS!',
+      `${fisher?.name || 'Ocean Fishers'} darted you underwater and transported you to the City Zoo's All-Water Aquarium Tank...`,
+      true
+    );
+  }
+
   completeBlackoutAction() {
     const act = this.blackoutAction;
     const reason = this.blackoutReason;
@@ -1533,7 +1544,20 @@ export class WildEscapeGame {
     this.captureNetMesh.visible = false;
     this.ui.onBlackout(false, '', '', false);
 
-    if (act === 'zoo') {
+    if (act === 'aquarium' || (act === 'zoo' && this.spec.diesOnLand)) {
+      if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
+      this.playerPos.copy(ZOO_AQUARIUM_BOUNDS.dropPos);
+      this.playerVel.set(0, 0, 0);
+      this.isUnderwater = true;
+      this.beachedTimer = 0;
+      this.zoo.setEnclosureGateOpen(false);
+      this.wasInZoo = true;
+      this.ragdollTimer = 5.0;
+      this.ui.onToast(
+        '🦈 Woke up inside the CITY ZOO ALL-WATER AQUARIUM TANK! Wait 5s, then hit the East Ocean-Tunnel Gate 2 times (Attack / F) to swim straight back to the Ocean!',
+        'warn'
+      );
+    } else if (act === 'zoo') {
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
       const gy = this.world.getTerrainHeight(ZOO_BOUNDS.dropPos.x, ZOO_BOUNDS.dropPos.z);
       this.playerPos.set(ZOO_BOUNDS.dropPos.x, gy + 0.35, ZOO_BOUNDS.dropPos.z);
@@ -1831,8 +1855,13 @@ export class WildEscapeGame {
           : '🏙️ Big City Server';
       } else {
         const biome = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
-        biomeLabel = isInsideZoo(this.playerPos.x, this.playerPos.z)
-          ? '🦁 Max-Sec City Zoo'
+        const inTunnel = this.playerPos.x >= 84 && this.playerPos.x <= 176 && this.playerPos.z >= 92 && this.playerPos.z <= 102;
+        biomeLabel = isInsideZooAquarium(this.playerPos.x, this.playerPos.z)
+          ? '🦈 City Zoo · All-Water Aquarium'
+          : inTunnel
+          ? '🌊 Zoo Underwater Ocean Tunnel →'
+          : isInsideZoo(this.playerPos.x, this.playerPos.z)
+          ? '🦁 City Zoo Park'
           : isInsideMainAdoption(this.playerPos.x, this.playerPos.z)
           ? '🏥 Town Pet Adoption Center'
           : getBiomeLabel(biome);
@@ -2332,6 +2361,10 @@ export class WildEscapeGame {
         if (this.invulnTimer > 0) return;
         this.triggerHunterCapture(hunter);
       },
+      onFisherCatch: (fisher) => {
+        if (this.invulnTimer > 0) return;
+        this.triggerFisherCaptureToAquarium(fisher);
+      },
       onMomPutInHouse: () => {
         this.momGrabbed = false;
         this.momRef = null;
@@ -2371,7 +2404,7 @@ export class WildEscapeGame {
         this.ui.onToast(`🏠 ${owner.name} shooed you back! (Your owners can't kill you — keep escaping!)`, 'info');
       },
       onSpeech: (name, line, role) => {
-        const icon = role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';
+        const icon = role === 'fisher' ? '🎣' : role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';
         this.ui.onSpeech(`${icon} ${name}: "${line}"`);
       },
     });
