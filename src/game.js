@@ -18,39 +18,61 @@ export class WildEscapeGame {
     this.selectedAnimalId = 'otter';
     this.spec = getAnimalSpec(this.selectedAnimalId);
 
-    // Core Three.js renderer with photorealistic filmic tonemapping & soft shadows
+    // Core Three.js renderer with photorealistic filmic tonemapping, PMREM PBR reflections & crisp 2K soft shadows
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0011);
 
+    // Procedural Outdoor PMREM Environment Map (gives realistic specular reflections on water, glass, wet noses, eyes & skyscrapers!)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new THREE.Scene();
+    const envSky = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x8ec8f5, side: THREE.BackSide })
+    );
+    const envGround = new THREE.Mesh(
+      new THREE.SphereGeometry(19.5, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x5c6e4a, side: THREE.BackSide })
+    );
+    const envSun = new THREE.Mesh(
+      new THREE.SphereGeometry(3.2, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
+    );
+    envSun.position.set(10, 12, 8);
+    envScene.add(envSky, envGround, envSun);
+    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    if ('environmentIntensity' in this.scene) this.scene.environmentIntensity = 0.52;
+    pmrem.dispose();
+
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 3200);
 
-    // Lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xd9f0ff, 0x5c6e46, 0.85);
+    // Photorealistic 3-point outdoor lighting rig
+    this.hemiLight = new THREE.HemisphereLight(0xd9f2ff, 0x586b42, 0.88);
     this.scene.add(this.hemiLight);
 
-    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.32);
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
     this.scene.add(this.ambientLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4dd, 1.85);
+    this.sunLight = new THREE.DirectionalLight(0xfff4dd, 2.05);
     this.sunLight.position.set(55, 85, 45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 260;
-    const d = 95;
+    const d = 105;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.028;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -125,6 +147,7 @@ export class WildEscapeGame {
     this.spotlightLockout = 0;
     this.spotlightAlarmCooldown = 0;
     this.drownTimer = 0; // Land animals drown if in water > 5.0 seconds!
+    this.beachedTimer = 0; // Water animals (except otter/seal/hamster/dragon) die if stranded on land!
     this.timeStopTimer = 0;
     this.hamsterPowerCooldown = 0;
 
@@ -195,6 +218,20 @@ export class WildEscapeGame {
     if (!this.spec.canFly && this.isFlying) {
       this.isFlying = false;
     }
+    this.beachedTimer = 0;
+    if (this.mode === 'playing' && this.spec.spawnsInOcean) {
+      const curDepth = this.getActiveWorld().getWaterDepthAt(this.playerPos.x, this.playerPos.z);
+      if (this.activeServer !== 'wildlands' || curDepth < 0.25) {
+        this.switchServer('wildlands', new THREE.Vector3(215, WATER_LEVEL - 1.2, 12), true);
+        this.isUnderwater = true;
+        this.ui.onToast(
+          this.spec.diesOnLand
+            ? `🌊 Spawned in the Ocean as ${this.spec.name}! Stay in water — going on land will kill you!`
+            : `🌊 Spawned in the Ocean as ${this.spec.name}! Swim deep or slide onto land safely!`,
+          'info'
+        );
+      }
+    }
 
     if (this.ui.onAnimalChanged) this.ui.onAnimalChanged(this.spec);
   }
@@ -214,6 +251,7 @@ export class WildEscapeGame {
     this.blackoutTimer = 0;
     this.blackoutAction = null;
     this.drownTimer = 0;
+    this.beachedTimer = 0;
     this.timeStopTimer = 0;
     this.hamsterPowerCooldown = 0;
     this.captureNetMesh.visible = false;
@@ -245,8 +283,13 @@ export class WildEscapeGame {
     }
     this.packManager.resetAll();
 
-    // Start on Wildlands Server inside Owner's House Living Room!
-    this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.24, 5.2), true);
+    // Water animals spawn directly in the Ocean! Land/amphibious house heroes start inside Owner's House!
+    if (this.spec.spawnsInOcean) {
+      this.switchServer('wildlands', new THREE.Vector3(215, WATER_LEVEL - 1.2, 12), true);
+      this.isUnderwater = true;
+    } else {
+      this.switchServer('wildlands', new THREE.Vector3(-5.8, 0.24, 5.2), true);
+    }
     this.playerVel.set(0, 0, 0);
     this.playerYaw = 0;
     this.camYaw = 0.25;
@@ -260,7 +303,16 @@ export class WildEscapeGame {
     this.isCrouching = false;
     this.zooRagdollCompleted = false;
 
-    this.ui.onToast(`🐾 Escaping your Owner's House! Watch out for Mom (she won't let go unless you Freeze Time!), 2 Brown-Uniform Hunters & 17 huge biomes!`, 'info');
+    if (this.spec.spawnsInOcean) {
+      this.ui.onToast(
+        this.spec.diesOnLand
+          ? `🌊 Spawned in the Ocean as ${this.spec.name}! Explore all 5 Ocean Biomes — stay in water because going on land will kill you!`
+          : `🌊 Spawned in the Ocean as ${this.spec.name}! Swim underwater or slide safely onto beaches!`,
+        'info'
+      );
+    } else {
+      this.ui.onToast(`🐾 Escaping your Owner's House! Mom only grabs you if you go out of the house — press Jump (Space) to break free if she grabs you!`, 'info');
+    }
     this.ui.onModeChanged('playing');
   }
 
@@ -270,7 +322,7 @@ export class WildEscapeGame {
 
   /**
    * Switches between the Wildlands Server (House, Expanded Town, Connected Pet Adoption, 17 Biomes, Max-Sec Zoo)
-   * and the completely separate 4x Bigger Big City Server!
+   * and the completely separate Massive Photorealistic Big City Server!
    */
   switchServer(targetServer, customPos = null, silent = false) {
     this.activeServer = targetServer;
@@ -285,6 +337,7 @@ export class WildEscapeGame {
     this.momGrabbed = false;
     this.momRef = null;
     this.drownTimer = 0;
+    this.beachedTimer = 0;
 
     if (this.nestMesh) {
       this.nestMesh.visible = this.nestServer === targetServer;
@@ -481,11 +534,11 @@ export class WildEscapeGame {
     this.tryCatchPrey(strikePos, radius * 0.72);
   }
 
-  // === TIME FREEZE (33 of 37 animals can Freeze Time! Also breaks you free if Mom grabbed you!) ===
+  // === TIME FREEZE (ONLY the Syrian Hamster can Freeze Time!) ===
   triggerTimeStop() {
     if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
     if (!this.spec.canFreezeTime) {
-      this.ui.onToast(`🚫 ${this.spec.name} cannot Freeze Time! (Most animals — 33 of 37 — have Freeze Time!)`, 'warn');
+      this.ui.onToast(`🚫 Only the Syrian Hamster can Freeze Time! (${this.spec.name} cannot freeze time)`, 'warn');
       return;
     }
     if (this.hamsterPowerCooldown > 0) return;
@@ -494,16 +547,7 @@ export class WildEscapeGame {
     this.hamsterPowerCooldown = 2.5;
     sound.playSpecial();
     this.spawnShockwave(this.playerPos, 30, 0x6ef7ff);
-
-    if (this.momGrabbed) {
-      this.momGrabbed = false;
-      this.momRef = null;
-      this.invulnTimer = 3.5;
-      this.playerVel.set(Math.sin(this.playerYaw) * 10, 5.5, Math.cos(this.playerYaw) * 10);
-      this.ui.onToast('⏱️ TIME FROZEN (7s)!! You broke free from Mom\'s grip — RUN!!', 'success');
-    } else {
-      this.ui.onToast(`⏱️ TIME FROZEN (7s)!! ${this.spec.name} stopped the whole world!`, 'success');
-    }
+    this.ui.onToast(`⏱️ TIME FROZEN (7s)!! Cosmic Syrian Hamster stopped the whole world!`, 'success');
   }
 
   triggerHamsterFire() {
@@ -905,6 +949,36 @@ export class WildEscapeGame {
         this.npcManager.stunNearby(this.playerPos, 9, 4.8);
         this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Soaring high above the 10x platform!`, 'success');
         break;
+      default: {
+        // Universal species-tuned Special for all 50 expanded animals!
+        const fxCol = new THREE.Color(this.spec.accent || '#63f5be').getHex();
+        this.specialActiveTimer = 4.2;
+        this.speedBoostTimer = 4.2;
+        if (this.spec.canFly) {
+          this.isFlying = true;
+          this.isGrounded = false;
+          this.playerVel.y = Math.max(this.playerVel.y, 14.0);
+          this.playerVel.x += forward.x * 25;
+          this.playerVel.z += forward.z * 25;
+        } else if (this.spec.canDiveUnderwater) {
+          this.playerVel.x = forward.x * 28;
+          this.playerVel.z = forward.z * 28;
+          if (!this.isUnderwater) {
+            this.isGrounded = false;
+            this.playerVel.y = 11.5;
+          }
+        } else {
+          this.isGrounded = false;
+          this.playerVel.y = Math.max(12.5, this.spec.jumpForce * 1.15);
+          this.playerVel.x = forward.x * 25;
+          this.playerVel.z = forward.z * 25;
+        }
+        this.spawnShockwave(this.playerPos, 9.0, fxCol);
+        this.spawnParticles(this.playerPos, fxCol, 22, 6);
+        this.npcManager.stunNearby(this.playerPos, 9.0, 4.8);
+        this.ui.onToast(`${this.spec.icon} ${this.spec.specialName}! Unstoppable ${this.spec.name} power!`, 'success');
+        break;
+      }
     }
   }
 
@@ -979,13 +1053,13 @@ export class WildEscapeGame {
   }
 
   /**
-   * Underwater Diving — ONLY aquatic animals (Otter, Seal, Snakes, Python) + Cosmic Hamster!
+   * Underwater Diving — ONLY aquatic animals + Cosmic Hamster + Dragon!
    */
   toggleUnderwaterDive() {
     if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
 
     if (!this.spec.canDiveUnderwater) {
-      this.ui.onToast(`🚫 Only aquatic animals (Otter, Seal, Snakes, Python) & Cosmic Hamster can go underwater!`, 'warn');
+      this.ui.onToast(`🚫 Only aquatic animals, Dragon & Cosmic Hamster can go underwater!`, 'warn');
       return;
     }
 
@@ -1008,6 +1082,7 @@ export class WildEscapeGame {
 
     this.isUnderwater = true;
     this.isCrouching = false;
+    this.beachedTimer = 0;
     this.playerPos.y = Math.max(activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) + 0.4, WATER_LEVEL - 2.2);
     this.spawnParticles(this.playerPos, 0x7af4ff, 22, 5);
     sound.playSplash();
@@ -1022,8 +1097,26 @@ export class WildEscapeGame {
     this.spawnParticles(this.playerPos, 0xb8f8ff, 18, 5);
   }
 
+  breakOutOfMomGrab() {
+    if (!this.momGrabbed) return;
+    if (this.momRef) this.momRef.grabCooldown = 3.5;
+    this.momGrabbed = false;
+    this.momRef = null;
+    this.invulnTimer = 2.6;
+    this.isGrounded = false;
+    const forward = new THREE.Vector3(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+    this.playerVel.set(forward.x * 11, Math.max(12.5, this.spec.jumpForce * 1.15), forward.z * 11);
+    sound.playSpecial();
+    this.spawnParticles(this.playerPos, 0x63f5be, 18, 5);
+    this.ui.onToast('🦘 JUMPED OUT OF MOM\'S GRAB! Run free!', 'success');
+  }
+
   triggerJump() {
-    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.momGrabbed) {
+      this.breakOutOfMomGrab();
+      return;
+    }
     if (this.spec.canFly) {
       this.isFlying = true;
       this.isGrounded = false;
@@ -1343,6 +1436,7 @@ export class WildEscapeGame {
     this.momGrabbed = false;
     this.momRef = null;
     this.drownTimer = 0;
+    this.beachedTimer = 0;
     this.blackoutTimer = 2.2;
     this.blackoutAction = 'drown';
     sound.playSplash();
@@ -1351,6 +1445,26 @@ export class WildEscapeGame {
       true,
       '🌊 YOU DROWNED IN WATER!',
       `${this.spec.name} is a land animal and stayed in water for over 5 seconds! Respawning safely on dry land...`
+    );
+  }
+
+  triggerBeachedDeath() {
+    if (this.blackoutTimer > 0) return;
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.isCrouching = false;
+    this.momGrabbed = false;
+    this.momRef = null;
+    this.drownTimer = 0;
+    this.beachedTimer = 0;
+    this.blackoutTimer = 2.3;
+    this.blackoutAction = 'beached';
+    sound.playHurt();
+    this.ui.onBlackout(
+      true,
+      '💀 YOU DIED ON LAND!',
+      `${this.spec.name} is a water animal and cannot survive on dry land! Respawning safely back in the Ocean...`
     );
   }
 
@@ -1403,6 +1517,12 @@ export class WildEscapeGame {
       this.hearts = this.maxHearts;
       this.invulnTimer = 2.5;
       this.ui.onToast('🏠 You got adopted and brought back to the House! Make another daring escape!', 'info');
+    } else if (act === 'beached') {
+      this.switchServer('wildlands', new THREE.Vector3(215, WATER_LEVEL - 1.2, 12), true);
+      this.isUnderwater = true;
+      this.playerVel.set(0, 0, 0);
+      this.invulnTimer = 2.5;
+      this.ui.onToast(`🌊 Respawned back in the Ocean as ${this.spec.name}! Stay in water — going on land will kill you!`, 'info');
     } else if (act === 'drown') {
       if (this.activeServer === 'city') {
         this.playerPos.set(0, 0.24, 30);
@@ -1690,6 +1810,7 @@ export class WildEscapeGame {
         isRagdoll: this.ragdollTimer > 0,
         ragdollTimer: this.ragdollTimer,
         drownTimer: this.drownTimer,
+        beachedTimer: this.beachedTimer,
         timeStopTimer: this.timeStopTimer,
         nearWater: depth > 0.25,
         attackCd: this.attackCooldown,
@@ -1994,12 +2115,30 @@ export class WildEscapeGame {
         this.drownTimer = Math.max(0, this.drownTimer - dt * 2.5);
       }
 
+      // WATER ANIMAL ON-LAND DEATH RULE (Any underwater animal EXCEPT otter, seal, hamster, or dragon dies if on land!)
+      const onDryLand = nextDepth < 0.15;
+      if (this.spec.diesOnLand && onDryLand && !this.isUnderwater && this.blackoutTimer <= 0) {
+        this.beachedTimer += dt;
+        if (Math.random() < 0.25) {
+          this.spawnParticles(this.playerPos, 0xff6b6b, 1, 2.2);
+        }
+        if (this.beachedTimer >= 3.5) {
+          this.triggerBeachedDeath();
+        }
+      } else {
+        this.beachedTimer = Math.max(0, this.beachedTimer - dt * 3.5);
+      }
+
       if (this.speedBoostTimer > 0 || this.specialActiveTimer > 0) {
         this.tryCatchPrey(this.playerPos, 1.8);
       }
     }
+    if (this.isUnderwater) {
+      this.beachedTimer = 0;
+    }
 
-    // If Owner (Mom) grabbed you, you are trapped tightly in her hands and CANNOT get out unless you Freeze Time!
+    // If Owner (Mom) grabbed you outside the house, she carries you back to put you in the house!
+    // The ONLY way to get out of Mom's grab is by JUMPING (Space / Touch Jump)!
     if (this.momGrabbed && this.momRef) {
       const mYaw = this.momRef.yaw || 0;
       this.playerPos.set(
@@ -2037,6 +2176,12 @@ export class WildEscapeGame {
 
     // Track entering & escaping the City Zoo (Wildlands) or Pet Adoption Center / Pet Shelter!
     const playerInZoo = this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z);
+    const playerInHouse =
+      this.activeServer === 'wildlands' &&
+      this.playerPos.x >= -14.5 &&
+      this.playerPos.x <= 14.5 &&
+      this.playerPos.z >= -10.5 &&
+      this.playerPos.z <= 8.5;
     if (playerInZoo) {
       this.wasInZoo = true;
     } else if (this.activeServer === 'wildlands' && this.wasInZoo) {
@@ -2082,6 +2227,7 @@ export class WildEscapeGame {
       playerUnderwater: this.isUnderwater,
       playerCrouching: this.isCrouching,
       playerInZoo,
+      playerInHouse,
       hasEscapedZoo: this.hasEscapedZoo,
       momHoldingPlayer: this.momGrabbed,
       packMembers: this.packManager.members,
@@ -2115,10 +2261,19 @@ export class WildEscapeGame {
         if (this.invulnTimer > 0) return;
         this.triggerHunterCapture(hunter);
       },
+      onMomPutInHouse: () => {
+        this.momGrabbed = false;
+        this.momRef = null;
+        this.playerPos.set(-5.8, 0.24, 5.2);
+        this.playerVel.set(0, 0, 0);
+        this.invulnTimer = 2.0;
+        this.ui.onToast('🏠 Mom put you right back inside the house! Next time she grabs you outside, press JUMP (Space) to break out!', 'info');
+      },
       onOwnerCatch: (owner) => {
         if (this.invulnTimer > 0 || this.momGrabbed) return;
         if (owner.name === 'Owner (Mom)') {
-          // If Mom grabs you, you CANNOT get out (unless you Freeze Time) — she never kills you!
+          // Mom ONLY grabs you and puts you back in the house if you go OUT of the house!
+          if (playerInHouse) return;
           this.momGrabbed = true;
           this.momRef = owner;
           this.isCrouching = false;
@@ -2127,9 +2282,7 @@ export class WildEscapeGame {
           sound.playAlarm();
           this.spawnParticles(this.playerPos, 0xff6b8a, 18, 4.5);
           this.ui.onToast(
-            this.spec.canFreezeTime
-              ? '👩 MOM GRABBED YOU! You cannot get out! Press ⏱️ Freeze Time (T) to break free!'
-              : '👩 MOM GRABBED YOU! You cannot get out! (Pick a time-freezing animal or Restart!)',
+            '👩 MOM GRABBED YOU OUTSIDE THE HOUSE! She\'s putting you back inside — the ONLY way to get out is by JUMPING (Space / Jump)!',
             'warn'
           );
           return;
@@ -2290,7 +2443,7 @@ export class WildEscapeGame {
       }
       if (this.packOpen) return;
 
-      if (e.code === 'Space' && !this.spec.canFly) this.triggerJump();
+      if (e.code === 'Space' && (this.momGrabbed || !this.spec.canFly)) this.triggerJump();
       if (e.code === 'KeyF') this.triggerAttack();
       if (e.code === 'KeyE') this.triggerSpecial();
       if (e.code === 'KeyB') this.toggleBurrow();

@@ -121,7 +121,7 @@ export function getTerrainHeight(x, z) {
 
   let h = 0;
   const coastFade = THREE.MathUtils.clamp((coastX - 20 - x) / 28, 0, 1);
-  const zooDist = Math.max(Math.abs(x - 22) - 38, Math.abs(z - 88) - 40);
+  const zooDist = Math.max(Math.abs(x - 22) - 40, Math.abs(z - 102) - 58);
   const zooFade = THREE.MathUtils.clamp(zooDist / 16, 0, 1);
 
   // Forest / Jungle rolling terrain (West & NW)

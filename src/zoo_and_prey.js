@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { getTerrainHeight, getCoastlineX } from './world.js';
-import { createEnvTexture } from './textures.js';
+import { createEnvTexture, createSignTexture } from './textures.js';
 import { buildAnimalModel, animateAnimal, getAnimalSpec } from './animals.js';
+import { buildHumanMesh } from './owners.js';
 
 export const ZOO_BOUNDS = {
   minX: -12,
   maxX: 56,
   minZ: 52,
-  maxZ: 124,
+  maxZ: 152,
   enclosureMinX: 15,
   enclosureMaxX: 29,
   enclosureMinZ: 86,
@@ -19,58 +20,93 @@ export const ZOO_BOUNDS = {
 export const ZOO_HABITATS = [
   {
     id: 'lion_savanna',
-    name: '🦁 Lion Savanna Habitat',
+    name: '🦁 Lion Savanna Kopje',
+    subtitle: 'Panthera leo · African Grasslands',
     minX: -10,
     maxX: 12,
-    minZ: 56,
+    minZ: 58,
     maxZ: 84,
     floorColor: 0xc9a855,
     mapColor: '#d4b35b',
     animals: [
-      { animalId: 'lion', x: -3, z: 66 },
-      { animalId: 'lion', x: 5, z: 76 },
+      { animalId: 'lion', x: -3, z: 68 },
+      { animalId: 'lion', x: 5, z: 77 },
     ],
   },
   {
     id: 'cougar_canyon',
-    name: '🐆 Cougar Canyon Habitat',
+    name: '🐅 Big Cat Red-Rock Canyon',
+    subtitle: 'Cougar & Bengal Tiger Exhibit',
     minX: 32,
     maxX: 54,
-    minZ: 56,
+    minZ: 58,
     maxZ: 84,
     floorColor: 0xb87654,
     mapColor: '#c27e5a',
     animals: [
-      { animalId: 'cougar', x: 40, z: 66 },
-      { animalId: 'cougar', x: 46, z: 77 },
+      { animalId: 'cougar', x: 40, z: 67 },
+      { animalId: 'tiger', x: 46, z: 77 },
     ],
   },
   {
     id: 'python_jungle',
-    name: '🐍 Giant Python Jungle Pit',
+    name: '🐊 Rainforest Reptile Lagoon',
+    subtitle: 'Giant Python & Marsh Alligator',
     minX: -10,
     maxX: 12,
-    minZ: 92,
-    maxZ: 120,
+    minZ: 90,
+    maxZ: 116,
     floorColor: 0x3b7a44,
     mapColor: '#3f8a4b',
     animals: [
-      { animalId: 'python', x: -3, z: 102 },
-      { animalId: 'python', x: 5, z: 112 },
+      { animalId: 'python', x: -3, z: 100 },
+      { animalId: 'alligator', x: 4, z: 110 },
     ],
   },
   {
-    id: 'dragon_ice',
-    name: '🐉 Dragon & Arctic Sanctuary',
+    id: 'arctic_cove',
+    name: '🐧 Polar Bear & Penguin Cove',
+    subtitle: 'Glacial Iceberg & Cold-Water Pool',
     minX: 32,
     maxX: 54,
-    minZ: 92,
-    maxZ: 120,
-    floorColor: 0xb5d9eb,
+    minZ: 90,
+    maxZ: 116,
+    floorColor: 0xc2e2f2,
     mapColor: '#a6d6f0',
     animals: [
-      { animalId: 'dragon', x: 43, z: 106 },
-      { animalId: 'fox', x: 38, z: 114 },
+      { animalId: 'polar_bear', x: 44, z: 101 },
+      { animalId: 'penguin', x: 37, z: 109 },
+      { animalId: 'penguin', x: 42, z: 112 },
+    ],
+  },
+  {
+    id: 'safari_meadow',
+    name: '🐘 Elephant & Giraffe Safari',
+    subtitle: 'African Savanna Giants Preserve',
+    minX: -10,
+    maxX: 12,
+    minZ: 122,
+    maxZ: 148,
+    floorColor: 0x99a85c,
+    mapColor: '#9eb55e',
+    animals: [
+      { animalId: 'elephant', x: -2, z: 135 },
+      { animalId: 'giraffe', x: 6, z: 142 },
+    ],
+  },
+  {
+    id: 'panda_dragon',
+    name: '🐼 Bamboo Garden & Mythic Peak',
+    subtitle: 'Giant Panda & Crimson Dragon',
+    minX: 32,
+    maxX: 54,
+    minZ: 122,
+    maxZ: 148,
+    floorColor: 0x6ea858,
+    mapColor: '#69b05d',
+    animals: [
+      { animalId: 'panda', x: 39, z: 132 },
+      { animalId: 'dragon', x: 46, z: 141 },
     ],
   },
 ];
@@ -89,92 +125,282 @@ export function isInsideEnclosure(x, z) {
 }
 
 /**
- * Adds the MASSIVE High-Security 3D City Zoo Compound (double breakable security gates,
- * security baffles, 6 sweeping watchtower spotlights, and 4 Hostile 3D Animal Habitats),
- * 3D Roaming Wild Prey across every biome, and the dynamic Day/Night Sky (Sun, Moon, Stars).
+ * Adds a REALISTIC, VISITABLE 3D City Zoo Park (cobblestone walkways, welcome arch,
+ * ticket booth, Safari Snacks café, park benches, glowing Victorian lamps, 6 glass-walled
+ * naturalistic habitats with educational plaques, 16 animated 3D Zoo Visitors taking photos,
+ * plus 2 outside watchtower spotlights), 3D Wild Prey, and the dynamic Day/Night Sky.
  */
 export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLight, skyScene = scene) {
   const woodTex = createEnvTexture('wood');
+  const cobbleTex = createEnvTexture('cobblestone').clone();
+  cobbleTex.needsUpdate = true;
+  cobbleTex.repeat.set(18, 26);
+  const stoneTex = createEnvTexture('stone_wall').clone();
+  stoneTex.needsUpdate = true;
+  stoneTex.repeat.set(8, 2);
   const colliders = world.colliders;
 
   // =========================================================================
-  // 1. EXPANDED HIGH-SECURITY 3D CITY ZOO COMPOUND (x: -12..56, z: 52..124)
+  // 1. REALISTIC VISITABLE 3D CITY ZOO PARK (x: -12..56, z: 52..152)
   // =========================================================================
   const zooGroup = new THREE.Group();
   scene.add(zooGroup);
 
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x9b9e9c, roughness: 0.88 });
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x2c3238, roughness: 0.42, metalness: 0.72 });
-  const zooWallMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.85 });
-  const roofGreenMat = new THREE.MeshStandardMaterial({ color: 0x2c6e49, roughness: 0.78 });
-  const dangerStripeMat = new THREE.MeshStandardMaterial({ color: 0xe8b52c, roughness: 0.6 });
+  const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.86 });
+  const stoneWallMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xded4c3, roughness: 0.88 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0xa6a39b, roughness: 0.86 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x252c33, roughness: 0.36, metalness: 0.78 });
+  const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d512d, roughness: 0.78 });
+  const roofGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e5c3e, roughness: 0.68 });
+  const dangerStripeMat = new THREE.MeshStandardMaterial({ color: 0xe8b52c, roughness: 0.55 });
+  const viewingGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdff6ff,
+    roughness: 0.06,
+    metalness: 0.05,
+    transmission: 0.55,
+    transparent: true,
+    opacity: 0.34,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+  });
 
-  const zooGroundY = getTerrainHeight(22, 88);
+  const zooGroundY = getTerrainHeight(22, 102);
 
-  // Massive Zoo Courtyard Stone Floor (68 x 72)
-  const courtyard = new THREE.Mesh(new THREE.BoxGeometry(68.5, 0.28, 72.5), concreteMat);
-  courtyard.position.set(22, zooGroundY + 0.06, 88);
+  // Realistic Cobblestone Zoo Park Promenade Floor (68.5 x 100.5)
+  const courtyard = new THREE.Mesh(new THREE.BoxGeometry(68.5, 0.28, 100.5), cobbleMat);
+  courtyard.position.set(22, zooGroundY + 0.06, 102);
   courtyard.receiveShadow = true;
   zooGroup.add(courtyard);
 
-  // Inner Player Holding Enclosure Grassy Pad (15..29, 86..98)
+  // Inner Player Holding Enclosure Grassy Pad (15..29, 86..98) with shade tree & water dish
   const encFloor = new THREE.Mesh(
     new THREE.BoxGeometry(13.8, 0.3, 11.8),
-    new THREE.MeshStandardMaterial({ color: 0x629648, roughness: 0.94 })
+    new THREE.MeshStandardMaterial({ color: 0x5d9644, roughness: 0.94 })
   );
   encFloor.position.set(22, zooGroundY + 0.1, 92);
   encFloor.receiveShadow = true;
   zooGroup.add(encFloor);
 
-  // Grand "CITY ZOO" High-Security Entrance Arch at North Exit (x: 22, z: 52)
-  for (const s of [-1, 1]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(1.7, 7.2, 1.7), zooWallMat);
-    col.position.set(22 + s * 4.4, zooGroundY + 3.6, 52);
-    col.castShadow = true;
-    zooGroup.add(col);
-  }
-  const archSign = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.6, 1.1), roofGreenMat);
-  archSign.position.set(22, zooGroundY + 7.4, 52);
-  archSign.castShadow = true;
-  zooGroup.add(archSign);
+  // Naturalistic enrichment inside Player Enclosure (rock ledge + water bowl + wooden shelter)
+  const encRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), new THREE.MeshStandardMaterial({ color: 0x7d7a72, roughness: 0.92 }));
+  encRock.scale.set(1.4, 0.65, 1.1);
+  encRock.position.set(18.2, zooGroundY + 0.6, 95.2);
+  encRock.castShadow = true;
+  const encWaterRim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 8, 18), concreteMat);
+  encWaterRim.rotation.x = Math.PI / 2;
+  encWaterRim.position.set(25.8, zooGroundY + 0.35, 95.0);
+  const encWaterFill = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshPhysicalMaterial({ color: 0x2ba4cc, roughness: 0.1, clearcoat: 1.0 }));
+  encWaterFill.rotation.x = -Math.PI / 2;
+  encWaterFill.position.set(25.8, zooGroundY + 0.42, 95.0);
+  zooGroup.add(encRock, encWaterRim, encWaterFill);
 
-  // Helper for Zoo Perimeter Walls & Iron Enclosure Bars
-  function addZooWall(x1, z1, x2, z2, height = 5.8, isBars = false, tag = 'zoo_wall') {
+  // --- GRAND "WILDLANDS CITY ZOO" WELCOME ARCH + TICKET BOOTH PLAZA (North Entrance, z = 52) ---
+  for (const s of [-1, 1]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(2.0, 7.6, 2.0), stoneWallMat);
+    col.position.set(22 + s * 4.7, zooGroundY + 3.8, 52);
+    col.castShadow = true;
+    col.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 2.5), roofGreenMat);
+    cap.position.set(22 + s * 4.7, zooGroundY + 7.8, 52);
+    zooGroup.add(col, cap);
+  }
+  // Timber Roof Beam & Readable Illuminated Welcome Banner!
+  const archBeam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.1, 1.3), timberMat);
+  archBeam.position.set(22, zooGroundY + 7.9, 52);
+  archBeam.castShadow = true;
+  const archRoof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 1.8, 4), roofGreenMat);
+  archRoof.rotation.y = Math.PI / 4;
+  archRoof.scale.set(1.3, 1.0, 0.36);
+  archRoof.position.set(22, zooGroundY + 9.6, 52);
+  const welcomeTex = createSignTexture('WILDLANDS CITY ZOO', 'OPEN DAILY · WILDLIFE SANCTUARY', '#1b4d34', '#f7d87c');
+  const welcomeSignMat = new THREE.MeshStandardMaterial({ map: welcomeTex, roughness: 0.45 });
+  const signFront = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 1.85), welcomeSignMat);
+  signFront.position.set(22, zooGroundY + 7.9, 51.32);
+  signFront.rotation.y = Math.PI;
+  const signBack = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 1.85), welcomeSignMat);
+  signBack.position.set(22, zooGroundY + 7.9, 52.68);
+  zooGroup.add(archBeam, archRoof, signFront, signBack);
+
+  // Ticket Booth Kiosk just inside the North Entrance (x: 15.2, z: 55.6)
+  const ticketGroup = new THREE.Group();
+  ticketGroup.position.set(15.2, zooGroundY + 0.2, 55.6);
+  const boothBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.3, 2.6), stoneWallMat);
+  boothBase.position.y = 0.65;
+  boothBase.castShadow = true;
+  const boothGlass = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 2.4), viewingGlassMat);
+  boothGlass.position.y = 1.95;
+  const boothRoof = new THREE.Mesh(new THREE.ConeGeometry(2.7, 1.1, 4), roofGreenMat);
+  boothRoof.rotation.y = Math.PI / 4;
+  boothRoof.position.y = 3.15;
+  const ticketSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 0.72),
+    new THREE.MeshStandardMaterial({ map: createSignTexture('TICKETS & ZOO MAP', 'ADULTS $12 · KIDS FREE', '#245940', '#ffe38a') })
+  );
+  ticketSign.position.set(0, 2.68, 1.26);
+  ticketGroup.add(boothBase, boothGlass, boothRoof, ticketSign);
+  zooGroup.add(ticketGroup);
+  colliders.push({ minX: 13.4, maxX: 17.0, minZ: 54.2, maxZ: 57.0, height: 3.5, tag: 'zoo_wall' });
+
+  // Safari Snacks & Ice-Cream Café Kiosk (x: 28.8, z: 109.5) + Picnic Tables!
+  const cafeGroup = new THREE.Group();
+  cafeGroup.position.set(28.5, zooGroundY + 0.2, 109.5);
+  const cafeCounter = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 2.8), timberMat);
+  cafeCounter.position.y = 0.6;
+  cafeCounter.castShadow = true;
+  const cafeCanopy = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.25, 3.4), new THREE.MeshStandardMaterial({ color: 0xc94234, roughness: 0.7 }));
+  cafeCanopy.position.y = 2.75;
+  for (const px of [-1.7, 1.7]) {
+    for (const pz of [-1.2, 1.2]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 8), timberMat);
+      post.position.set(px, 1.35, pz);
+      cafeGroup.add(post);
+    }
+  }
+  const cafeSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 0.85),
+    new THREE.MeshStandardMaterial({ map: createSignTexture('SAFARI SNACKS', 'ICE CREAM · COFFEE · PRETZELS', '#7a251c', '#ffe38a') })
+  );
+  cafeSign.position.set(-1.92, 2.75, 0);
+  cafeSign.rotation.y = -Math.PI / 2;
+  cafeGroup.add(cafeCounter, cafeCanopy, cafeSign);
+  zooGroup.add(cafeGroup);
+  colliders.push({ minX: 26.5, maxX: 30.5, minZ: 108.0, maxZ: 111.0, height: 3.0, tag: 'zoo_wall' });
+
+  // Wooden Park Benches, Flower Planters, Trash Cans & Victorian Night-Glowing Lamps along Central Promenade!
+  const zooLampBulbs = [];
+  const benchPositions = [
+    [14.2, 68, Math.PI / 2],
+    [29.8, 68, -Math.PI / 2],
+    [14.2, 102, Math.PI / 2],
+    [29.8, 128, -Math.PI / 2],
+    [14.2, 134, Math.PI / 2],
+    [22.0, 147, Math.PI],
+  ];
+  for (const [bx, bz, rot] of benchPositions) {
+    const bg = new THREE.Group();
+    bg.position.set(bx, zooGroundY + 0.2, bz);
+    bg.rotation.y = rot;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.65), timberMat);
+    seat.position.y = 0.52;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.52, 0.1), timberMat);
+    back.position.set(0, 0.84, -0.28);
+    back.rotation.x = -0.15;
+    for (const lx of [-0.9, 0.9]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.6), ironMat);
+      leg.position.set(lx, 0.26, 0);
+      bg.add(leg);
+    }
+    bg.add(seat, back);
+    zooGroup.add(bg);
+  }
+
+  // 10 Victorian Zoo Park Lamp Posts (warm glowing lanterns at dusk & night!)
+  const lampBulbGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  const lampPositions = [
+    [14.0, 58], [30.0, 58],
+    [14.0, 82], [30.0, 82],
+    [14.0, 108], [30.0, 108],
+    [14.0, 132], [30.0, 132],
+    [14.0, 148], [30.0, 148],
+  ];
+  for (const [lx, lz] of lampPositions) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 4.4, 8), ironMat);
+    post.position.set(lx, zooGroundY + 2.35, lz);
+    post.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.32, 6), ironMat);
+    cap.position.set(lx, zooGroundY + 4.82, lz);
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2c2, emissive: 0xffc852, emissiveIntensity: 0.45 });
+    const bulb = new THREE.Mesh(lampBulbGeo, bulbMat);
+    bulb.position.set(lx, zooGroundY + 4.55, lz);
+    zooLampBulbs.push(bulbMat);
+    zooGroup.add(post, cap, bulb);
+  }
+
+  // Lush Central Floral Planter Islands & Ornamental Park Trees
+  const flowerColors = [0xff6b8a, 0xffd166, 0xa855f7, 0xff8c42];
+  for (const [fx, fz] of [[22, 68], [22, 114], [22, 138]]) {
+    const curb = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.55, 16), stoneWallMat);
+    curb.position.set(fx, zooGroundY + 0.4, fz);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.58, 16), new THREE.MeshStandardMaterial({ color: 0x453121, roughness: 0.96 }));
+    soil.position.set(fx, zooGroundY + 0.42, fz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 3.2, 8), timberMat);
+    trunk.position.set(fx, zooGroundY + 2.1, fz);
+    const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 1), new THREE.MeshStandardMaterial({ color: 0x3b7d3c, roughness: 0.88 }));
+    canopy.position.set(fx, zooGroundY + 4.1, fz);
+    canopy.castShadow = true;
+    zooGroup.add(curb, soil, trunk, canopy);
+    for (let fl = 0; fl < 8; fl++) {
+      const a = (fl / 8) * Math.PI * 2;
+      const bloom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 8, 6),
+        new THREE.MeshStandardMaterial({ color: flowerColors[fl % flowerColors.length], roughness: 0.7 })
+      );
+      bloom.position.set(fx + Math.cos(a) * 1.35, zooGroundY + 0.82, fz + Math.sin(a) * 1.35);
+      zooGroup.add(bloom);
+    }
+    colliders.push({ minX: fx - 2.3, maxX: fx + 2.3, minZ: fz - 2.3, maxZ: fz + 2.3, height: 1.5, tag: 'furniture' });
+  }
+
+  // Helper for Zoo Perimeter Walls, Iron Bars & Modern Tempered-Glass Viewing Walls!
+  function addZooWall(x1, z1, x2, z2, height = 5.8, mode = 'stone', tag = 'zoo_wall') {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const cx = (x1 + x2) / 2;
     const cz = (z1 + z2) / 2;
     const rotY = -Math.atan2(z2 - z1, x2 - x1);
 
-    if (isBars) {
+    if (mode === 'glass') {
+      // Realistic Modern Zoo Exhibit Wall: natural stone base + gleaming tempered viewing glass + steel posts!
+      const g = new THREE.Group();
+      g.position.set(cx, zooGroundY, cz);
+      g.rotation.y = rotY;
+      const baseH = 0.78;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(len, baseH, 0.44), stoneWallMat);
+      base.position.y = baseH / 2;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      const glassH = Math.max(0.8, height - baseH);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, glassH, 0.08), viewingGlassMat);
+      glass.position.y = baseH + glassH / 2;
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.16), ironMat);
+      topRail.position.y = height;
+      g.add(base, glass, topRail);
+      const posts = Math.max(2, Math.floor(len / 4.2));
+      for (let i = 0; i <= posts; i++) {
+        const px = -len / 2 + (i / posts) * len;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, height, 0.16), ironMat);
+        post.position.set(px, height / 2, 0);
+        g.add(post);
+      }
+      zooGroup.add(g);
+    } else if (mode === 'bars' || mode === true) {
       const g = new THREE.Group();
       g.position.set(cx, zooGroundY, cz);
       g.rotation.y = rotY;
       const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.18), ironMat);
       topRail.position.y = height;
-      const botRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.28, 0.24), concreteMat);
-      botRail.position.y = 0.14;
+      const botRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.34, 0.28), stoneWallMat);
+      botRail.position.y = 0.17;
       g.add(topRail, botRail);
       const barCount = Math.max(2, Math.floor(len / 0.95));
       for (let i = 0; i <= barCount; i++) {
         const bx = -len / 2 + (i / barCount) * len;
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, height, 6), ironMat);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, height, 6), ironMat);
         bar.position.set(bx, height / 2, 0);
         g.add(bar);
       }
       zooGroup.add(g);
     } else {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.78), zooWallMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.82), stoneWallMat);
       m.position.set(cx, zooGroundY + height / 2, cz);
       m.rotation.y = rotY;
       m.castShadow = true;
       m.receiveShadow = true;
       zooGroup.add(m);
-      // Security barbed iron top bar along high outer walls
       if (height >= 5.0) {
-        const topWire = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.22), ironMat);
-        topWire.position.set(cx, zooGroundY + height + 0.35, cz);
-        topWire.rotation.y = rotY;
-        zooGroup.add(topWire);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(len, 0.28, 1.05), concreteMat);
+        cap.position.set(cx, zooGroundY + height + 0.14, cz);
+        cap.rotation.y = rotY;
+        zooGroup.add(cap);
       }
     }
 
@@ -188,28 +414,24 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     });
   }
 
-  // Tall High-Security Outer Perimeter Walls (Height 6.2 — only ONE narrow North Exit Gate at x: 18.6..25.4, z: 52!)
-  addZooWall(-12, 52, 18.4, 52, 6.2, false, 'zoo_wall');
-  addZooWall(25.6, 52, 56, 52, 6.2, false, 'zoo_wall');
-  addZooWall(-12, 124, 56, 124, 6.2, false, 'zoo_wall');
-  addZooWall(-12, 52, -12, 124, 6.2, false, 'zoo_wall');
-  addZooWall(56, 52, 56, 124, 6.2, false, 'zoo_wall');
+  // Natural Dressed-Stone Zoo Park Perimeter Walls (Height 6.2 — Grand North Entrance Gate at x: 18.4..25.6, z: 52!)
+  addZooWall(-12, 52, 18.4, 52, 6.2, 'stone', 'zoo_wall');
+  addZooWall(25.6, 52, 56, 52, 6.2, 'stone', 'zoo_wall');
+  addZooWall(-12, 152, 56, 152, 6.2, 'stone', 'zoo_wall');
+  addZooWall(-12, 52, -12, 152, 6.2, 'stone', 'zoo_wall');
+  addZooWall(56, 52, 56, 152, 6.2, 'stone', 'zoo_wall');
 
-  // Inner Security Baffle Walls creating a tense escape gauntlet corridor!
-  addZooWall(13.5, 74, 24.5, 74, 3.8, false, 'zoo_wall');
-  addZooWall(19.5, 63, 30.5, 63, 3.8, false, 'zoo_wall');
-
-  // Inner Player Holding Enclosure Bars (15..29, 86..98) — taller bars (3.4) + breakable inner gate (2 hits!)
-  addZooWall(15, 86, 20.1, 86, 3.4, true, 'fence');
-  addZooWall(23.9, 86, 29, 86, 3.4, true, 'fence');
-  addZooWall(15, 98, 29, 98, 3.4, true, 'fence');
-  addZooWall(15, 86, 15, 98, 3.4, true, 'fence');
-  addZooWall(29, 86, 29, 98, 3.4, true, 'fence');
+  // Inner Player Holding Exhibit (15..29, 86..98) with Tempered Viewing Glass + Breakable Keeper Gate (2 hits!)
+  addZooWall(15, 86, 20.1, 86, 3.3, 'glass', 'fence');
+  addZooWall(23.9, 86, 29, 86, 3.3, 'glass', 'fence');
+  addZooWall(15, 98, 29, 98, 3.3, 'glass', 'fence');
+  addZooWall(15, 86, 15, 98, 3.3, 'glass', 'fence');
+  addZooWall(29, 86, 29, 98, 3.3, 'glass', 'fence');
 
   // 1) Reinforced Inner Holding Gate (x: 22, z: 86) — takes 2 Attack hits to smash open!
   const gateDoorMesh = new THREE.Mesh(
     new THREE.BoxGeometry(3.6, 3.1, 0.28),
-    new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb57b3d, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9c6530, roughness: 0.78 })
   );
   gateDoorMesh.position.set(22, zooGroundY + 1.55, 86);
   gateDoorMesh.castShadow = true;
@@ -228,10 +450,10 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   // 2) Heavy Outer North Exit Security Gate (x: 22, z: 52) — takes 3 Attack hits to break free (or burrow/fly)!
   const outerGateGroup = new THREE.Group();
   outerGateGroup.position.set(22, zooGroundY, 52);
-  const outerDoorBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.6, 0.36), ironMat);
-  outerDoorBody.position.y = 2.3;
-  const outerStripe = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.45, 0.42), dangerStripeMat);
-  outerStripe.position.y = 2.3;
+  const outerDoorBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.4, 0.34), ironMat);
+  outerDoorBody.position.y = 2.2;
+  const outerStripe = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 0.4), dangerStripeMat);
+  outerStripe.position.y = 2.2;
   outerGateGroup.add(outerDoorBody, outerStripe);
   zooGroup.add(outerGateGroup);
 
@@ -256,7 +478,6 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     gateDoorMesh.visible = !open;
     gateCollider.height = open ? -10 : 3.3;
 
-    // Also re-lock the heavy Outer North Exit Gate whenever the player is put back in the Zoo!
     if (!open) {
       outerGateOpen = false;
       outerGateHp = 3;
@@ -266,7 +487,6 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   }
 
   function damageGates(pos, radius = 4.2) {
-    // Check Inner Holding Gate (22, 86)
     if (!enclosureGateOpen && Math.hypot(pos.x - 22, pos.z - 86) < radius) {
       innerGateHp--;
       if (innerGateHp <= 0) {
@@ -277,7 +497,6 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       }
       return { broken: false, which: 'inner', remaining: innerGateHp };
     }
-    // Check Heavy Outer Exit Security Gate (22, 52)
     if (!outerGateOpen && Math.hypot(pos.x - 22, pos.z - 52) < radius + 1.0) {
       outerGateHp--;
       if (outerGateHp <= 0) {
@@ -291,12 +510,14 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     return null;
   }
 
-  // --- 4 OTHER 3D ZOO HABITATS WITH TERRITORIAL 3D ZOO ANIMALS THAT ATTACK YOU! ---
+  // --- 6 REALISTIC GLASS-WALLED NATURALISTIC ZOO HABITATS WITH EDUCATIONAL PLAQUES & LIVING ANIMALS! ---
   const zooAnimals = [];
-  const rockDecorMat = new THREE.MeshStandardMaterial({ color: 0x7a766d, roughness: 0.92 });
-  const iceDecorMat = new THREE.MeshPhysicalMaterial({ color: 0x9ce2ff, roughness: 0.16, clearcoat: 0.9 });
+  const rockDecorMat = new THREE.MeshStandardMaterial({ color: 0x7c766b, roughness: 0.92 });
+  const iceDecorMat = new THREE.MeshPhysicalMaterial({ color: 0x9ce2ff, roughness: 0.14, clearcoat: 1.0 });
   const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7a38, roughness: 0.88 });
+  const bambooMat = new THREE.MeshStandardMaterial({ color: 0x569e42, roughness: 0.65 });
   const trunkDecorMat = new THREE.MeshStandardMaterial({ color: 0x6b4b2e, roughness: 0.92 });
+  const exhibitWaterMat = new THREE.MeshPhysicalMaterial({ color: 0x1d8eb0, roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.84 });
 
   for (const hab of ZOO_HABITATS) {
     const w = hab.maxX - hab.minX;
@@ -304,7 +525,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     const cx = (hab.minX + hab.maxX) / 2;
     const cz = (hab.minZ + hab.maxZ) / 2;
 
-    // Habitat biome floor pad
+    // Naturalistic biome ground pad
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(w, 0.28, d),
       new THREE.MeshStandardMaterial({ color: hab.floorColor, roughness: 0.93 })
@@ -313,46 +534,95 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     floor.receiveShadow = true;
     zooGroup.add(floor);
 
-    // Low habitat viewing fence with WIDE open entrance facing the central zoo walkway (x = 22)
-    // so you can walk right into other zoo habitats (and trigger territorial animals!)
+    // Modern Tempered Viewing Glass Exhibit Walls with a Keeper Access Opening on the walkway side!
     const isWest = cx < 22;
     const innerEdgeX = isWest ? hab.maxX : hab.minX;
-    addZooWall(hab.minX, hab.minZ, hab.maxX, hab.minZ, 1.5, true, 'fence');
-    addZooWall(hab.minX, hab.maxZ, hab.maxX, hab.maxZ, 1.5, true, 'fence');
-    // Leave an 8-unit open archway on the central walkway side!
-    addZooWall(innerEdgeX, hab.minZ, innerEdgeX, cz - 4.2, 1.5, true, 'fence');
-    addZooWall(innerEdgeX, cz + 4.2, innerEdgeX, hab.maxZ, 1.5, true, 'fence');
+    addZooWall(hab.minX, hab.minZ, hab.maxX, hab.minZ, 2.3, 'glass', 'fence');
+    addZooWall(hab.minX, hab.maxZ, hab.maxX, hab.maxZ, 2.3, 'glass', 'fence');
+    addZooWall(innerEdgeX, hab.minZ, innerEdgeX, cz - 3.6, 2.3, 'glass', 'fence');
+    addZooWall(innerEdgeX, cz + 3.6, innerEdgeX, hab.maxZ, 2.3, 'glass', 'fence');
 
-    // Habitat-themed 3D Scenery
+    // Readable Brass-Framed Educational Zoo Plaque mounted outside each habitat along the walkway!
+    const plaqueStand = new THREE.Group();
+    const px = isWest ? innerEdgeX + 1.0 : innerEdgeX - 1.0;
+    plaqueStand.position.set(px, zooGroundY + 0.2, cz - 5.5);
+    plaqueStand.rotation.y = isWest ? Math.PI / 2 : -Math.PI / 2;
+    const pLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 8), ironMat);
+    pLeg.position.y = 0.58;
+    const pBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.82, 0.08),
+      new THREE.MeshStandardMaterial({ map: createSignTexture(hab.name, hab.subtitle, '#1b3d2b', '#f5d77f'), roughness: 0.4 })
+    );
+    pBoard.position.set(0, 1.25, 0);
+    pBoard.rotation.x = -0.38;
+    plaqueStand.add(pLeg, pBoard);
+    zooGroup.add(plaqueStand);
+
+    // Rich Naturalistic Habitat Scenery
     if (hab.id === 'lion_savanna') {
-      const prideRock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8, 0), rockDecorMat);
-      prideRock.scale.set(1.5, 0.75, 1.2);
-      prideRock.position.set(cx - 2.5, zooGroundY + 1.2, cz);
-      const acaciaTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 4.4, 7), trunkDecorMat);
-      acaciaTrunk.position.set(cx + 3.2, zooGroundY + 2.2, cz - 5.5);
-      const acaciaTop = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.2, 0.9, 9), treeLeafMat);
-      acaciaTop.position.set(cx + 3.2, zooGroundY + 4.5, cz - 5.5);
-      zooGroup.add(prideRock, acaciaTrunk, acaciaTop);
+      const prideRock = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 1), rockDecorMat);
+      prideRock.scale.set(1.5, 0.78, 1.2);
+      prideRock.position.set(cx - 2.5, zooGroundY + 1.25, cz);
+      prideRock.castShadow = true;
+      const acaciaTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 4.8, 8), trunkDecorMat);
+      acaciaTrunk.position.set(cx + 3.2, zooGroundY + 2.4, cz - 5.5);
+      const acaciaTop = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 2.2, 0.9, 10), treeLeafMat);
+      acaciaTop.position.set(cx + 3.2, zooGroundY + 4.9, cz - 5.5);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(3.0, 18), exhibitWaterMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(cx + 2.5, zooGroundY + 0.27, cz + 6);
+      zooGroup.add(prideRock, acaciaTrunk, acaciaTop, pool);
     } else if (hab.id === 'cougar_canyon') {
-      for (const [rx, rz, rs] of [[cx + 2, cz - 4, 2.2], [cx - 2, cz + 5, 1.9]]) {
-        const mesa = new THREE.Mesh(new THREE.CylinderGeometry(rs * 0.7, rs, 3.2, 7), new THREE.MeshStandardMaterial({ color: 0xb05b3b, roughness: 0.9 }));
-        mesa.position.set(rx, zooGroundY + 1.6, rz);
+      for (const [rx, rz, rs] of [[cx + 2, cz - 4, 2.4], [cx - 2.5, cz + 5.5, 2.0]]) {
+        const mesa = new THREE.Mesh(new THREE.CylinderGeometry(rs * 0.7, rs, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0xb05b3b, roughness: 0.9 }));
+        mesa.position.set(rx, zooGroundY + 1.8, rz);
+        mesa.castShadow = true;
         zooGroup.add(mesa);
       }
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 5.4, 8), trunkDecorMat);
+      log.rotation.z = Math.PI / 2 - 0.15;
+      log.position.set(cx, zooGroundY + 1.2, cz);
+      zooGroup.add(log);
     } else if (hab.id === 'python_jungle') {
-      const swamp = new THREE.Mesh(new THREE.CircleGeometry(4.2, 18), new THREE.MeshStandardMaterial({ color: 0x226952, roughness: 0.25 }));
+      const swamp = new THREE.Mesh(new THREE.CircleGeometry(5.2, 20), exhibitWaterMat);
       swamp.rotation.x = -Math.PI / 2;
-      swamp.position.set(cx, zooGroundY + 0.26, cz);
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 5.2, 8), trunkDecorMat);
+      swamp.position.set(cx, zooGroundY + 0.27, cz);
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 5.8, 8), trunkDecorMat);
       log.rotation.z = Math.PI / 2;
       log.position.set(cx - 2, zooGroundY + 0.55, cz - 6);
       zooGroup.add(swamp, log);
-    } else if (hab.id === 'dragon_ice') {
-      for (const [ix, iz] of [[cx + 3, cz - 5], [cx - 2, cz + 6], [cx + 4, cz + 4]]) {
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.6, 6), iceDecorMat);
-        spire.position.set(ix, zooGroundY + 2.3, iz);
-        zooGroup.add(spire);
+    } else if (hab.id === 'arctic_cove') {
+      const icePool = new THREE.Mesh(new THREE.CircleGeometry(5.5, 20), exhibitWaterMat);
+      icePool.rotation.x = -Math.PI / 2;
+      icePool.position.set(cx, zooGroundY + 0.27, cz);
+      zooGroup.add(icePool);
+      for (const [ix, iz, ih] of [[cx + 4, cz - 5, 4.2], [cx - 3, cz + 6, 3.4], [cx + 5, cz + 5, 3.8]]) {
+        const berg = new THREE.Mesh(new THREE.ConeGeometry(1.7, ih, 6), iceDecorMat);
+        berg.position.set(ix, zooGroundY + ih / 2, iz);
+        berg.castShadow = true;
+        zooGroup.add(berg);
       }
+    } else if (hab.id === 'safari_meadow') {
+      const feeder = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 1.4), timberMat);
+      feeder.position.set(cx + 3, zooGroundY + 0.9, cz - 5);
+      const hay = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.6, 1.1), new THREE.MeshStandardMaterial({ color: 0xe0b952, roughness: 0.95 }));
+      hay.position.set(cx + 3, zooGroundY + 1.65, cz - 5);
+      const treeT = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.48, 5.6, 8), trunkDecorMat);
+      treeT.position.set(cx - 3.5, zooGroundY + 2.8, cz + 4);
+      const treeC = new THREE.Mesh(new THREE.DodecahedronGeometry(3.0, 1), treeLeafMat);
+      treeC.position.set(cx - 3.5, zooGroundY + 6.0, cz + 4);
+      zooGroup.add(feeder, hay, treeT, treeC);
+    } else if (hab.id === 'panda_dragon') {
+      for (let b = 0; b < 14; b++) {
+        const bx = cx - 6 + (b % 5) * 2.8;
+        const bz = cz - 7 + Math.floor(b / 5) * 5.2;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.8 + (b % 3), 6), bambooMat);
+        stalk.position.set(bx, zooGroundY + 2.5, bz);
+        zooGroup.add(stalk);
+      }
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 5.2, 6), rockDecorMat);
+      spire.position.set(cx + 4.5, zooGroundY + 2.6, cz + 5);
+      zooGroup.add(spire);
     }
 
     // Spawn Territorial 3D Zoo Animals inside each habitat!
@@ -361,7 +631,6 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       const rig = buildAnimalModel(aDef.animalId);
       rig.root.position.set(aDef.x, zooGroundY + 0.22, aDef.z);
 
-      // Red Danger Marker above territorial habitat animal when provoked!
       const aggroDot = new THREE.Mesh(
         new THREE.ConeGeometry(0.22, 0.55, 6),
         new THREE.MeshBasicMaterial({ color: 0xff3b3b })
@@ -388,6 +657,62 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         alerted: false,
       });
     }
+  }
+
+  // --- 16 LIVING, ANIMATED 3D ZOO VISITORS (Families, Adults & Kids taking Photos!) ---
+  const zooVisitors = [];
+  const visitorOutfits = [
+    { shirt: 0xd94f4f, pants: 0x2d4366, skin: 0xebb995, hair: 0x3b2618, hat: 0xf2d58a, cam: true, pack: true, scale: 1.0 },
+    { shirt: 0x3d8bc9, pants: 0x353b42, skin: 0xc98c65, hair: 0x1a1512, hat: null, cam: false, pack: true, scale: 0.96 },
+    { shirt: 0xe8a838, pants: 0x455a44, skin: 0xf0c7a8, hair: 0x8f5b2c, hat: 0xd95b43, cam: false, pack: false, scale: 0.72 }, // Kid!
+    { shirt: 0x52a36e, pants: 0x3a4961, skin: 0x8c593a, hair: 0x171311, hat: 0xebe4d4, cam: true, pack: false, scale: 1.02 },
+    { shirt: 0x8e5ec4, pants: 0x2e3138, skin: 0xe6b492, hair: 0x291d16, hat: null, cam: true, pack: true, scale: 0.95 },
+    { shirt: 0xe06b95, pants: 0x3b5882, skin: 0xf2ccb0, hair: 0xd6a656, hat: null, cam: false, pack: false, scale: 0.74 }, // Kid!
+    { shirt: 0x2e858c, pants: 0x473d33, skin: 0xd69d76, hair: 0x211914, hat: 0x4a5568, cam: true, pack: true, scale: 1.04 },
+    { shirt: 0xc76238, pants: 0x344257, skin: 0xebb995, hair: 0x6b4528, hat: null, cam: false, pack: false, scale: 0.98 },
+  ];
+  const visitorWalkNodes = [
+    new THREE.Vector3(14.5, zooGroundY + 0.2, 62),
+    new THREE.Vector3(29.5, zooGroundY + 0.2, 62),
+    new THREE.Vector3(14.5, zooGroundY + 0.2, 76),
+    new THREE.Vector3(29.5, zooGroundY + 0.2, 76),
+    new THREE.Vector3(14.5, zooGroundY + 0.2, 100),
+    new THREE.Vector3(29.5, zooGroundY + 0.2, 100),
+    new THREE.Vector3(14.5, zooGroundY + 0.2, 118),
+    new THREE.Vector3(29.5, zooGroundY + 0.2, 118),
+    new THREE.Vector3(14.5, zooGroundY + 0.2, 134),
+    new THREE.Vector3(29.5, zooGroundY + 0.2, 134),
+    new THREE.Vector3(22.0, zooGroundY + 0.2, 146),
+  ];
+
+  for (let i = 0; i < 16; i++) {
+    const o = visitorOutfits[i % visitorOutfits.length];
+    const rig = buildHumanMesh({
+      shirtColor: o.shirt,
+      pantsColor: o.pants,
+      hatColor: o.hat,
+      skinColor: o.skin,
+      hairColor: o.hair,
+      isVisitor: true,
+      hasBackpack: o.pack,
+      hasCamera: o.cam,
+      scale: o.scale,
+    });
+    const startNode = visitorWalkNodes[i % visitorWalkNodes.length];
+    const pos = startNode.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.0, 0, (Math.random() - 0.5) * 4.0));
+    rig.root.position.copy(pos);
+    zooGroup.add(rig.root);
+
+    zooVisitors.push({
+      rig,
+      pos,
+      yaw: Math.random() * Math.PI * 2,
+      targetIdx: (i + 2) % visitorWalkNodes.length,
+      pauseTimer: Math.random() * 4.0,
+      flashTimer: 0,
+      nextPhotoTimer: 3 + Math.random() * 6,
+      speed: (2.2 + Math.random() * 1.1) * (o.scale < 0.85 ? 0.9 : 1.0),
+    });
   }
 
   function stunZooAnimals(center, radius, duration = 4.5) {
@@ -909,6 +1234,60 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       });
     }
 
+    // --- 16 ANIMATED 3D ZOO VISITORS STROLLING & ADMIRING EXHIBITS WITH CAMERA FLASHES! ---
+    const lampGlow = 0.28 + nightFactor * 2.1;
+    for (const bm of zooLampBulbs) {
+      bm.emissiveIntensity = lampGlow;
+    }
+    for (const v of zooVisitors) {
+      if (v.flashTimer > 0) {
+        v.flashTimer -= dt;
+        if (v.rig.cameraFlash) v.rig.cameraFlash.visible = v.flashTimer > 0;
+      }
+      if (v.pauseTimer > 0) {
+        v.pauseTimer -= dt;
+        // Face nearest exhibit glass & occasionally snap a photo flash!
+        const targetFaceYaw = v.pos.x < 22 ? -Math.PI / 2 : Math.PI / 2;
+        v.yaw = THREE.MathUtils.lerp(v.yaw, targetFaceYaw, Math.min(1, 3.5 * dt));
+        v.rig.root.rotation.y = v.yaw;
+        v.rig.legs[0].rotation.x *= 0.85;
+        v.rig.legs[1].rotation.x *= 0.85;
+        v.rig.arms[0].rotation.x = Math.sin(worldAnimElapsed * 2.2) * 0.1;
+        v.rig.arms[1].rotation.x = v.rig.cameraFlash ? -0.95 : Math.sin(worldAnimElapsed * 2.4 + 1) * 0.15;
+        v.nextPhotoTimer -= dt;
+        if (v.rig.cameraFlash && v.nextPhotoTimer <= 0) {
+          v.nextPhotoTimer = 5 + Math.random() * 7;
+          v.flashTimer = 0.14;
+          v.rig.cameraFlash.visible = true;
+        }
+        continue;
+      }
+
+      const goal = visitorWalkNodes[v.targetIdx];
+      const dx = goal.x - v.pos.x;
+      const dz = goal.z - v.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1.35) {
+        v.targetIdx = (v.targetIdx + 1 + Math.floor(Math.random() * 3)) % visitorWalkNodes.length;
+        v.pauseTimer = 2.4 + Math.random() * 4.2;
+      } else {
+        v.pos.x = THREE.MathUtils.clamp(v.pos.x + (dx / dist) * v.speed * dt, 13.0, 31.0);
+        v.pos.z = THREE.MathUtils.clamp(v.pos.z + (dz / dist) * v.speed * dt, 55.0, 149.0);
+        // Keep visitors out of the inner player enclosure (15..29, 86..98)
+        if (v.pos.x > 14.3 && v.pos.x < 29.7 && v.pos.z > 85.2 && v.pos.z < 98.8) {
+          v.pos.x = v.pos.x < 22 ? 13.8 : 30.2;
+        }
+        v.yaw = Math.atan2(dx, dz);
+        v.rig.root.rotation.y = v.yaw;
+        const sw = Math.sin(worldAnimElapsed * 6.5 + v.targetIdx) * 0.48;
+        v.rig.legs[0].rotation.x = sw;
+        v.rig.legs[1].rotation.x = -sw;
+        v.rig.arms[0].rotation.x = -sw * 0.55;
+        v.rig.arms[1].rotation.x = sw * 0.55;
+      }
+      v.rig.root.position.set(v.pos.x, zooGroundY + 0.2, v.pos.z);
+    }
+
     return {
       dayTime,
       daylight,
@@ -924,6 +1303,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     preyList,
     habitats: ZOO_HABITATS,
     zooAnimals,
+    zooVisitors,
     setEnclosureGateOpen,
     damageGates,
     stunZooAnimals,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createEnvTexture } from './textures.js';
+import { createEnvTexture, createSignTexture } from './textures.js';
+import { buildHumanMesh } from './owners.js';
 
 export const CITY_RADIUS = 820;
 
@@ -23,10 +24,10 @@ export function isInsideShelter(x, z) {
 }
 
 /**
- * Separate 3D "Big City Server" (far away from any forest! Now 10x bigger platform!)
- * Features skyscrapers with glowing night windows, wide downtown avenues,
- * central plaza fountain, parked buses/cars, the 3D Pet Shelter with Adopters,
- * and 3D city prey (pigeons & alley mice).
+ * Separate 3D "Big City Server" — Massive Photorealistic Metropolis!
+ * Features 100+ reflective glass skyscrapers & brick towers, 11-avenue boulevard grid,
+ * working 3D traffic lights, animated 3D cars/taxis/buses, sidewalk trees, central plaza fountain,
+ * 3D Pet Shelter with lifelike Adopters, and 3D city prey.
  */
 export function createCityServer(scene) {
   const root = new THREE.Group();
@@ -43,32 +44,39 @@ export function createCityServer(scene) {
   floorTex.repeat.set(6, 5);
   const brickTex = createEnvTexture('brick');
   brickTex.repeat.set(4, 3);
+  const glassTex = createEnvTexture('glass_tower').clone();
+  glassTex.needsUpdate = true;
+  glassTex.repeat.set(2, 4);
 
   // 1. Flat Urban Ground Plaza & Road Grid (zero forest anywhere!)
   const cityGround = new THREE.Mesh(
     new THREE.PlaneGeometry(CITY_RADIUS * 2.4, CITY_RADIUS * 2.4),
-    new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x454a52, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x3b4048, roughness: 0.88 })
   );
   cityGround.rotation.x = -Math.PI / 2;
   cityGround.receiveShadow = true;
   root.add(cityGround);
 
   // Sidewalk blocks & yellow street markings
-  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xbec2c7, roughness: 0.86 });
-  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5cc45, roughness: 0.65 });
-  const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.7 });
+  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xbec2c7, roughness: 0.84 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5cc45, roughness: 0.62 });
+  const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.68 });
 
-  // Expanded 7-Avenue Metropolis Boulevard Grid across -230..+230!
-  for (const rz of [-140, -86, -32, 22, 74, 130, 185]) {
-    for (let x = -230; x <= 230; x += 14) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.04, 0.48), stripeMat);
+  // Massive Expanded 11-Avenue Metropolis Boulevard Grid across -440..+440!
+  const aveZ = [-380, -310, -240, -170, -100, -32, 22, 88, 158, 228, 298, 368];
+  const aveX = [-380, -310, -240, -170, -100, -48, 48, 100, 170, 240, 310, 380];
+  const dashGeoX = new THREE.BoxGeometry(6.5, 0.04, 0.45);
+  const dashGeoZ = new THREE.BoxGeometry(0.45, 0.04, 6.5);
+  for (const rz of aveZ) {
+    for (let x = -430; x <= 430; x += 20) {
+      const dash = new THREE.Mesh(dashGeoX, stripeMat);
       dash.position.set(x, 0.03, rz);
       root.add(dash);
     }
   }
-  for (const rx of [-165, -108, -52, 52, 108, 165]) {
-    for (let z = -230; z <= 230; z += 14) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 5.5), stripeMat);
+  for (const rx of aveX) {
+    for (let z = -430; z <= 430; z += 20) {
+      const dash = new THREE.Mesh(dashGeoZ, stripeMat);
       dash.position.set(rx, 0.03, z);
       root.add(dash);
     }
@@ -181,83 +189,142 @@ export function createCityServer(scene) {
   root.add(desk);
   colliders.push({ minX: 5.1, maxX: 11.9, minZ: 4.5, maxZ: 6.5, height: 1.4, tag: 'furniture' });
 
-  // 3. TOWERING 3D SKYSCRAPERS WITH GLOWING NIGHT WINDOWS!
+  // 3. MASSIVE 110+ PHOTOREALISTIC SKYSCRAPERS & DOWNTOWN TOWERS ACROSS ±420 METROPOLIS!
   const windowGlowMats = [];
   const buildings = [];
-  const bPalette = [0x617082, 0x4b5868, 0x7b8896, 0x8c7b6e, 0x52657a, 0x6f7d8c];
-
-  // Arrange 40 towering skyscrapers neatly across the huge 4x bigger Big City metropolis!
-  const blockSpots = [
-    // Inner Downtown Core
-    [-82, -62, 22, 42, 20], [-82, -6, 22, 54, 22], [-82, 48, 24, 38, 22], [-82, 102, 22, 48, 20],
-    [-26, -62, 22, 48, 20], [26, -62, 24, 58, 22],
-    [82, -62, 24, 52, 22], [82, -6, 22, 46, 20], [82, 48, 22, 62, 24], [82, 102, 24, 40, 20],
-    [-26, 102, 24, 44, 20], [26, 102, 22, 52, 22],
-    // Mid-Ring Financial Towers
-    [-136, -114, 24, 62, 22], [-136, -58, 24, 72, 22], [-136, 0, 24, 58, 22], [-136, 56, 24, 64, 22], [-136, 112, 24, 54, 22],
-    [136, -114, 24, 66, 22], [136, -58, 24, 78, 22], [136, 0, 24, 60, 22], [136, 56, 24, 68, 22], [136, 112, 24, 52, 22],
-    [-82, -114, 22, 56, 20], [-26, -114, 24, 68, 20], [26, -114, 24, 74, 22], [82, -114, 24, 58, 22],
-    [-82, 158, 24, 52, 20], [-26, 158, 24, 60, 22], [26, 158, 24, 64, 22], [82, 158, 24, 48, 20],
-    // Far Outer Metropolis Skyline
-    [-196, -114, 26, 82, 24], [-196, -28, 26, 74, 24], [-196, 58, 26, 68, 24], [-196, 148, 26, 62, 24],
-    [196, -114, 26, 86, 24], [196, -28, 26, 76, 24], [196, 58, 26, 72, 24], [196, 148, 26, 64, 24],
-    [-82, -172, 24, 70, 22], [82, -172, 24, 72, 22],
-  ];
-
-  blockSpots.forEach(([bx, bz, bw, bh, bd], idx) => {
-    const col = bPalette[idx % bPalette.length];
-    const tower = new THREE.Mesh(
-      new THREE.BoxGeometry(bw, bh, bd),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, metalness: 0.25 })
-    );
-    tower.position.set(bx, bh / 2, bz);
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    root.add(tower);
-
-    // Sidewalk apron around each skyscraper
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(bw + 6, 0.22, bd + 6), sidewalkMat);
-    apron.position.set(bx, 0.11, bz);
-    apron.receiveShadow = true;
-    root.add(apron);
-
-    // Glowing Window Bands
-    const winMat = new THREE.MeshStandardMaterial({
-      color: 0xaad6f0,
-      emissive: 0xffe49e,
-      emissiveIntensity: 0.25,
-      roughness: 0.2,
-      metalness: 0.3,
-    });
-    windowGlowMats.push(winMat);
-    const floors = Math.floor(bh / 6.5);
-    for (let fl = 1; fl < floors; fl++) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.25, 2.2, bd + 0.25), winMat);
-      band.position.set(bx, fl * 6.2, bz);
-      root.add(band);
-    }
-
-    buildings.push({ x: bx, z: bz, w: bw, d: bd });
-    colliders.push({
-      minX: bx - bw / 2,
-      maxX: bx + bw / 2,
-      minZ: bz - bd / 2,
-      maxZ: bz + bd / 2,
-      height: bh,
-      tag: 'building',
-    });
+  const glassTowerMat = new THREE.MeshPhysicalMaterial({
+    map: glassTex,
+    color: 0xaad4f0,
+    emissive: 0xffe49e,
+    emissiveMap: glassTex,
+    emissiveIntensity: 0.22,
+    roughness: 0.14,
+    metalness: 0.35,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.1,
   });
+  windowGlowMats.push(glassTowerMat);
 
-  // 4. CENTRAL CITY PLAZA & WATER FOUNTAIN (at x: 0, z: 48 — land animals can drown if they sit in fountain > 5s!)
+  const brickBuildingMat = new THREE.MeshStandardMaterial({ map: brickTex, color: 0xbf745a, roughness: 0.82 });
+  const limestoneMat = new THREE.MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.72, metalness: 0.08 });
+  const steelFrameMat = new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.38, metalness: 0.68 });
+  const awningColors = [0xc93b34, 0x286e4a, 0x2b5d99, 0xd48b28];
+  const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7d3c, roughness: 0.86 });
+  const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.9 });
+
+  // Deterministic pseudo-random helper for huge varied skyline
+  let bSeed = 1337;
+  const bRand = () => {
+    bSeed = (bSeed * 16807) % 2147483647;
+    return (bSeed - 1) / 2147483646;
+  };
+
+  // Fill every city block between avenues across -415..+415 (keeping central Pet Shelter & Plaza open!)
+  const blockCentersX = [-415, -345, -275, -205, -135, -74, 0, 74, 135, 205, 275, 345, 415];
+  const blockCentersZ = [-415, -345, -275, -205, -135, -66, -5, 55, 123, 193, 263, 333, 403];
+
+  for (let ix = 0; ix < blockCentersX.length; ix++) {
+    for (let iz = 0; iz < blockCentersZ.length; iz++) {
+      const bx = blockCentersX[ix];
+      const bz = blockCentersZ[iz];
+      // Reserve Central Pet Shelter (-16..16, -14..12) and Central Plaza Fountain (0, 48)
+      if (Math.abs(bx) < 42 && bz > -30 && bz < 86) continue;
+      // Leave a few open city park squares for realism
+      if ((Math.abs(bx) === 205 && bz === 123) || (Math.abs(bx) === 135 && bz === -135)) {
+        const parkGrass = new THREE.Mesh(new THREE.BoxGeometry(44, 0.24, 44), new THREE.MeshStandardMaterial({ color: 0x4c8c42, roughness: 0.92 }));
+        parkGrass.position.set(bx, 0.12, bz);
+        parkGrass.receiveShadow = true;
+        root.add(parkGrass);
+        for (const [tx, tz] of [[-12, -12], [12, -10], [-10, 12], [11, 11]]) {
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 4.4, 7), treeTrunkMat);
+          tr.position.set(bx + tx, 2.3, bz + tz);
+          const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 1), treeLeafMat);
+          lf.position.set(bx + tx, 5.2, bz + tz);
+          lf.castShadow = true;
+          root.add(tr, lf);
+        }
+        continue;
+      }
+
+      const distCore = Math.hypot(bx, bz);
+      const isGlassTower = bRand() > 0.32;
+      const bw = 24 + Math.floor(bRand() * 14);
+      const bd = 22 + Math.floor(bRand() * 14);
+      // Taller skyscrapers in downtown/financial districts (36..118 units tall!)
+      const bh = Math.round((distCore < 220 ? 48 : 30) + bRand() * (distCore < 260 ? 68 : 44));
+
+      // Sidewalk block base
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(bw + 7, 0.24, bd + 7), sidewalkMat);
+      apron.position.set(bx, 0.12, bz);
+      apron.receiveShadow = true;
+      root.add(apron);
+
+      // Main Tower Mass
+      const mainMat = isGlassTower ? glassTowerMat : (ix + iz) % 2 === 0 ? brickBuildingMat : limestoneMat;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mainMat);
+      tower.position.set(bx, bh / 2, bz);
+      tower.castShadow = distCore < 260;
+      tower.receiveShadow = true;
+      root.add(tower);
+
+      // Architectural Ground-Floor Storefront Lobby & Awning on inner city blocks
+      if (distCore < 250) {
+        const lobby = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 4.5, bd + 0.5), steelFrameMat);
+        lobby.position.set(bx, 2.25, bz);
+        root.add(lobby);
+        const awning = new THREE.Mesh(
+          new THREE.BoxGeometry(bw * 0.6, 0.45, 2.6),
+          new THREE.MeshStandardMaterial({ color: awningColors[(ix + iz) % awningColors.length], roughness: 0.72 })
+        );
+        awning.position.set(bx, 4.4, bz + bd / 2 + 1.1);
+        root.add(awning);
+      }
+
+      // Rooftop Mechanical Penthouse / Helipad / Spire for iconic silhouette!
+      const roofTop = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.56, 3.8, bd * 0.56), steelFrameMat);
+      roofTop.position.set(bx, bh + 1.9, bz);
+      root.add(roofTop);
+      if (bh > 74) {
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.85, 18, 8), steelFrameMat);
+        spire.position.set(bx, bh + 12, bz);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
+        beacon.position.set(bx, bh + 21.2, bz);
+        root.add(spire, beacon);
+      }
+
+      // Sidewalk Street Tree on corner of downtown blocks
+      if (distCore < 230 && (ix + iz) % 2 === 0) {
+        const stx = bx + bw / 2 + 2.6;
+        const stz = bz + bd / 2 + 2.6;
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3.2, 6), treeTrunkMat);
+        tr.position.set(stx, 1.7, stz);
+        const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), treeLeafMat);
+        lf.position.set(stx, 3.8, stz);
+        root.add(tr, lf);
+      }
+
+      buildings.push({ x: bx, z: bz, w: bw, d: bd });
+      colliders.push({
+        minX: bx - bw / 2,
+        maxX: bx + bw / 2,
+        minZ: bz - bd / 2,
+        maxZ: bz + bd / 2,
+        height: bh,
+        tag: 'building',
+      });
+    }
+  }
+
+  // 4. CENTRAL CITY PLAZA & REFLECTING WATER FOUNTAIN (at x: 0, z: 48)
   const fountainPos = new THREE.Vector3(0, 0, 48);
-  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(16, 16.5, 0.25, 28), sidewalkMat);
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(18, 18.6, 0.25, 32), sidewalkMat);
   plaza.position.set(0, 0.12, 48);
   plaza.receiveShadow = true;
   root.add(plaza);
 
   const basinRim = new THREE.Mesh(
     new THREE.TorusGeometry(6.8, 0.65, 10, 28),
-    new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.65 })
+    new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.55 })
   );
   basinRim.rotation.x = Math.PI / 2;
   basinRim.position.set(0, 0.65, 48);
@@ -265,96 +332,151 @@ export function createCityServer(scene) {
 
   const fountainWater = new THREE.Mesh(
     new THREE.CylinderGeometry(6.6, 6.6, 0.45, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0x26b2d9, roughness: 0.12, transparent: true, opacity: 0.8 })
+    new THREE.MeshPhysicalMaterial({ color: 0x22b5dc, roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.84 })
   );
   fountainWater.position.set(0, 0.55, 48);
   root.add(fountainWater);
 
   const spire = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.65, 1.2, 4.2, 12),
-    new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.55 })
+    new THREE.CylinderGeometry(0.65, 1.2, 4.4, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.48 })
   );
   spire.position.set(0, 2.2, 48);
   root.add(spire);
 
-  // City Streetlamps & Parked Buses/Taxis
-  const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x242a30, metalness: 0.7, roughness: 0.4 });
-  const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd26a, emissiveIntensity: 1.2 });
-  for (const lx of [-42, -20, 20, 42]) {
-    for (const lz of [17, 27, -27]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.2, 8), lampPostMat);
-      pole.position.set(lx, 3.6, lz);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), lampBulbMat);
-      bulb.position.set(lx, 7.3, lz);
-      root.add(pole, bulb);
+  // Realistic Streetlamps & Working 3D Traffic Lights at Major Downtown Intersections!
+  const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x242a30, metalness: 0.72, roughness: 0.36 });
+  const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd26a, emissiveIntensity: 0.9 });
+  const trafficLights = [];
+  for (const lx of [-100, -48, 48, 100]) {
+    for (const lz of [-32, 22, 88]) {
+      // Traffic Light Pole + Overhang Arm + Red/Green Lenses
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 7.6, 8), lampPostMat);
+      pole.position.set(lx + 7.5, 3.8, lz + 7.5);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8), lampPostMat);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(lx + 5.0, 7.2, lz + 7.5);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.65, 0.55), lampPostMat);
+      box.position.set(lx + 3.2, 6.8, lz + 7.5);
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xff2b2b, emissive: 0xff1e1e, emissiveIntensity: 1.5 });
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x2bff6e, emissive: 0x1ee65b, emissiveIntensity: 0.2 });
+      const redBulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), redMat);
+      redBulb.position.set(lx + 3.2, 7.2, lz + 7.22);
+      const greenBulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), greenMat);
+      greenBulb.position.set(lx + 3.2, 6.4, lz + 7.22);
+      trafficLights.push({ redMat, greenMat, phase: (lx + lz) * 0.01 });
+      root.add(pole, arm, box, redBulb, greenBulb);
+
+      // Streetlamp opposite corner
+      const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 7.2, 8), lampPostMat);
+      lPole.position.set(lx - 7.5, 3.6, lz - 7.5);
+      const lBulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), lampBulbMat);
+      lBulb.position.set(lx - 7.5, 7.3, lz - 7.5);
+      root.add(lPole, lBulb);
     }
   }
 
-  // Yellow City Taxis & Blue City Bus
-  const cityVehicles = [
-    { x: -24, z: 24.5, w: 4.6, h: 1.6, d: 2.2, color: 0xf2be24 },
-    { x: 26, z: 19.5, w: 4.6, h: 1.6, d: 2.2, color: 0xf2be24 },
-    { x: -49.5, z: 4, w: 2.6, h: 3.0, d: 9.2, color: 0x2e75b8 }, // City Bus!
-    { x: 54.5, z: 42, w: 2.6, h: 3.0, d: 9.2, color: 0xc93b34 }, // Double-Decker Bus!
-  ];
-  for (const v of cityVehicles) {
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(v.w, v.h, v.d),
-      new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.38, metalness: 0.22 })
-    );
-    body.position.set(v.x, v.h / 2 + 0.45, v.z);
-    body.castShadow = true;
-    root.add(body);
-    colliders.push({
-      minX: v.x - v.w / 2,
-      maxX: v.x + v.w / 2,
-      minZ: v.z - v.d / 2,
-      maxZ: v.z + v.d / 2,
-      height: v.h + 0.5,
-      tag: 'car',
-    });
-  }
+  // 16 ANIMATED 3D DRIVING CITY VEHICLES (Yellow Taxis, Sleek Sedans & City Buses with Headlights & Wheels!)
+  const movingVehicles = [];
+  const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.85 });
+  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6 });
+  const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
+  const windshieldMat = new THREE.MeshPhysicalMaterial({ color: 0x1e3246, roughness: 0.1, clearcoat: 1.0 });
 
-  // 5. 3D ADOPTER NPCs INSIDE & OUTSIDE THE PET SHELTER!
-  // They happily walk up to adopt you ("Aww! I'm adopting you!") and bring you back to a House!
-  const adopters = [];
-  function buildAdopterRig(shirtColor) {
+  function buildCityVehicle(isBus, colorHex) {
     const g = new THREE.Group();
-    const skin = new THREE.MeshStandardMaterial({ color: 0xf0be9c, roughness: 0.72 });
-    const shirt = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.8 });
-    const pants = new THREE.MeshStandardMaterial({ color: 0x3a4a63, roughness: 0.85 });
-
-    const legs = [];
-    for (const s of [-1, 1]) {
-      const lp = new THREE.Group();
-      lp.position.set(s * 0.18, 0.92, 0);
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.65, 6, 8), pants);
-      leg.position.y = -0.38;
-      lp.add(leg);
-      g.add(lp);
-      legs.push(lp);
+    const w = isBus ? 2.6 : 2.15;
+    const h = isBus ? 2.9 : 1.05;
+    const d = isBus ? 9.4 : 4.6;
+    const paint = new THREE.MeshPhysicalMaterial({ color: colorHex, roughness: 0.25, metalness: 0.28, clearcoat: 0.85 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint);
+    body.position.y = h / 2 + 0.45;
+    body.castShadow = true;
+    g.add(body);
+    if (!isBus) {
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.82, d * 0.54), windshieldMat);
+      cabin.position.set(0, h + 0.78, -0.15);
+      g.add(cabin);
+    } else {
+      const winStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.95, d * 0.84), windshieldMat);
+      winStrip.position.set(0, 2.25, 0.1);
+      g.add(winStrip);
     }
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.58, 6, 10), shirt);
-    torso.position.y = 1.4;
-    torso.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
-    head.position.y = 2.06;
-    // Floating Pink Heart above Adopter's head!
+    for (const sx of [-1, 1]) {
+      for (const sz of [d * 0.32, -d * 0.32]) {
+        const wh = new THREE.Mesh(wheelGeo, tireMat);
+        wh.position.set(sx * (w / 2 - 0.05), 0.44, sz);
+        g.add(wh);
+      }
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.1), headlightMat);
+      hl.position.set(sx * (w * 0.32), 0.92, d / 2 + 0.04);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.1), taillightMat);
+      tl.position.set(sx * (w * 0.32), 0.92, -d / 2 - 0.04);
+      g.add(hl, tl);
+    }
+    return g;
+  }
+
+  const carColors = [0xf2be24, 0xf2be24, 0x2e75b8, 0xc93b34, 0xe8edf2, 0x2d343d, 0x3b8c5c, 0x8f4ec4];
+  const trafficLanes = [
+    { axis: 'x', fixed: 25.5, dir: 1, speed: 14, isBus: false },
+    { axis: 'x', fixed: 18.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'x', fixed: -28.5, dir: 1, speed: 13, isBus: true },
+    { axis: 'x', fixed: -35.5, dir: -1, speed: 15, isBus: false },
+    { axis: 'x', fixed: 91.5, dir: 1, speed: 15, isBus: false },
+    { axis: 'x', fixed: 84.5, dir: -1, speed: 12, isBus: true },
+    { axis: 'x', fixed: 161.5, dir: 1, speed: 17, isBus: false },
+    { axis: 'x', fixed: -96.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'z', fixed: -44.5, dir: 1, speed: 13, isBus: true },
+    { axis: 'z', fixed: -51.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'z', fixed: 51.5, dir: 1, speed: 15, isBus: false },
+    { axis: 'z', fixed: 44.5, dir: -1, speed: 14, isBus: true },
+    { axis: 'z', fixed: 103.5, dir: 1, speed: 17, isBus: false },
+    { axis: 'z', fixed: -103.5, dir: -1, speed: 15, isBus: false },
+    { axis: 'z', fixed: 173.5, dir: 1, speed: 16, isBus: false },
+    { axis: 'z', fixed: -173.5, dir: -1, speed: 16, isBus: false },
+  ];
+  trafficLanes.forEach((lane, i) => {
+    const mesh = buildCityVehicle(lane.isBus, carColors[i % carColors.length]);
+    const offset = -360 + ((i * 97) % 720);
+    if (lane.axis === 'x') {
+      mesh.position.set(offset, 0.05, lane.fixed);
+      mesh.rotation.y = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    } else {
+      mesh.position.set(lane.fixed, 0.05, offset);
+      mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
+    }
+    root.add(mesh);
+    movingVehicles.push({ ...lane, mesh, posCoord: offset });
+  });
+
+  // 5. LIFELIKE 3D ADOPTER NPCs INSIDE & OUTSIDE THE PET SHELTER!
+  const adopters = [];
+  function buildAdopterRig(shirtColor, skinColor, hairColor) {
+    const rig = buildHumanMesh({
+      shirtColor,
+      pantsColor: 0x35465e,
+      skinColor,
+      hairColor,
+      isVisitor: true,
+    });
     const heart = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.2, 0),
       new THREE.MeshBasicMaterial({ color: 0xff6eb4 })
     );
-    heart.position.y = 2.75;
-    g.add(torso, head, heart);
-    return { root: g, legs, heart };
+    heart.position.y = 2.78;
+    rig.root.add(heart);
+    return { ...rig, heart };
   }
 
   const adopterDefs = [
-    { name: 'Pet Adopter (Maya)', shirt: 0xe36b9c, start: new THREE.Vector3(4, 0.2, 6), patrol: [new THREE.Vector3(4, 0.2, 6), new THREE.Vector3(-2, 0.2, 4), new THREE.Vector3(2, 0.2, -6)] },
-    { name: 'Pet Adopter (Sam)', shirt: 0x52a878, start: new THREE.Vector3(-4, 0.2, 18), patrol: [new THREE.Vector3(-12, 0.2, 18), new THREE.Vector3(12, 0.2, 18), new THREE.Vector3(0, 0.2, 34)] },
+    { name: 'Pet Adopter (Maya)', shirt: 0xe36b9c, skin: 0xebb995, hair: 0x382418, start: new THREE.Vector3(4, 0.2, 6), patrol: [new THREE.Vector3(4, 0.2, 6), new THREE.Vector3(-2, 0.2, 4), new THREE.Vector3(2, 0.2, -6)] },
+    { name: 'Pet Adopter (Sam)', shirt: 0x52a878, skin: 0xc98c65, hair: 0x1a1512, start: new THREE.Vector3(-4, 0.2, 18), patrol: [new THREE.Vector3(-12, 0.2, 18), new THREE.Vector3(12, 0.2, 18), new THREE.Vector3(0, 0.2, 34)] },
   ];
   for (const ad of adopterDefs) {
-    const rig = buildAdopterRig(ad.shirt);
+    const rig = buildAdopterRig(ad.shirt, ad.skin, ad.hair);
     rig.root.position.copy(ad.start);
     root.add(rig.root);
     adopters.push({
@@ -377,6 +499,8 @@ export function createCityServer(scene) {
     { kind: 'mouse', x: 34, z: -18 },
     { kind: 'pigeon', x: 18, z: 62 },
     { kind: 'mouse', x: -42, z: -42 },
+    { kind: 'pigeon', x: -105, z: 34 },
+    { kind: 'mouse', x: 112, z: -44 },
   ];
   preySpots.forEach((ps, idx) => {
     const g = new THREE.Group();
@@ -430,7 +554,6 @@ export function createCityServer(scene) {
   }
 
   function getWaterDepthAt(x, z) {
-    // Central Plaza Fountain is real water!
     const d = Math.hypot(x - fountainPos.x, z - fountainPos.z);
     if (d < 6.4) return 1.1;
     return 0;
@@ -462,13 +585,20 @@ export function createCityServer(scene) {
   function update(dt, elapsed, playerPos, nightFactor, timeFrozen, hidden, onAdopted, onSpeech) {
     if (!root.visible) return;
 
-    // Smart Pet Shelter roof cutaway when player is inside!
     shelterRoofGroup.visible = !(isInsideShelter(playerPos.x, playerPos.z) && playerPos.y < 5.8);
 
-    // Glowing skyscraper windows at night!
-    const winGlow = 0.15 + nightFactor * 1.1;
+    // Glowing skyscraper curtain walls & streetlamps at night!
+    const winGlow = 0.18 + nightFactor * 1.15;
     for (const wm of windowGlowMats) {
       wm.emissiveIntensity = winGlow;
+    }
+    lampBulbMat.emissiveIntensity = 0.35 + nightFactor * 1.8;
+
+    // Cycle working 3D traffic lights!
+    for (const tl of trafficLights) {
+      const green = Math.sin(elapsed * 0.45 + tl.phase) > 0;
+      tl.greenMat.emissiveIntensity = green ? 1.8 : 0.1;
+      tl.redMat.emissiveIntensity = green ? 0.1 : 1.8;
     }
 
     // Animate City Tokens
@@ -480,6 +610,18 @@ export function createCityServer(scene) {
     }
 
     if (timeFrozen) return;
+
+    // Animate 16 Driving Cars, Yellow Taxis & City Buses along the Boulevards!
+    for (const mv of movingVehicles) {
+      mv.posCoord += mv.dir * mv.speed * dt;
+      if (mv.posCoord > 420) mv.posCoord = -420;
+      if (mv.posCoord < -420) mv.posCoord = 420;
+      if (mv.axis === 'x') {
+        mv.mesh.position.x = mv.posCoord;
+      } else {
+        mv.mesh.position.z = mv.posCoord;
+      }
+    }
 
     // Update Adopter NPCs (eager to adopt you and bring you to a new Home!)
     for (const ad of adopters) {
@@ -527,7 +669,6 @@ export function createCityServer(scene) {
       }
       ad.rig.root.position.copy(ad.pos);
 
-      // Caught & Adopted!
       if (!hidden && dPlayer < 1.95 && playerPos.y < 2.2) {
         if (onAdopted) onAdopted(ad);
       }

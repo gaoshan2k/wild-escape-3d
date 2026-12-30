@@ -46,12 +46,19 @@ function updateDetailPanel(spec) {
   $('sel-special-desc').textContent = spec.specialDesc;
 
   const traits = [];
-  if (spec.canDiveUnderwater) traits.push('<span class="pill aqua">🌊 Can Dive Underwater</span>');
-  else traits.push('<span class="pill muted">🚫 No Underwater Diving</span>');
+  if (spec.diesOnLand) {
+    traits.push('<span class="pill danger">🌊 Ocean Spawn · Dies on Land</span>');
+  } else if (spec.spawnsInOcean) {
+    traits.push('<span class="pill aqua">🌊 Spawns in Ocean (Land Safe)</span>');
+  } else if (spec.canDiveUnderwater) {
+    traits.push('<span class="pill aqua">🌊 Can Dive Underwater (Land Safe)</span>');
+  } else {
+    traits.push('<span class="pill muted">🚫 No Underwater Diving</span>');
+  }
   if (spec.canBurrow) traits.push('<span class="pill earth">🕳️ Can Burrow Underground</span>');
   else traits.push('<span class="pill muted">🚫 No Burrowing</span>');
   if (spec.canFly) traits.push('<span class="pill sky">🪽 Can Fly</span>');
-  if (spec.canFreezeTime) traits.push('<span class="pill aqua">⏱️ Can Freeze Time (T)</span>');
+  if (spec.canFreezeTime) traits.push('<span class="pill aqua">⏱️ Only Animal That Freezes Time (T)</span>');
   $('sel-traits').innerHTML = traits.join('');
 }
 
@@ -68,7 +75,7 @@ const game = new WildEscapeGame(canvas, {
     $('btn-attack-label').textContent = spec.attackName;
     $('btn-special-label').textContent = spec.specialName;
 
-    // Show/hide Flight, Freeze Time, Underwater & Cosmic Hamster Super-Power Bar dynamically
+    // Show/hide Flight, Hamster-only Freeze Time, Underwater & Cosmic Hamster Super-Power Bar dynamically
     $('btn-freeze-time').classList.toggle('locked', !spec.canFreezeTime);
     $('btn-dive').classList.toggle('locked', !spec.canDiveUnderwater);
     $('btn-burrow').classList.toggle('locked', !spec.canBurrow);
@@ -150,8 +157,13 @@ const game = new WildEscapeGame(canvas, {
       s.activeServer === 'city' ? '🌲 Wildlands Server' : '🏙️ Big City Server';
 
     const drowning = s.drownTimer > 0.08;
-    $('drown-banner').classList.toggle('hidden', !drowning);
-    if (drowning) {
+    const beached = (s.beachedTimer || 0) > 0.08;
+    $('drown-banner').classList.toggle('hidden', !drowning && !beached);
+    if (beached) {
+      const rem = Math.max(0, 3.5 - s.beachedTimer);
+      $('drown-text').textContent = `🐟 OUT OF WATER! Dying on land in ${rem.toFixed(1)}s! Return to the Ocean!`;
+      $('drown-fill').style.width = `${Math.min(100, (s.beachedTimer / 3.5) * 100)}%`;
+    } else if (drowning) {
       const rem = Math.max(0, 5.0 - s.drownTimer);
       $('drown-text').textContent = `🌊 DROWNING IN ${rem.toFixed(1)}s! Get back to dry land!`;
       $('drown-fill').style.width = `${Math.min(100, (s.drownTimer / 5.0) * 100)}%`;
@@ -173,7 +185,6 @@ const game = new WildEscapeGame(canvas, {
 
     const momGrabbed = !!s.momGrabbed;
     $('mom-grab-banner').classList.toggle('hidden', !momGrabbed);
-    $('btn-mom-freeze').classList.toggle('hidden', !s.canFreezeTime);
 
     if (!s.hasNest) {
       $('btn-nest-icon').textContent = '🪺';
@@ -187,13 +198,11 @@ const game = new WildEscapeGame(canvas, {
     }
 
     $('touch-jump-icon').textContent = s.spec.canFly ? '🪽' : '⬆️';
-    $('touch-jump-label').textContent = s.spec.canFly ? 'Hold Fly' : 'Jump';
+    $('touch-jump-label').textContent = momGrabbed ? 'Jump Out!' : s.spec.canFly ? 'Hold Fly' : 'Jump';
 
     const statusEl = $('hud-status-pill');
     if (momGrabbed) {
-      statusEl.textContent = s.canFreezeTime
-        ? '👩 GRABBED BY MOM (Press T to Freeze Time!)'
-        : '👩 GRABBED BY MOM (Cannot Get Out!)';
+      statusEl.textContent = '👩 GRABBED BY MOM — Press JUMP (Space) to Break Out!';
       statusEl.className = 'status-pill danger';
     } else if (s.isRagdoll) {
       statusEl.textContent = `💫 RAGDOLL (Can't move for ${Math.max(0, s.ragdollTimer || 0).toFixed(1)}s)`;
@@ -234,9 +243,10 @@ const game = new WildEscapeGame(canvas, {
   },
 });
 
-// Populate all 19 3D Animal Selection Cards + Pack Recruitment Grid!
+// Populate all 87 3D Animal Selection Cards + Pack Recruitment Grid + Live Search Filter!
 const grid = $('animal-grid');
 const recruitGrid = $('pack-recruit-grid');
+const cardEntries = [];
 for (const a of ANIMALS) {
   const btn = document.createElement('button');
   btn.className = `animal-card${a.id === game.selectedAnimalId ? ' active' : ''}${a.isModAnimal ? ' mod-card' : ''}`;
@@ -248,6 +258,7 @@ for (const a of ANIMALS) {
   `;
   btn.addEventListener('click', () => game.setAnimal(a.id));
   grid.appendChild(btn);
+  cardEntries.push({ btn, text: `${a.name} ${a.tag} ${a.summary} ${a.diesOnLand ? 'ocean water' : ''}`.toLowerCase() });
 
   const rBtn = document.createElement('button');
   rBtn.className = 'pack-recruit-btn';
@@ -256,13 +267,29 @@ for (const a of ANIMALS) {
   recruitGrid.appendChild(rBtn);
 }
 
+const searchInput = $('animal-search');
+const countPill = $('animal-count-pill');
+if (countPill) countPill.textContent = `${ANIMALS.length} Animals`;
+if (searchInput) {
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    for (const entry of cardEntries) {
+      const match = !q || entry.text.includes(q);
+      entry.btn.style.display = match ? '' : 'none';
+      if (match) visible++;
+    }
+    if (countPill) countPill.textContent = `${visible}/${ANIMALS.length}`;
+  });
+}
+
 // Wire buttons
 $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
 $('btn-attack').addEventListener('click', () => game.triggerAttack());
 $('btn-special').addEventListener('click', () => game.triggerSpecial());
 $('btn-freeze-time').addEventListener('click', () => game.triggerTimeStop());
-$('btn-mom-freeze').addEventListener('click', () => game.triggerTimeStop());
+$('btn-mom-jump').addEventListener('click', () => game.triggerJump());
 $('btn-mom-restart').addEventListener('click', () => game.startGame());
 $('btn-crouch').addEventListener('click', () => game.toggleCrouch());
 $('btn-burrow').addEventListener('click', () => game.toggleBurrow());

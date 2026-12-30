@@ -229,7 +229,7 @@ export const ANIMALS = [
     tag: 'Main Flying Legend',
     icon: '🐉',
     canFly: true,
-    canDiveUnderwater: false,
+    canDiveUnderwater: true,
     canBurrow: false,
     speed: 15.8,
     jumpForce: 11.5,
@@ -410,7 +410,7 @@ export const ANIMALS = [
     tag: 'Land Apex Cat',
     icon: '🐅',
     canFly: false,
-    canDiveUnderwater: true,
+    canDiveUnderwater: false,
     canBurrow: true,
     speed: 15.4,
     jumpForce: 12.6,
@@ -419,9 +419,9 @@ export const ANIMALS = [
     attackDesc: 'Ferocious leaping slash that sends guards reeling!',
     attackCooldown: 1.35,
     specialName: 'Jungle Ambush Dash',
-    specialDesc: 'Tigers love water too! Blazing striped sprint & dive-capable powerhouse!',
+    specialDesc: 'Blazing striped sprint & colossal jungle pounce!',
     specialCooldown: 5.0,
-    summary: 'Bold black-striped orange jungle apex cat — swims underwater, leaps tall walls, and strikes hard.',
+    summary: 'Bold black-striped orange jungle apex cat — leaps tall walls and strikes hard.',
     accent: '#eb7a1c',
   },
   {
@@ -467,10 +467,10 @@ export const ANIMALS = [
   {
     id: 'polar_bear',
     name: 'Polar Bear',
-    tag: 'Arctic Swimmer',
+    tag: 'Arctic Titan',
     icon: '🐻‍❄️',
     canFly: false,
-    canDiveUnderwater: true,
+    canDiveUnderwater: false,
     canBurrow: true,
     speed: 13.0,
     jumpForce: 10.0,
@@ -478,10 +478,10 @@ export const ANIMALS = [
     attackName: 'Glacial Paw Smash',
     attackDesc: 'Icy frost slam that freezes & stuns nearby guards!',
     attackCooldown: 1.7,
-    specialName: 'Arctic Tide Surge',
-    specialDesc: 'Master of snow & frozen seas! Dives underwater AND burrows into snowbanks!',
+    specialName: 'Arctic Frost Charge',
+    specialDesc: 'Master of snow & tundra! Burrows into snowbanks and charges with frosty force!',
     specialCooldown: 5.5,
-    summary: 'Snow-white Arctic giant — fearless in icy oceans and unstoppable on land.',
+    summary: 'Snow-white Arctic giant — fearless in icy tundras and unstoppable on land.',
     accent: '#d8ecf7',
   },
   {
@@ -510,8 +510,8 @@ export const ANIMALS = [
     tag: 'Colossal Titan',
     icon: '🐘',
     canFly: false,
-    canDiveUnderwater: true,
-    canBurrow: false,
+    canDiveUnderwater: false,
+    canBurrow: true,
     speed: 12.4,
     jumpForce: 9.0,
     scale: 1.58,
@@ -519,7 +519,7 @@ export const ANIMALS = [
     attackDesc: 'Thundering tusk & stomp earthquake that stuns everything in a massive radius!',
     attackCooldown: 1.85,
     specialName: 'Ivory Stampede',
-    specialDesc: 'Colossal armored charge + snorkel-trunk swimming through deep water!',
+    specialDesc: 'Colossal armored charge that shakes the earth and bowls over every guard!',
     specialCooldown: 6.0,
     summary: 'Towering gray giant with curved ivory tusks, swinging trunk, and mighty earthquakes.',
     accent: '#7c828a',
@@ -746,50 +746,465 @@ export const ANIMALS = [
   },
 ];
 
-// Most animals (33 of 37!) can Freeze Time (T) — also the ONLY way to escape if Owner (Mom) grabs you!
-const NO_FREEZE_TIME_IDS = new Set(['cat', 'dog', 'red_panda', 'rabbit']);
+// =========================================================================
+// 50 BRAND-NEW PLAYABLE REALISTIC 3D ANIMALS (37 + 50 = 87 TOTAL SPECIES!)
+// =========================================================================
+const EXTRA_50_SPECS = [
+  // --- 16 OCEAN & WATER ANIMALS (Spawn in the Ocean; die if stranded on land!) ---
+  {
+    id: 'orca', name: 'Orca Killer Whale', tag: 'Ocean Apex', icon: '🐋',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 16.4, jumpForce: 13.0, scale: 1.48,
+    attackName: 'Orca Breach Slam', attackDesc: 'Colossal wave-crashing bite & tail slam that stuns enemies!', attackCooldown: 1.45,
+    specialName: 'Pod Surge Wave', specialDesc: 'Blasts across all 5 Ocean Biomes in a towering black-and-white breach!', specialCooldown: 4.6,
+    summary: 'Iconic black-and-white ocean titan with towering dorsal fin and acrobatic power.', accent: '#1d2d3a',
+    model: { arch: 'cetacean', body: '#14181d', belly: '#f4f7fa', accent: '#ffffff', dorsal: 0.78, patch: true, iris: '#2a3540' },
+  },
+  {
+    id: 'blue_whale', name: 'Blue Whale', tag: 'Ocean Colossal', icon: '🐳',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 14.5, jumpForce: 10.5, scale: 1.72,
+    attackName: 'Abyssal Song Quake', attackDesc: 'Earth-shaking deep-sea sonar boom that stuns everything nearby!', attackCooldown: 1.8,
+    specialName: 'Tidal Giant Surge', specialDesc: 'Largest creature on Earth gliding effortlessly through the Deep Ocean!', specialCooldown: 5.5,
+    summary: 'Majestic sapphire-blue ocean giant with pleated throat and thundering deep song.', accent: '#2f6ea8',
+    model: { arch: 'cetacean', body: '#366996', belly: '#a5c4de', accent: '#234a6e', dorsal: 0.22, pattern: 'spotted', iris: '#1f2d3d' },
+  },
+  {
+    id: 'narwhal', name: 'Arctic Narwhal', tag: 'Unicorn Whale', icon: '🦄',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 15.6, jumpForce: 11.8, scale: 1.24,
+    attackName: 'Spiral Tusk Joust', attackDesc: 'Charges forward with its gleaming ivory unicorn tusk!', attackCooldown: 1.35,
+    specialName: 'Arctic Ice Lance', specialDesc: 'Slices through the Frozen Arctic Sea at blinding speed!', specialCooldown: 4.6,
+    summary: 'Mottled silver-white Arctic whale crowned with a long spiraled ivory tusk.', accent: '#8cb8d9',
+    model: { arch: 'cetacean', body: '#7c96ab', belly: '#e4edf2', accent: '#f5ecd4', dorsal: 0.05, tusk: true, pattern: 'spotted', iris: '#2a3a47' },
+  },
+  {
+    id: 'hammerhead', name: 'Hammerhead Shark', tag: 'Ocean Predator', icon: '🦈',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 16.2, jumpForce: 11.4, scale: 1.32,
+    attackName: 'Hammer Sweep Bite', attackDesc: 'Sweeps its wide cephalofoil head in a devastating 360° strike!', attackCooldown: 1.4,
+    specialName: 'Electro-Sense Rush', specialDesc: 'Locks onto ocean prey and accelerates like a sleek torpedo!', specialCooldown: 4.5,
+    summary: 'Distinctive bronze-gray shark with wide T-shaped hammerhead and razor fins.', accent: '#5c6e78',
+    model: { arch: 'fish', body: '#5a6b73', belly: '#d8e0e4', accent: '#3d4c54', hammer: true, dorsal: 0.65, iris: '#1c2428' },
+  },
+  {
+    id: 'manta_ray', name: 'Giant Manta Ray', tag: 'Ocean Glider', icon: '🌊',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 15.8, jumpForce: 12.2, scale: 1.34,
+    attackName: 'Wingtip Vortex', attackDesc: 'Sweeps massive pectoral wings to blast enemies with a current ring!', attackCooldown: 1.4,
+    specialName: 'Ocean Wing Glide', specialDesc: 'Soars gracefully underwater through coral reefs and abyssal trenches!', specialCooldown: 4.4,
+    summary: 'Graceful dark-cobalt ocean glider with sweeping diamond wings and whip tail.', accent: '#1e3c5c',
+    model: { arch: 'ray', body: '#1f3347', belly: '#e6eff5', accent: '#48769e', span: 1.75, iris: '#111820' },
+  },
+  {
+    id: 'stingray', name: 'Spotted Stingray', tag: 'Reef Glider', icon: '🌊',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 15.0, jumpForce: 10.6, scale: 1.08,
+    attackName: 'Venom Tail Lash', attackDesc: 'Whips its barbed tail in a stinging defensive arc!', attackCooldown: 1.35,
+    specialName: 'Sandbar Reef Glide', specialDesc: 'Skims silently across coral sands at turbo speed!', specialCooldown: 4.4,
+    summary: 'Blue-spotted golden-olive reef stingray with undulating wing fins.', accent: '#4b869e',
+    model: { arch: 'ray', body: '#6e7a52', belly: '#ebe6d3', accent: '#2cb3d9', span: 1.35, pattern: 'spotted', iris: '#383018' },
+  },
+  {
+    id: 'octopus', name: 'Giant Octopus', tag: '8-Arm Genius', icon: '🐙',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 14.4, jumpForce: 10.4, scale: 1.15,
+    attackName: 'Ink Cloud Burst', attackDesc: 'Blasts a blinding dark ink shockwave that stuns & disorients foes!', attackCooldown: 1.4,
+    specialName: 'Jet Siphon Rocket', specialDesc: 'Fires its water siphon to rocket backward & dash through reefs!', specialCooldown: 4.2,
+    summary: 'Crimson-orange eight-armed sea mastermind with writhing tentacles and ink clouds.', accent: '#d14b34',
+    model: { arch: 'cephalopod', body: '#cf4832', belly: '#eb9678', accent: '#8c2214', arms: 8, iris: '#f2c94c' },
+  },
+  {
+    id: 'squid', name: 'Glowing Giant Squid', tag: 'Abyss Hunter', icon: '🦑',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 15.6, jumpForce: 11.0, scale: 1.22,
+    attackName: 'Bioluminescent Lash', attackDesc: 'Whips glowing tentacles in a dazzling deep-sea shockwave!', attackCooldown: 1.35,
+    specialName: 'Abyssal Jet Boost', specialDesc: 'Torpedo-shaped glowing mantle blasts through the Bioluminescent Abyss!', specialCooldown: 4.3,
+    summary: 'Sleek luminescent rose-violet deep-sea squid with trailing tentacles and fins.', accent: '#c94c8a',
+    model: { arch: 'cephalopod', body: '#b83d73', belly: '#f29bc4', accent: '#6ef7ff', arms: 8, torpedo: true, iris: '#7af7ff' },
+  },
+  {
+    id: 'beluga', name: 'Beluga Whale', tag: 'Arctic Singer', icon: '🐳',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 14.8, jumpForce: 11.2, scale: 1.28,
+    attackName: 'Sonic Canary Pulse', attackDesc: 'Emits a crystal-clear 360° sonar ring that freezes enemies in awe!', attackCooldown: 1.45,
+    specialName: 'Glacier Bubble Dash', specialDesc: 'Swims gracefully through icy waters leaving shimmering bubble rings!', specialCooldown: 4.6,
+    summary: 'Snow-white Arctic whale with expressive melon forehead and melodic sonar.', accent: '#dbeaf2',
+    model: { arch: 'cetacean', body: '#eef5f9', belly: '#ffffff', accent: '#c7dce8', dorsal: 0.02, melon: true, iris: '#24303a' },
+  },
+  {
+    id: 'manatee', name: 'Sea Cow Manatee', tag: 'Gentle Diver', icon: '🌊',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 12.8, jumpForce: 8.6, scale: 1.25,
+    attackName: 'Paddle Tail Bump', attackDesc: 'Hefty rolling splash bump that bounces foes back!', attackCooldown: 1.55,
+    specialName: 'Kelp Drift Surge', specialDesc: 'Glides serenely through giant kelp forests with a soothing current!', specialCooldown: 4.8,
+    summary: 'Plump slate-gray gentle sea cow with whiskered snout and broad paddle tail.', accent: '#75828a',
+    model: { arch: 'cetacean', body: '#6e7980', belly: '#98a3aa', accent: '#535d63', dorsal: 0.0, paddle: true, iris: '#242220' },
+  },
+  {
+    id: 'swordfish', name: 'Blue Swordfish', tag: 'Fastest Fish', icon: '🐟',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 17.4, jumpForce: 13.5, scale: 1.15,
+    attackName: 'Rapier Bill Thrust', attackDesc: 'Lightning-fast sword-bill lunge that stuns enemies cleanly!', attackCooldown: 1.15,
+    specialName: 'Marlin Hydro-Missile', specialDesc: 'Cuts through ocean water at blistering 60mph torpedo velocity!', specialCooldown: 4.0,
+    summary: 'Metallic cobalt-blue ocean sprinter armed with a long razor sword bill.', accent: '#2474c4',
+    model: { arch: 'fish', body: '#1f64b0', belly: '#d9ecfa', accent: '#0e3c73', bill: true, dorsal: 0.72, iris: '#d9efff' },
+  },
+  {
+    id: 'clownfish', name: 'Coral Clownfish', tag: 'Reef Swimmer', icon: '🐠',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 14.2, jumpForce: 10.6, scale: 0.78,
+    attackName: 'Anemone Sting Pop', attackDesc: 'Releases a sparkling sea-anemone bubble pop that startles foes!', attackCooldown: 1.2,
+    specialName: 'Coral Zig-Zag Dart', specialDesc: 'Zips rapidly between vibrant coral reefs in dazzling orange stripes!', specialCooldown: 3.8,
+    summary: 'Bright tangerine-orange reef fish with bold white-and-black banded stripes.', accent: '#ff7b24',
+    model: { arch: 'fish', body: '#f56c18', belly: '#ff9a42', accent: '#ffffff', pattern: 'striped', dorsal: 0.38, compact: true, iris: '#1f1610' },
+  },
+  {
+    id: 'electric_eel', name: 'Electric Eel', tag: 'Shock Swimmer', icon: '⚡',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 15.2, jumpForce: 9.8, scale: 1.16,
+    attackName: 'High-Voltage Shock', attackDesc: 'Unleashes a crackling 360° electric arc that stuns all nearby foes!', attackCooldown: 1.45,
+    specialName: 'Lightning Surge', specialDesc: 'Crackles through deep water with blazing bio-electric speed!', specialCooldown: 4.5,
+    summary: 'Sleek dark-slate bio-electric sea serpent crackling with cyan lightning.', accent: '#36d6ff',
+    model: { arch: 'eel', body: '#273540', belly: '#e38a3b', accent: '#4af0ff', iris: '#6ef7ff' },
+  },
+  {
+    id: 'pufferfish', name: 'Spiky Pufferfish', tag: 'Spiny Swimmer', icon: '🐡',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 13.4, jumpForce: 9.8, scale: 0.92,
+    attackName: 'Mega Spike Puff', attackDesc: 'Inflates into a spiky ocean sphere knocking back everyone nearby!', attackCooldown: 1.4,
+    specialName: 'Spiny Bubble Bounce', specialDesc: 'Bounces swiftly through ocean currents in armored spiky form!', specialCooldown: 4.2,
+    summary: 'Round golden-ochre pufferfish covered in protective 3D spines and fluttering fins.', accent: '#d9a93b',
+    model: { arch: 'fish', body: '#c99b3e', belly: '#f2e8c9', accent: '#5e451b', puffer: true, pattern: 'spotted', iris: '#243542' },
+  },
+  {
+    id: 'axolotl', name: 'Pink Axolotl', tag: 'Cute Aquatic', icon: '🦎',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 13.8, jumpForce: 9.6, scale: 0.88,
+    attackName: 'Gill Splash Wave', attackDesc: 'Flutters its bright pink feathery gills to fire a healing splash ring!', attackCooldown: 1.3,
+    specialName: 'Regen Swim Dash', specialDesc: 'Zips smoothly underwater with adorable smiling salamander grace!', specialCooldown: 4.2,
+    summary: 'Rosy leucistic water salamander with bright magenta feathery gill fronds.', accent: '#ff8cb8',
+    model: { arch: 'amphibian', body: '#f7c8d8', belly: '#ffe8f0', accent: '#e84384', gills: true, iris: '#1f161b' },
+  },
+  {
+    id: 'giant_crab', name: 'Red King Crab', tag: 'Armored Crustacean', icon: '🦀',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 13.6, jumpForce: 9.2, scale: 1.06,
+    attackName: 'Titanic Pincer Snap', attackDesc: 'Snaps twin massive armored claws for a heavy crunch stun!', attackCooldown: 1.35,
+    specialName: 'Sideways Scuttle Dash', specialDesc: 'Scuttles at blazing sideways speed across the seabed!', specialCooldown: 4.0,
+    summary: 'Crimson armored deep-sea king crab with giant articulated pincers and 6 legs.', accent: '#d43b2a',
+    model: { arch: 'crustacean', body: '#c93824', belly: '#eb8b63', accent: '#7a1910', iris: '#111111' },
+  },
+
+  // --- 12 FLYING BIRDS & WINGED CREATURES (Hold Space to FLY!) ---
+  {
+    id: 'flamingo', name: 'Pink Flamingo', tag: 'Flying Bird', icon: '🦩',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.8, jumpForce: 11.0, scale: 1.12,
+    attackName: 'Rose Wing Gust', attackDesc: 'Sweeps bright coral wings in a dazzling feather vortex!', attackCooldown: 1.4,
+    specialName: 'Lagoon Sky Soar', specialDesc: 'Hold Space to FLY! Rockets skyward in radiant pink plumage!', specialCooldown: 4.5,
+    summary: 'Graceful coral-pink wader with curved neck, dark-tipped beak, and broad wings.', accent: '#ff6fa5',
+    model: { arch: 'bird', body: '#f576a8', wing: '#e34b85', accent: '#221c1e', longNeck: true, longLegs: true, iris: '#f2c94c' },
+  },
+  {
+    id: 'toucan', name: 'Rainbow Toucan', tag: 'Tropical Flyer', icon: '🦜',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.0, jumpForce: 11.0, scale: 0.94,
+    attackName: 'Giant Beak Clack', attackDesc: 'Swoops forward with a booming colorful beak snap!', attackCooldown: 1.3,
+    specialName: 'Rainforest Glide', specialDesc: 'Hold Space to FLY! Glides swiftly through tropical canopies!', specialCooldown: 4.2,
+    summary: 'Sleek jet-black rainforest bird with golden throat and oversized sunset-orange beak.', accent: '#ff8e1c',
+    model: { arch: 'bird', body: '#1c1e24', wing: '#292d36', accent: '#ff7b14', chest: '#ffd230', bigBeak: true, iris: '#3aa8e8' },
+  },
+  {
+    id: 'snowy_owl', name: 'Snowy Arctic Owl', tag: 'Arctic Flyer', icon: '🦉',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.2, jumpForce: 11.2, scale: 1.08,
+    attackName: 'Blizzard Screech', attackDesc: 'Freezing snow-owl shriek ring that stuns pursuers cold!', attackCooldown: 1.5,
+    specialName: 'Silent Snow Glide', specialDesc: 'Hold Space to FLY! Effortless snow-white flight across icy peaks!', specialCooldown: 4.8,
+    summary: 'Pure white tundra owl flecked with slate bars and glowing amber eyes.', accent: '#e8f1f8',
+    model: { arch: 'bird', body: '#eef3f7', wing: '#d8e3eb', accent: '#2c3238', pattern: 'spotted', iris: '#f5b824' },
+  },
+  {
+    id: 'peacock', name: 'Royal Peacock', tag: 'Plumed Flyer', icon: '🦚',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.4, jumpForce: 11.4, scale: 1.12,
+    attackName: 'Dazzle Tail Fan', attackDesc: 'Unfurls its iridescent emerald tail fan to blind & stun guards!', attackCooldown: 1.45,
+    specialName: 'Emerald Sky Burst', specialDesc: 'Hold Space to FLY! Vaults aloft trailing shimmering turquoise feathers!', specialCooldown: 4.6,
+    summary: 'Regal sapphire-blue bird crowned with a crest and radiant emerald tail fan.', accent: '#1aa69c',
+    model: { arch: 'bird', body: '#15549e', wing: '#1c8c7e', accent: '#28d9a8', fanTail: true, crest: true, iris: '#241a10' },
+  },
+  {
+    id: 'swan', name: 'Mute White Swan', tag: 'Graceful Flyer', icon: '🦢',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.0, jumpForce: 10.8, scale: 1.14,
+    attackName: 'Thunder Wing Clap', attackDesc: 'Powerful white wing buffet that shoves enemies away!', attackCooldown: 1.4,
+    specialName: 'Royal Lake Liftoff', specialDesc: 'Hold Space to FLY! Sweeps majestically over lakes and rooftops!', specialCooldown: 4.6,
+    summary: 'Snow-white arched-neck waterfowl with bright orange bill and broad wings.', accent: '#f5f8fa',
+    model: { arch: 'bird', body: '#f5f7fa', wing: '#e3eaf0', accent: '#eb6c1c', longNeck: true, iris: '#241e18' },
+  },
+  {
+    id: 'pelican', name: 'Coastal Pelican', tag: 'Coastal Flyer', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.8, jumpForce: 10.6, scale: 1.16,
+    attackName: 'Pouch Scoop Slam', attackDesc: 'Swoops low with its massive bill pouch to knock foes flying!', attackCooldown: 1.45,
+    specialName: 'Sea Breeze Thermal', specialDesc: 'Hold Space to FLY! Rides ocean winds high above the coast!', specialCooldown: 4.5,
+    summary: 'Creamy-white coastal glider with huge golden throat pouch and wide wingspan.', accent: '#e8b648',
+    model: { arch: 'bird', body: '#edeae1', wing: '#8b949e', accent: '#f2b838', bigBeak: true, iris: '#2e4557' },
+  },
+  {
+    id: 'albatross', name: 'Wandering Albatross', tag: 'Giant Glider', icon: '🕊️',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.4, jumpForce: 11.4, scale: 1.2,
+    attackName: 'Gale Wing Sweep', attackDesc: 'Creates a wide ocean-wind gust that knocks guards off balance!', attackCooldown: 1.4,
+    specialName: 'Jetstream Soar', specialDesc: 'Hold Space to FLY! Longest wingspan of any bird — crosses the 10x map fast!', specialCooldown: 4.2,
+    summary: 'Colossal ocean-soaring seabird with dark-tipped ultra-wide wings.', accent: '#c9d8e6',
+    model: { arch: 'bird', body: '#f2f5f7', wing: '#2c3540', accent: '#e6b873', wideWings: true, iris: '#24201c' },
+  },
+  {
+    id: 'hawk', name: 'Red-Tailed Hawk', tag: 'Apex Raptor', icon: '🦅',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.0, jumpForce: 11.4, scale: 1.06,
+    attackName: 'Crimson Dive Strike', attackDesc: 'Razor talon dive-bomb that stuns enemies instantly!', attackCooldown: 1.3,
+    specialName: 'Canyon Thermal Dive', specialDesc: 'Hold Space to FLY! Spirals skyward and blasts forward at raptor speed!', specialCooldown: 4.3,
+    summary: 'Sharp-eyed chestnut raptor with rust-red tail fan and golden hooked beak.', accent: '#a84724',
+    model: { arch: 'bird', body: '#6e472b', wing: '#4f301a', accent: '#b83c20', chest: '#e8dcc8', iris: '#d99e26' },
+  },
+  {
+    id: 'vulture', name: 'Andean Condor', tag: 'Giant Flyer', icon: '🦅',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.4, jumpForce: 11.2, scale: 1.26,
+    attackName: 'Shadow Swoop Crash', attackDesc: 'Heavy giant-wing slam that stuns guards across a wide radius!', attackCooldown: 1.5,
+    specialName: 'Mountain Updraft', specialDesc: 'Hold Space to FLY! Circles high over peaks with massive dark wings!', specialCooldown: 4.8,
+    summary: 'Massive charcoal-black mountain condor with snowy neck ruff and giant wings.', accent: '#424952',
+    model: { arch: 'bird', body: '#24272c', wing: '#383e47', accent: '#d96b6b', chest: '#f0f2f5', wideWings: true, iris: '#b84224' },
+  },
+  {
+    id: 'kingfisher', name: 'Azure Kingfisher', tag: 'Dart Flyer', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.2, jumpForce: 11.4, scale: 0.82,
+    attackName: 'Sapphire Dart Strike', attackDesc: 'Shoots forward like a bright blue arrow stunning foes!', attackCooldown: 1.15,
+    specialName: 'River Flash Zip', specialDesc: 'Hold Space to FLY! Electric-blue turbo burst through the skies!', specialCooldown: 3.8,
+    summary: 'Jewel-like turquoise-and-amber river bird with spear beak and dazzling speed.', accent: '#12a8d9',
+    model: { arch: 'bird', body: '#1298cc', wing: '#0b6d9c', accent: '#1f2326', chest: '#eb7d24', iris: '#1f1812' },
+  },
+  {
+    id: 'phoenix', name: 'Golden Phoenix', tag: 'Mythic Flyer', icon: '🔥',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.8, jumpForce: 12.2, scale: 1.22,
+    attackName: 'Solar Feather Nova', attackDesc: 'Erupts in a blazing golden flame ring that stuns everyone nearby!', attackCooldown: 1.4,
+    specialName: 'Sunfire Ascent', specialDesc: 'Hold Space to FLY! Blasts skyward in radiant fiery plumage!', specialCooldown: 4.5,
+    summary: 'Immortal golden-crimson firebird with glowing solar crest and blazing wings.', accent: '#ff7b1c',
+    model: { arch: 'bird', body: '#e63c1c', wing: '#ffae24', accent: '#ffe866', crest: true, fanTail: true, glow: true, iris: '#fff066' },
+  },
+  {
+    id: 'griffin', name: 'Sky Griffin', tag: 'Mythic Flyer', icon: '🦅',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.4, jumpForce: 12.4, scale: 1.28,
+    attackName: 'Royal Talon Swipe', attackDesc: 'Combines eagle talons and lion roar in a fierce shockwave!', attackCooldown: 1.45,
+    specialName: 'Golden Gale Charge', specialDesc: 'Hold Space to FLY! Four-legged lion body with soaring golden eagle wings!', specialCooldown: 4.8,
+    summary: 'Legendary winged guardian — golden lion body, eagle head, and soaring wings.', accent: '#d99e30',
+    model: { arch: 'winged_quad', body: '#c98e38', wing: '#6e4520', accent: '#f5e4bc', iris: '#f2b824' },
+  },
+
+  // --- 22 REALISTIC LAND ANIMALS (Can Burrow; Land Mammals & Reptiles!) ---
+  {
+    id: 'gorilla', name: 'Silverback Gorilla', tag: 'Jungle Titan', icon: '🦍',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.8, jumpForce: 11.4, scale: 1.34,
+    attackName: 'Chest-Beat Quake', attackDesc: 'Drums its massive chest and slams both fists for a huge stun wave!', attackCooldown: 1.6,
+    specialName: 'Silverback Charge', specialDesc: 'Unstoppable muscular knuckle-run that smashes straight past guards!', specialCooldown: 5.2,
+    summary: 'Powerful jet-black mountain gorilla with shimmering silver saddle and broad shoulders.', accent: '#4d565e',
+    model: { arch: 'primate', body: '#1f2226', belly: '#363b42', accent: '#b8c0c7', silverback: true, iris: '#4a2e14' },
+  },
+  {
+    id: 'rhino', name: 'Black Rhinoceros', tag: 'Armored Tank', icon: '🦏',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 9.2, scale: 1.46,
+    attackName: 'Twin Horn Ram', attackDesc: 'Lowers its armored twin horns to launch enemies sky-high!', attackCooldown: 1.65,
+    specialName: 'Juggernaut Stampede', specialDesc: 'Armored gray bulldozer blitz that bowls through every obstacle!', specialCooldown: 5.5,
+    summary: 'Heavy slate-gray armored savanna titan with twin curved keratin horns.', accent: '#6d757d',
+    model: { arch: 'quadruped', body: '#666d73', belly: '#52585e', accent: '#d8d0be', rhinoHorn: true, heavy: true, iris: '#2a221c' },
+  },
+  {
+    id: 'hippo', name: 'River Hippo', tag: 'Heavy Chomp', icon: '🦛',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.0, jumpForce: 9.0, scale: 1.44,
+    attackName: 'Colossal Jaw Chomp', attackDesc: 'Massive wide-jaw crunch & ground stomp that stuns everyone nearby!', attackCooldown: 1.65,
+    specialName: 'Hippo Barrel Blitz', specialDesc: 'Surprisingly fast heavyweight barrel charge!', specialCooldown: 5.4,
+    summary: 'Round plum-gray savanna heavyweight with wide snout and ivory tusk teeth.', accent: '#7c6e78',
+    model: { arch: 'quadruped', body: '#756873', belly: '#9e8b96', accent: '#f5efe0', wideSnout: true, heavy: true, iris: '#382a24' },
+  },
+  {
+    id: 'snow_leopard', name: 'Snow Leopard', tag: 'Alpine Ghost', icon: '🐆',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.8, jumpForce: 14.2, scale: 1.18,
+    attackName: 'Frost Phantom Pounce', attackDesc: 'Silent high-altitude leap strike that stuns foes cold!', attackCooldown: 1.3,
+    specialName: 'Himalayan Super-Leap', specialDesc: 'Vaults colossal vertical distances with its long fluffy snow tail!', specialCooldown: 4.5,
+    summary: 'Smoky-white rosette-spotted mountain ghost with plush balancing tail.', accent: '#b8c9d6',
+    model: { arch: 'quadruped', body: '#cfd6db', belly: '#eef2f5', accent: '#3d454d', pattern: 'spotted', longTail: true, catEars: true, iris: '#6ec4a8' },
+  },
+  {
+    id: 'jaguar', name: 'Black Panther', tag: 'Stealth Apex', icon: '🐆',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 16.0, jumpForce: 13.4, scale: 1.2,
+    attackName: 'Midnight Claw Rend', attackDesc: 'Razor-sharp shadow lunge with devastating bite stun!', attackCooldown: 1.3,
+    specialName: 'Shadow Jungle Blitz', specialDesc: 'Sleek obsidian-black big cat sprint with emerald eyes glowing in the dark!', specialCooldown: 4.6,
+    summary: 'Glossy midnight-black melanistic jaguar with fierce emerald eyes and silent power.', accent: '#283038',
+    model: { arch: 'quadruped', body: '#1a1d21', belly: '#262b30', accent: '#121417', longTail: true, catEars: true, iris: '#4ae878' },
+  },
+  {
+    id: 'lynx', name: 'Eurasian Lynx', tag: 'Forest Stalker', icon: '🐱',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.2, jumpForce: 13.2, scale: 1.04,
+    attackName: 'Tufted Ear Pounce', attackDesc: 'Lightning spring-pounce with snowshoe paw swipe!', attackCooldown: 1.25,
+    specialName: 'Boreal Snow Vault', specialDesc: 'Bounds effortlessly over deep snowbanks and woodland fences!', specialCooldown: 4.4,
+    summary: 'Tawny spotted forest wildcat with black ear tufts, cheek ruff, and bobtail.', accent: '#b88f64',
+    model: { arch: 'quadruped', body: '#b88d63', belly: '#ede2d3', accent: '#3b2c1e', pattern: 'spotted', catEars: true, bobTail: true, iris: '#d9b538' },
+  },
+  {
+    id: 'hyena', name: 'Spotted Hyena', tag: 'Pack Crusher', icon: '🐺',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.0, jumpForce: 11.0, scale: 1.15,
+    attackName: 'Cackle Bone-Crunch', attackDesc: 'Eerie laughing shockwave + fierce jaw snap!', attackCooldown: 1.35,
+    specialName: 'Savanna Endurance Run', specialDesc: 'Relentless high-stamina savanna sprint that wears down guards!', specialCooldown: 4.8,
+    summary: 'Spotted sandy-tan savanna powerhouse with sloped shoulders and bold round ears.', accent: '#b8945e',
+    model: { arch: 'quadruped', body: '#b5925b', belly: '#d9c298', accent: '#3b2c1a', pattern: 'spotted', roundEars: true, iris: '#382514' },
+  },
+  {
+    id: 'arctic_fox', name: 'White Arctic Fox', tag: 'Snow Trickster', icon: '🦊',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.0, jumpForce: 11.8, scale: 0.96,
+    attackName: 'Snowdrift Dive Snap', attackDesc: 'Leaps up and dives nose-first sending a frosty shockwave!', attackCooldown: 1.25,
+    specialName: 'Blizzard Blur Dash', specialDesc: 'Zips across snowdrifts leaving swirling ice sparkles behind!', specialCooldown: 4.2,
+    summary: 'Fluffy pure-white winter fox with plush cloud-like tail and nimble paws.', accent: '#e6f0f7',
+    model: { arch: 'quadruped', body: '#f0f5f8', belly: '#ffffff', accent: '#cfdbe3', longTail: true, foxEars: true, iris: '#7aa8c9' },
+  },
+  {
+    id: 'moose', name: 'Giant Forest Moose', tag: 'Antler Giant', icon: '🫎',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.6, jumpForce: 11.6, scale: 1.44,
+    attackName: 'Palmate Antler Sweep', attackDesc: 'Sweeps colossal wide antlers knocking back every guard in front!', attackCooldown: 1.6,
+    specialName: 'Taiga Freight Train', specialDesc: 'Charges through dense timber at unstoppable towering speed!', specialCooldown: 5.2,
+    summary: 'Towering dark-mahogany boreal giant crowned with broad sculpted palmate antlers.', accent: '#5c3c24',
+    model: { arch: 'quadruped', body: '#4a301d', belly: '#6e4c32', accent: '#d9c7a3', antlers: true, tallLegs: true, iris: '#2b1b10' },
+  },
+  {
+    id: 'bison', name: 'American Bison', tag: 'Plains Bulldozer', icon: '🦬',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.4, jumpForce: 10.0, scale: 1.42,
+    attackName: 'Prairie Horn Slam', attackDesc: 'Shaggy-maned headbutt that creates an earth-rattling quake!', attackCooldown: 1.6,
+    specialName: 'Thunder Herd Stampede', specialDesc: 'Blasts across the prairies like a thundering locomotive!', specialCooldown: 5.2,
+    summary: 'Massive shaggy-shouldered dark-brown prairie buffalo with curved black horns.', accent: '#5e3c22',
+    model: { arch: 'quadruped', body: '#593920', belly: '#382212', accent: '#241c18', horns: true, shaggy: true, heavy: true, iris: '#2b1b10' },
+  },
+  {
+    id: 'camel', name: 'Desert Camel', tag: 'Dune Runner', icon: '🐪',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.8, jumpForce: 10.6, scale: 1.32,
+    attackName: 'Sandstorm Spit Blast', attackDesc: 'Launches a shocking desert blast + heavy hoof kick!', attackCooldown: 1.4,
+    specialName: 'Oasis Mirage Gallop', specialDesc: 'Races effortlessly across the Golden Desert with tireless speed!', specialCooldown: 4.8,
+    summary: 'Sandy-gold desert ship with twin sculpted humps, curved neck, and long stride.', accent: '#d4a662',
+    model: { arch: 'quadruped', body: '#cfa05c', belly: '#e8cfa0', accent: '#9e7036', humps: 2, tallLegs: true, iris: '#3d2814' },
+  },
+  {
+    id: 'koala', name: 'Eucalyptus Koala', tag: 'Fluffy Climber', icon: '🐨',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 12.2, jumpForce: 11.4, scale: 0.92,
+    attackName: 'Fluffy Bear Hug Slam', attackDesc: 'Springs onto foes with a surprisingly fierce eucalyptus claw swipe!', attackCooldown: 1.4,
+    specialName: 'Gumtree Spring Bounce', specialDesc: 'Bounces joyfully over fences and trees with big fluffy ears!', specialCooldown: 4.4,
+    summary: 'Plush silver-gray Australian marsupial with oversized velvety ears and black nose.', accent: '#9aa4ad',
+    model: { arch: 'primate', body: '#8e979e', belly: '#e6eaed', accent: '#222022', koalaEars: true, iris: '#241c18' },
+  },
+  {
+    id: 'sloth', name: 'Three-Toed Sloth', tag: 'Chill Climber', icon: '🦥',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 11.4, jumpForce: 9.8, scale: 0.98,
+    attackName: 'Triple Claw Sweep', attackDesc: 'Delivers a calm, shockingly strong long-claw knockback!', attackCooldown: 1.5,
+    specialName: 'Turbo Sloth Zoomies', specialDesc: 'Breaks all physics with a hilarious sudden burst of turbo speed!', specialCooldown: 4.6,
+    summary: 'Smiling shaggy-brown canopy dweller with bandit eye mask and curved claws.', accent: '#8c755e',
+    model: { arch: 'primate', body: '#806a54', belly: '#c4b199', accent: '#3d2e20', iris: '#2b1e14' },
+  },
+  {
+    id: 'raccoon', name: 'Bandit Raccoon', tag: 'Street Trickster', icon: '🦝',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 11.6, scale: 0.96,
+    attackName: 'Trash-Bandit Swipe', attackDesc: 'Crafty double paw swipe that steals attention & stuns guards!', attackCooldown: 1.25,
+    specialName: 'Alleyway Heist Dash', specialDesc: 'Sprints through streets & alleys with mischievous striped-tail agility!', specialCooldown: 4.2,
+    summary: 'Clever charcoal-masked neighborhood rascal with bushy black-and-gray ringed tail.', accent: '#6d757d',
+    model: { arch: 'quadruped', body: '#787e85', belly: '#b5bbc2', accent: '#1e2124', pattern: 'ringed', longTail: true, foxEars: true, iris: '#241a12' },
+  },
+  {
+    id: 'skunk', name: 'Striped Skunk', tag: 'Stink Defender', icon: '🦨',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.4, jumpForce: 10.2, scale: 0.92,
+    attackName: 'Mega Stink Cloud', attackDesc: 'Blasts a giant green 360° stink wave that sends all enemies gagging!', attackCooldown: 1.5,
+    specialName: 'Plume Tail Sprint', specialDesc: 'Raises its fluffy striped tail and zips away while foes cough!', specialCooldown: 4.6,
+    summary: 'Glossy jet-black woodland critter with bold twin white stripes and fluffy tail.', accent: '#36c968',
+    model: { arch: 'quadruped', body: '#1c1e21', belly: '#2d3036', accent: '#f5f7fa', pattern: 'striped', longTail: true, roundEars: true, iris: '#1f1814' },
+  },
+  {
+    id: 'badger', name: 'Honey Badger', tag: 'Fearless Brawler', icon: '🦡',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 10.8, scale: 0.98,
+    attackName: 'Fearless Fury Mauling', attackDesc: 'Zero-fear spinning claw frenzy that stuns even the toughest guards!', attackCooldown: 1.2,
+    specialName: 'Honey Badger Don\'t Care', specialDesc: 'Unstoppable fearless rush that shrugs off danger and blasts forward!', specialCooldown: 4.2,
+    summary: 'Silver-mantled black brawler famous for fearless attitude and heavy digging claws.', accent: '#c9cfd6',
+    model: { arch: 'quadruped', body: '#1e2124', belly: '#15171a', accent: '#dce2e8', mantle: true, roundEars: true, iris: '#241c14' },
+  },
+  {
+    id: 'capybara', name: 'Chill Capybara', tag: 'Ultimate Friend', icon: '🦫',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.4, jumpForce: 10.4, scale: 1.08,
+    attackName: 'Zen Vibe Pulse', attackDesc: 'Emits an irresistibly chill aura that pacifies & stuns chasing guards!', attackCooldown: 1.4,
+    specialName: 'Pull-Up Chill Cruise', specialDesc: 'Cruises calmly at turbo speed with an orange balanced on its head!', specialCooldown: 4.4,
+    summary: 'World\'s largest and chillest rodent — warm chestnut coat with a cute tangerine hat.', accent: '#9c6c42',
+    model: { arch: 'quadruped', body: '#8f623c', belly: '#b58860', accent: '#ff8c1c', orangeHat: true, bobTail: true, roundEars: true, iris: '#261b12' },
+  },
+  {
+    id: 'meerkat', name: 'Desert Meerkat', tag: 'Tunnel Scout', icon: '🐾',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.2, jumpForce: 11.8, scale: 0.84,
+    attackName: 'Sentry Bark & Scratch', attackDesc: 'Stands tall on hind legs to rally a stunning desert bark wave!', attackCooldown: 1.2,
+    specialName: 'Kalahari Tunnel Dash', specialDesc: 'Ultra-nimble desert sprinter and master underground burrower!', specialCooldown: 3.9,
+    summary: 'Slender sandy-cream desert lookout with dark eye rings and alert upright posture.', accent: '#d9b584',
+    model: { arch: 'quadruped', body: '#cfa876', belly: '#edd5b2', accent: '#3d2c1e', longTail: true, roundEars: true, iris: '#1f1610' },
+  },
+  {
+    id: 'armadillo', name: 'Armored Armadillo', tag: 'Rolling Tank', icon: '🦔',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.0, jumpForce: 10.2, scale: 0.94,
+    attackName: 'Plated Shell Bash', attackDesc: 'Slams its banded armor shell into pursuers with metallic impact!', attackCooldown: 1.35,
+    specialName: 'Armored Bowling Roll', specialDesc: 'Curls into a tough rolling armored ball that bowls guards over!', specialCooldown: 4.3,
+    summary: 'Banded bronze-gray armored desert digger with pointed snout and plated tail.', accent: '#8f7e6e',
+    model: { arch: 'quadruped', body: '#8a7a6a', belly: '#b5a28f', accent: '#54483d', shell: true, foxEars: true, iris: '#261e18' },
+  },
+  {
+    id: 'komodo', name: 'Komodo Dragon', tag: 'Giant Lizard', icon: '🦎',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 10.0, scale: 1.28,
+    attackName: 'Venom Tail Whip', attackDesc: 'Crushing heavy reptile tail whip & bite that stuns enemies long!', attackCooldown: 1.45,
+    specialName: 'Island Apex Rampage', specialDesc: 'Ancient scaly titan charging with forked tongue flicking!', specialCooldown: 4.8,
+    summary: 'Armored olive-bronze island monitor lizard with muscular legs and whip tail.', accent: '#5d6b47',
+    model: { arch: 'lizard', body: '#5a6345', belly: '#8a8e6e', accent: '#3b422d', crest: true, iris: '#d99e26' },
+  },
+  {
+    id: 'chameleon', name: 'Jungle Chameleon', tag: 'Color Ninja', icon: '🦎',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.8, jumpForce: 11.4, scale: 0.92,
+    attackName: 'Whip Tongue Lash', attackDesc: 'Fires its lightning-fast sticky tongue forward to stun foes from afar!', attackCooldown: 1.25,
+    specialName: 'Rainbow Camo Cloak', specialDesc: 'Blends into shimmering jungle emerald while dashing silently past guards!', specialCooldown: 4.5,
+    summary: 'Vibrant emerald-and-turquoise lizard with casque helmet, turret eyes, and curled tail.', accent: '#28d474',
+    model: { arch: 'lizard', body: '#26bf68', belly: '#75f2a8', accent: '#12a8cc', crest: true, curledTail: true, iris: '#ffe042' },
+  },
+  {
+    id: 'ostrich', name: 'Savanna Ostrich', tag: 'Giant Sprinter', icon: '🐦',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 17.2, jumpForce: 12.8, scale: 1.32,
+    attackName: 'Thunder Stride Kick', attackDesc: 'Delivers a blistering forward karate-kick that launches guards!', attackCooldown: 1.3,
+    specialName: 'Highway Feather Dash', specialDesc: 'Blazes across the 10x map on towering legs at 45mph highway speed!', specialCooldown: 4.2,
+    summary: 'Towering black-and-white flightless savanna sprinter with tall neck and plumed wings.', accent: '#e0d8cc',
+    model: { arch: 'bird', body: '#1f2226', wing: '#f2f5f7', accent: '#d9968c', longNeck: true, longLegs: true, iris: '#4a2e16' },
+  },
+];
+
+for (const extra of EXTRA_50_SPECS) {
+  ANIMALS.push(extra);
+}
+
+// RULES:
+// 1. ONLY the Cosmic Syrian Hamster can Freeze Time (T)!
+// 2. Any animal that can go underwater EXCEPT otter, seal, hamster, or dragon dies if it goes on land!
+// 3. Any water animal (all diesOnLand animals + Harbor Seal) spawns directly in the Ocean!
+const LAND_SAFE_AQUATIC_IDS = new Set(['otter', 'seal', 'hamster', 'dragon']);
 for (const a of ANIMALS) {
-  a.canFreezeTime = !NO_FREEZE_TIME_IDS.has(a.id);
+  a.canFreezeTime = a.id === 'hamster';
+  a.diesOnLand = !!(a.canDiveUnderwater && !LAND_SAFE_AQUATIC_IDS.has(a.id));
+  a.spawnsInOcean = a.diesOnLand || a.id === 'seal';
 }
 
 export function getAnimalSpec(id) {
   return ANIMALS.find((a) => a.id === id) || ANIMALS[0];
 }
 
-// Helper for sculpted, smooth organic materials
-function makeFurMat(opts, roughness = 0.86, clearcoat = 0) {
+// Helper for sculpted, physically-based realistic fur, feather & scale materials
+function makeFurMat(opts, roughness = 0.84, clearcoat = 0) {
   const { map, bumpMap } = createFurTextures(opts);
-  if (clearcoat > 0) {
-    return new THREE.MeshPhysicalMaterial({
-      map,
-      bumpMap,
-      bumpScale: 0.035,
-      roughness,
-      metalness: 0.04,
-      clearcoat,
-      clearcoatRoughness: 0.22,
-    });
-  }
-  return new THREE.MeshStandardMaterial({
+  const sheenHex = opts.highlightColor || opts.baseColor || '#ffffff';
+  return new THREE.MeshPhysicalMaterial({
     map,
     bumpMap,
-    bumpScale: 0.04,
+    bumpScale: clearcoat > 0 ? 0.048 : 0.068,
     roughness,
-    metalness: 0.02,
+    metalness: clearcoat > 0 ? 0.05 : 0.02,
+    clearcoat,
+    clearcoatRoughness: clearcoat > 0 ? 0.18 : 0.4,
+    sheen: clearcoat > 0 ? 0.18 : 0.58,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(sheenHex),
   });
 }
 
-function makeSimpleMat(color, roughness = 0.78, metalness = 0.04) {
+function makeSimpleMat(color, roughness = 0.76, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-function makeWetNoseMat(color = 0x161314) {
+function makeWetNoseMat(color = 0x141112) {
   return new THREE.MeshPhysicalMaterial({
     color,
-    roughness: 0.14,
-    metalness: 0.06,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.1,
+    roughness: 0.07,
+    metalness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
   });
 }
 
@@ -797,14 +1212,15 @@ function addRealisticEyes(head, { x = 0.14, y = 0.06, z = 0.24, radius = 0.055, 
   const eyeTex = createEyeTexture(iris, slit);
   const eyeMat = new THREE.MeshPhysicalMaterial({
     map: eyeTex,
-    roughness: 0.06,
+    roughness: 0.04,
     metalness: 0.05,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.02,
   });
-  const rimMat = makeSimpleMat(0x1b1512, 0.75);
-  const geo = new THREE.SphereGeometry(radius, 18, 16);
-  const rimGeo = new THREE.SphereGeometry(radius * 1.12, 14, 12);
+  const rimMat = makeSimpleMat(0x181210, 0.68);
+  const geo = new THREE.SphereGeometry(radius, 20, 18);
+  const rimGeo = new THREE.SphereGeometry(radius * 1.18, 16, 14);
+  const lidGeo = new THREE.SphereGeometry(radius * 1.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45);
 
   const eyes = [];
   for (const side of [-1, 1]) {
@@ -812,12 +1228,17 @@ function addRealisticEyes(head, { x = 0.14, y = 0.06, z = 0.24, radius = 0.055, 
     eyeGroup.position.set(side * x, y, z);
 
     const rim = new THREE.Mesh(rimGeo, rimMat);
-    rim.scale.set(1.0, 0.94, 0.72);
+    rim.scale.set(1.04, 0.94, 0.72);
     rim.position.z = -radius * 0.18;
     eyeGroup.add(rim);
 
+    // Subtle sculpted upper eyelid hood for lifelike animal expression
+    const lid = new THREE.Mesh(lidGeo, rimMat);
+    lid.rotation.x = -0.35;
+    lid.position.set(0, radius * 0.08, -radius * 0.06);
+    eyeGroup.add(lid);
+
     const ball = new THREE.Mesh(geo, eyeMat);
-    // Rotate sphere so UV center faces +Z
     ball.rotation.y = -Math.PI / 2;
     eyeGroup.add(ball);
 
@@ -857,8 +1278,15 @@ function makeSphereMesh(radius, mat, sx = 1, sy = 1, sz = 1) {
   return mesh;
 }
 
+const sharedClawMat = new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.32, metalness: 0.12 });
+const sharedClawGeo = new THREE.ConeGeometry(0.018, 0.065, 6);
+
 function makeArticulatedLimb(upperLen, lowerLen, rTop, rBot, upperMat, pawMat, pawScale = [1.1, 0.65, 1.4]) {
   const hip = new THREE.Group();
+
+  // Organic shoulder/haunch muscle blend cap
+  const shoulder = makeSphereMesh(rTop * 1.18, upperMat, 1.0, 1.12, 1.12);
+  hip.add(shoulder);
 
   const upper = makeCapsuleMesh(rTop, upperLen, upperMat);
   upper.position.y = -upperLen * 0.5;
@@ -872,9 +1300,20 @@ function makeArticulatedLimb(upperLen, lowerLen, rTop, rBot, upperMat, pawMat, p
   lower.position.y = -lowerLen * 0.5;
   knee.add(lower);
 
-  const paw = makeSphereMesh(rBot * 1.15, pawMat || upperMat, pawScale[0], pawScale[1], pawScale[2]);
+  const paw = makeSphereMesh(rBot * 1.16, pawMat || upperMat, pawScale[0], pawScale[1], pawScale[2]);
   paw.position.set(0, -lowerLen - rBot * 0.3, rBot * 0.45);
   knee.add(paw);
+
+  // Sculpted toes / claws on the front edge of the paw for close-up realism
+  if (rBot >= 0.035) {
+    for (const tx of [-0.55, 0, 0.55]) {
+      const claw = new THREE.Mesh(sharedClawGeo, sharedClawMat);
+      claw.rotation.x = Math.PI / 2 + 0.25;
+      claw.scale.setScalar(Math.min(1.4, rBot * 12));
+      claw.position.set(tx * rBot * 0.9, -lowerLen - rBot * 0.45, rBot * 1.5);
+      knee.add(claw);
+    }
+  }
 
   return { hip, knee, paw };
 }
@@ -3012,6 +3451,502 @@ export function buildAnimalModel(id) {
       const bFlipper = makeSphereMesh(0.18, skinMat, 1.0, 0.16, 0.72);
       bFlipper.position.set(s * 0.32, -0.06, -0.44);
       torso.add(bFlipper);
+    }
+  } else {
+    // Rich realistic 3D anatomical builder for all 50 expanded animal species!
+    const extraSpec = getAnimalSpec(id);
+    const m = extraSpec.model || { arch: 'quadruped', body: '#8c6d52', belly: '#c4ad96', accent: '#3b2e24', iris: '#4a3014' };
+    const seed = id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 101);
+    const isAqua = extraSpec.canDiveUnderwater;
+    const isBirdArch = m.arch === 'bird' || m.arch === 'winged_quad';
+    const bodyMat = makeFurMat(
+      {
+        id: `extra_${id}`,
+        baseColor: m.body,
+        undercoatColor: m.accent || m.body,
+        highlightColor: m.belly || m.body,
+        pattern: m.pattern || (isAqua ? 'sleek' : isBirdArch ? 'feathers' : 'solid'),
+        patternColor: m.accent || '#222222',
+        seed,
+      },
+      isAqua ? 0.28 : isBirdArch ? 0.65 : 0.85,
+      isAqua ? 0.65 : m.arch === 'lizard' || m.arch === 'crustacean' ? 0.35 : 0
+    );
+    const bellyMat = makeSimpleMat(m.belly || m.body, isAqua ? 0.32 : 0.82);
+    const accentMat = makeSimpleMat(m.accent || '#2a2a2a', isAqua ? 0.25 : 0.62, m.arch === 'crustacean' ? 0.2 : 0.05);
+    const wingMat = makeFurMat(
+      { id: `extra_w_${id}`, baseColor: m.wing || m.body, undercoatColor: m.accent || m.body, highlightColor: m.belly || '#ffffff', pattern: 'feathers', seed: seed + 7 },
+      0.66
+    );
+    if (m.glow) {
+      bodyMat.emissive = new THREE.Color('#ff5a14');
+      bodyMat.emissiveIntensity = 0.42;
+      wingMat.emissive = new THREE.Color('#ff9d1c');
+      wingMat.emissiveIntensity = 0.38;
+    }
+
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+
+    if (m.arch === 'cetacean' || m.arch === 'fish') {
+      parts.style = 'seal';
+      parts.baseHeight = 0.45;
+      const bodyLen = m.puffer ? 0.62 : m.compact ? 0.72 : 1.15;
+      const bodyRad = m.puffer ? 0.44 : m.compact ? 0.32 : 0.36;
+      const main = makeSphereMesh(bodyRad, bodyMat, m.puffer ? 1.05 : 0.88, m.puffer ? 1.02 : 0.92, bodyLen / bodyRad);
+      torso.add(main);
+      const under = makeSphereMesh(bodyRad * 0.85, bellyMat, 0.82, 0.62, (bodyLen / bodyRad) * 0.88);
+      under.position.set(0, -bodyRad * 0.36, 0.06);
+      torso.add(under);
+
+      const head = new THREE.Group();
+      head.position.set(0, 0.02, bodyLen * 0.82);
+      torso.add(head);
+      parts.head = head;
+      head.add(makeSphereMesh(bodyRad * 0.68, bodyMat, 0.92, 0.84, m.melon ? 1.15 : 1.3));
+      if (m.patch) {
+        for (const s of [-1, 1]) {
+          const patch = makeSphereMesh(0.11, bellyMat, 0.35, 0.6, 1.35);
+          patch.position.set(s * 0.21, 0.06, -0.02);
+          head.add(patch);
+        }
+      }
+      if (m.tusk) {
+        const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.042, 1.35, 10), makeSimpleMat(0xf5ecd2, 0.25, 0.1));
+        tusk.rotation.x = Math.PI / 2;
+        tusk.position.set(0, 0.03, 0.85);
+        tusk.castShadow = true;
+        head.add(tusk);
+      }
+      if (m.bill) {
+        const bill = new THREE.Mesh(new THREE.ConeGeometry(0.038, 1.25, 8), accentMat);
+        bill.rotation.x = Math.PI / 2;
+        bill.position.set(0, 0.02, 0.82);
+        head.add(bill);
+      }
+      if (m.hammer) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.22), bodyMat);
+        bar.position.set(0, 0.02, 0.24);
+        head.add(bar);
+        addRealisticEyes(head, { x: 0.42, y: 0.04, z: 0.26, radius: 0.045, iris: m.iris });
+      } else {
+        addRealisticEyes(head, { x: bodyRad * 0.56, y: 0.06, z: 0.14, radius: 0.046, iris: m.iris });
+      }
+      if (m.puffer) {
+        const spGeo = new THREE.ConeGeometry(0.03, 0.18, 5);
+        for (let i = 0; i < 24; i++) {
+          const phi = Math.acos(1 - (2 * (i + 0.5)) / 24);
+          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+          const sp = new THREE.Mesh(spGeo, accentMat);
+          const nx = Math.sin(phi) * Math.cos(theta);
+          const ny = Math.cos(phi);
+          const nz = Math.sin(phi) * Math.sin(theta);
+          sp.position.set(nx * 0.44, ny * 0.42, nz * 0.48);
+          sp.lookAt(nx * 2, ny * 2, nz * 2);
+          sp.rotateX(Math.PI / 2);
+          torso.add(sp);
+        }
+      }
+      if (m.dorsal && m.dorsal > 0.04) {
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.14, m.dorsal, 6), bodyMat);
+        dorsal.scale.set(0.32, 1.0, 1.2);
+        dorsal.rotation.x = -0.35;
+        dorsal.position.set(0, bodyRad + m.dorsal * 0.35, -0.08);
+        torso.add(dorsal);
+      }
+      for (const s of [-1, 1]) {
+        const fGroup = new THREE.Group();
+        fGroup.position.set(s * bodyRad * 0.85, -0.1, 0.18);
+        const fin = makeSphereMesh(0.22, bodyMat, 1.8, 0.18, 0.85);
+        fin.position.set(s * 0.24, -0.02, -0.05);
+        fin.rotation.y = -s * 0.35;
+        fGroup.add(fin);
+        torso.add(fGroup);
+        parts.flippers.push(fGroup);
+      }
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -bodyLen * 0.92);
+      torso.add(tail);
+      const fluke = makeSphereMesh(0.28, bodyMat, m.arch === 'cetacean' ? 1.85 : 0.26, m.arch === 'cetacean' ? 0.22 : 1.75, 0.88);
+      fluke.position.z = -0.22;
+      tail.add(fluke);
+      parts.tail = { root: tail, segments: [tail] };
+    } else if (m.arch === 'ray') {
+      parts.style = 'seal';
+      parts.baseHeight = 0.38;
+      const disk = makeSphereMesh(0.46, bodyMat, m.span || 1.5, 0.22, 1.45);
+      torso.add(disk);
+      const under = makeSphereMesh(0.42, bellyMat, (m.span || 1.5) * 0.92, 0.14, 1.32);
+      under.position.y = -0.05;
+      torso.add(under);
+      const head = new THREE.Group();
+      head.position.set(0, 0.04, 0.56);
+      torso.add(head);
+      parts.head = head;
+      addRealisticEyes(head, { x: 0.26, y: 0.05, z: 0.02, radius: 0.045, iris: m.iris });
+      for (const s of [-1, 1]) {
+        const wg = new THREE.Group();
+        wg.position.set(s * 0.52, 0, 0.05);
+        const wingBlade = makeSphereMesh(0.36, bodyMat, 1.85, 0.12, 1.05);
+        wingBlade.position.set(s * 0.35, 0, -0.06);
+        wg.add(wingBlade);
+        torso.add(wg);
+        parts.flippers.push(wg);
+      }
+      const tail = makeSegmentedTail(5, 0.05, 0.015, 0.26, accentMat);
+      tail.root.position.set(0, 0, -0.62);
+      torso.add(tail.root);
+      parts.tail = tail;
+    } else if (m.arch === 'cephalopod') {
+      parts.style = 'seal';
+      parts.baseHeight = 0.56;
+      const mantle = makeSphereMesh(0.38, bodyMat, m.torpedo ? 0.72 : 1.05, m.torpedo ? 0.78 : 1.15, m.torpedo ? 1.85 : 1.12);
+      mantle.position.set(0, m.torpedo ? 0.04 : 0.22, m.torpedo ? -0.25 : -0.06);
+      torso.add(mantle);
+      const head = new THREE.Group();
+      head.position.set(0, 0.05, 0.36);
+      torso.add(head);
+      parts.head = head;
+      head.add(makeSphereMesh(0.24, bodyMat, 1.05, 0.85, 1.0));
+      addRealisticEyes(head, { x: 0.17, y: 0.06, z: 0.12, radius: 0.058, iris: m.iris, slit: true });
+      const tentSegs = [];
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const arm = makeSegmentedTail(4, 0.072, 0.022, 0.24, i % 2 === 0 ? bodyMat : bellyMat);
+        arm.root.position.set(Math.cos(ang) * 0.22, -0.1, Math.sin(ang) * 0.22 - (m.torpedo ? 0.45 : 0.0));
+        arm.root.rotation.y = -ang + Math.PI / 2;
+        torso.add(arm.root);
+        tentSegs.push(...arm.segments);
+        if (i < 2) parts.flippers.push(arm.root);
+      }
+      parts.tail = { root: torso, segments: tentSegs };
+    } else if (m.arch === 'eel') {
+      parts.style = 'snake';
+      parts.baseHeight = 0.28;
+      const head = new THREE.Group();
+      head.position.set(0, 0.1, 0.48);
+      torso.add(head);
+      parts.head = head;
+      head.add(makeSphereMesh(0.16, bodyMat, 0.9, 0.78, 1.45));
+      addRealisticEyes(head, { x: 0.1, y: 0.04, z: 0.12, radius: 0.036, iris: m.iris });
+      const tail = makeSegmentedTail(9, 0.14, 0.03, 0.28, bodyMat);
+      tail.root.position.set(0, 0.08, 0.34);
+      torso.add(tail.root);
+      // Glowing electric dorsal fin strip along the eel's back
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 1.65), new THREE.MeshStandardMaterial({ color: m.accent, emissive: m.accent, emissiveIntensity: 0.9 }));
+      fin.position.set(0, 0.14, -0.75);
+      tail.root.add(fin);
+      parts.tail = tail;
+    } else if (m.arch === 'crustacean') {
+      parts.style = 'quadruped';
+      parts.baseHeight = 0.34;
+      const shell = makeSphereMesh(0.42, bodyMat, 1.32, 0.52, 1.05);
+      torso.add(shell);
+      const head = new THREE.Group();
+      head.position.set(0, 0.14, 0.38);
+      torso.add(head);
+      parts.head = head;
+      addRealisticEyes(head, { x: 0.15, y: 0.12, z: 0.08, radius: 0.046, iris: m.iris });
+      // Giant front pincer arms
+      for (const s of [-1, 1]) {
+        const clawArm = new THREE.Group();
+        clawArm.position.set(s * 0.44, 0.0, 0.28);
+        const seg = makeCapsuleMesh(0.065, 0.32, bodyMat);
+        seg.rotation.z = s * -0.7;
+        seg.position.set(s * 0.16, 0, 0.14);
+        const pincer = makeSphereMesh(0.14, accentMat, 0.72, 0.55, 1.45);
+        pincer.position.set(s * 0.28, 0.02, 0.34);
+        clawArm.add(seg, pincer);
+        torso.add(clawArm);
+      }
+      for (const [lx, lz] of [[-0.44, 0.1], [0.44, 0.1], [-0.46, -0.18], [0.46, -0.18]]) {
+        const limb = makeArticulatedLimb(0.18, 0.22, 0.048, 0.032, bodyMat, accentMat, [0.9, 0.5, 1.1]);
+        limb.hip.position.set(lx, -0.05, lz);
+        torso.add(limb.hip);
+        parts.legs.push(limb);
+      }
+    } else if (m.arch === 'bird' || m.arch === 'winged_quad') {
+      const isWingedQuad = m.arch === 'winged_quad';
+      parts.style = isWingedQuad ? 'dragon' : 'bird';
+      const legLen = m.longLegs ? 0.52 : 0.22;
+      parts.baseHeight = isWingedQuad ? 0.78 : 0.42 + legLen;
+      const chestMat = m.chest ? makeSimpleMat(m.chest, 0.78) : bellyMat;
+      const bodyGeo = makeSphereMesh(isWingedQuad ? 0.36 : 0.28, bodyMat, isWingedQuad ? 0.92 : 0.88, 0.95, isWingedQuad ? 1.85 : 1.45);
+      torso.add(bodyGeo);
+      const breast = makeSphereMesh(0.24, chestMat, 0.86, 0.82, 1.1);
+      breast.position.set(0, -0.04, 0.14);
+      torso.add(breast);
+
+      const neckH = m.longNeck ? 0.58 : 0.2;
+      const head = new THREE.Group();
+      head.position.set(0, 0.22 + neckH, isWingedQuad ? 0.62 : 0.34);
+      torso.add(head);
+      parts.head = head;
+      if (m.longNeck) {
+        const neck = makeCapsuleMesh(0.085, neckH, bodyMat);
+        neck.position.set(0, -neckH * 0.48, -0.06);
+        neck.rotation.x = 0.25;
+        head.add(neck);
+      }
+      head.add(makeSphereMesh(0.18, isWingedQuad ? makeSimpleMat('#f5ecd6', 0.75) : bodyMat, 0.95, 0.95, 1.12));
+      const beakLen = m.bigBeak ? 0.52 : 0.26;
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(m.bigBeak ? 0.11 : 0.065, beakLen, 8), accentMat);
+      beak.rotation.x = Math.PI / 2 + 0.12;
+      beak.position.set(0, -0.02, 0.18 + beakLen * 0.42);
+      head.add(beak);
+      if (m.crest) {
+        for (let ci = -1; ci <= 1; ci++) {
+          const pl = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 6), accentMat);
+          pl.position.set(ci * 0.045, 0.22, -0.02);
+          pl.rotation.x = -0.25;
+          head.add(pl);
+        }
+      }
+      addRealisticEyes(head, { x: 0.11, y: 0.05, z: 0.1, radius: 0.042, iris: m.iris });
+
+      // Articulated 2-joint wings!
+      const span = m.wideWings ? 0.78 : isWingedQuad ? 0.72 : 0.52;
+      for (const s of [-1, 1]) {
+        const wRoot = new THREE.Group();
+        wRoot.position.set(s * 0.24, 0.12, 0.04);
+        const inner = makeSphereMesh(0.24, wingMat, span / 0.24, 0.18, 1.15);
+        inner.position.set(s * span * 0.52, 0, -0.04);
+        wRoot.add(inner);
+        const outer = new THREE.Group();
+        outer.position.set(s * span, 0, 0);
+        const tip = makeSphereMesh(0.2, wingMat, (span * 0.85) / 0.2, 0.14, 0.92);
+        tip.position.set(s * span * 0.42, 0, -0.05);
+        outer.add(tip);
+        wRoot.add(outer);
+        torso.add(wRoot);
+        parts.wings.push({ root: wRoot, outer, side: s });
+      }
+
+      if (m.fanTail) {
+        const fan = new THREE.Group();
+        fan.position.set(0, 0.14, -0.45);
+        for (let fi = -3; fi <= 3; fi++) {
+          const plume = makeSphereMesh(0.11, fi % 2 === 0 ? accentMat : wingMat, 0.55, 0.12, 2.8);
+          plume.rotation.y = fi * 0.22;
+          plume.rotation.x = 0.42;
+          plume.position.set(fi * 0.1, 0.15, -0.35);
+          fan.add(plume);
+        }
+        torso.add(fan);
+        parts.tail = { root: fan, segments: [fan] };
+      } else {
+        const tail = makeSegmentedTail(3, 0.11, 0.04, 0.2, wingMat);
+        tail.root.position.set(0, 0.02, isWingedQuad ? -0.62 : -0.4);
+        torso.add(tail.root);
+        parts.tail = tail;
+      }
+
+      const legList = isWingedQuad
+        ? [[-0.24, -0.14, 0.36], [0.24, -0.14, 0.36], [-0.25, -0.14, -0.38], [0.25, -0.14, -0.38]]
+        : [[-0.14, -0.2, -0.04], [0.14, -0.2, -0.04]];
+      for (const [lx, ly, lz] of legList) {
+        const limb = makeArticulatedLimb(legLen, legLen * 0.9, 0.055, 0.036, accentMat, accentMat, [1.2, 0.45, 1.5]);
+        limb.hip.position.set(lx, ly, lz);
+        torso.add(limb.hip);
+        parts.legs.push(limb);
+      }
+    } else if (m.arch === 'lizard' || m.arch === 'amphibian') {
+      parts.style = m.arch === 'amphibian' ? 'otter' : 'quadruped';
+      parts.baseHeight = 0.36;
+      const body = makeCapsuleMesh(0.22, 0.78, bodyMat);
+      body.rotation.x = Math.PI / 2;
+      torso.add(body);
+      if (m.crest) {
+        for (let ci = 0; ci < 7; ci++) {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 5), accentMat);
+          sp.position.set(0, 0.24, 0.34 - ci * 0.13);
+          torso.add(sp);
+        }
+      }
+      const head = new THREE.Group();
+      head.position.set(0, 0.1, 0.56);
+      torso.add(head);
+      parts.head = head;
+      head.add(makeSphereMesh(0.18, bodyMat, 1.05, 0.76, 1.38));
+      addRealisticEyes(head, { x: 0.13, y: 0.06, z: 0.11, radius: 0.046, iris: m.iris, slit: m.arch === 'lizard' });
+      if (m.gills) {
+        for (const s of [-1, 1]) {
+          for (let g = 0; g < 3; g++) {
+            const frond = makeCapsuleMesh(0.025, 0.18, accentMat);
+            frond.position.set(s * 0.21, 0.04 + (g - 1) * 0.07, -0.05);
+            frond.rotation.z = s * (-1.15 + (g - 1) * 0.32);
+            head.add(frond);
+          }
+        }
+      }
+      for (const [lx, lz] of [[-0.24, 0.28], [0.24, 0.28], [-0.25, -0.28], [0.25, -0.28]]) {
+        const limb = makeArticulatedLimb(0.16, 0.16, 0.065, 0.048, bodyMat, accentMat, [1.4, 0.45, 1.6]);
+        limb.hip.position.set(lx, -0.08, lz);
+        torso.add(limb.hip);
+        parts.legs.push(limb);
+      }
+      const tail = makeSegmentedTail(m.curledTail ? 6 : 5, 0.12, 0.025, 0.22, bodyMat);
+      tail.root.position.set(0, -0.02, -0.5);
+      if (m.curledTail) {
+        tail.segments.forEach((sg, idx) => { sg.rotation.x = idx * 0.35; });
+      }
+      torso.add(tail.root);
+      parts.tail = tail;
+    } else if (m.arch === 'primate') {
+      parts.style = 'quadruped';
+      parts.baseHeight = 0.72;
+      const chest = makeSphereMesh(0.36, bodyMat, 1.15, 1.22, 0.96);
+      chest.position.set(0, 0.08, 0.08);
+      torso.add(chest);
+      if (m.silverback) {
+        const saddle = makeSphereMesh(0.34, accentMat, 1.06, 0.92, 0.95);
+        saddle.position.set(0, 0.14, -0.1);
+        torso.add(saddle);
+      }
+      const head = new THREE.Group();
+      head.position.set(0, 0.42, 0.34);
+      torso.add(head);
+      parts.head = head;
+      head.add(makeSphereMesh(0.24, bodyMat, 1.02, 1.04, 1.0));
+      const face = makeSphereMesh(0.16, bellyMat, 1.05, 0.85, 0.85);
+      face.position.set(0, -0.05, 0.15);
+      head.add(face);
+      const nose = makeSphereMesh(0.055, noseMat, 1.2, 0.9, 0.75);
+      nose.position.set(0, -0.02, 0.27);
+      head.add(nose);
+      addRealisticEyes(head, { x: 0.095, y: 0.05, z: 0.2, radius: 0.042, iris: m.iris });
+      for (const s of [-1, 1]) {
+        const ear = makeSphereMesh(m.koalaEars ? 0.13 : 0.065, m.koalaEars ? bellyMat : bodyMat, 0.8, 1.0, 0.4);
+        ear.position.set(s * 0.23, m.koalaEars ? 0.1 : 0.04, -0.02);
+        head.add(ear);
+        parts.ears.push(ear);
+      }
+      for (const [lx, ly, lz, uL, lL] of [
+        [-0.34, 0.02, 0.24, 0.34, 0.32],
+        [0.34, 0.02, 0.24, 0.34, 0.32],
+        [-0.26, -0.14, -0.22, 0.26, 0.24],
+        [0.26, -0.14, -0.22, 0.26, 0.24],
+      ]) {
+        const limb = makeArticulatedLimb(uL, lL, 0.095, 0.072, bodyMat, accentMat, [1.2, 0.55, 1.4]);
+        limb.hip.position.set(lx, ly, lz);
+        torso.add(limb.hip);
+        parts.legs.push(limb);
+      }
+    } else {
+      // Realistic Sculpted Quadruped (Rhino, Hippo, Snow Leopard, Panther, Lynx, Hyena, Arctic Fox, Moose, Bison, Camel, Raccoon, Skunk, Badger, Capybara, Meerkat, Armadillo!)
+      parts.style = 'quadruped';
+      const uLen = m.tallLegs ? 0.42 : m.heavy ? 0.28 : 0.24;
+      const lLen = m.tallLegs ? 0.42 : m.heavy ? 0.24 : 0.22;
+      parts.baseHeight = uLen + lLen + 0.18;
+
+      const tRad = m.heavy ? 0.4 : 0.27;
+      const tLen = m.heavy ? 0.82 : 0.68;
+      const main = makeCapsuleMesh(tRad, tLen, bodyMat);
+      main.rotation.x = Math.PI / 2;
+      torso.add(main);
+      const under = makeSphereMesh(tRad * 0.85, bellyMat, 0.9, 0.68, 1.42);
+      under.position.set(0, -tRad * 0.32, 0);
+      torso.add(under);
+
+      if (m.shaggy) {
+        const mane = makeSphereMesh(tRad * 1.24, bodyMat, 1.15, 1.22, 1.05);
+        mane.position.set(0, 0.14, 0.3);
+        torso.add(mane);
+      }
+      if (m.mantle) {
+        const cap = makeSphereMesh(tRad * 0.95, accentMat, 0.96, 0.5, 1.65);
+        cap.position.set(0, tRad * 0.62, 0.05);
+        torso.add(cap);
+      }
+      if (m.shell) {
+        for (let b = -2; b <= 2; b++) {
+          const band = makeSphereMesh(tRad * 1.06, b % 2 === 0 ? accentMat : bodyMat, 1.04, 0.92, 0.34);
+          band.position.set(0, 0.06, b * 0.17);
+          torso.add(band);
+        }
+      }
+      if (m.humps) {
+        for (const hz of [0.16, -0.22]) {
+          const hump = makeSphereMesh(0.24, bodyMat, 0.82, 1.15, 0.92);
+          hump.position.set(0, 0.34, hz);
+          torso.add(hump);
+        }
+      }
+
+      const head = new THREE.Group();
+      head.position.set(0, m.tallLegs ? 0.42 : 0.18, tLen * 0.72 + 0.18);
+      torso.add(head);
+      parts.head = head;
+      if (m.tallLegs) {
+        const neck = makeCapsuleMesh(0.16, 0.38, bodyMat);
+        neck.position.set(0, -0.18, -0.14);
+        neck.rotation.x = 0.55;
+        head.add(neck);
+      }
+      head.add(makeSphereMesh(m.heavy ? 0.28 : 0.21, bodyMat, 1.02, 0.92, 1.16));
+      const snout = makeSphereMesh(m.wideSnout ? 0.24 : 0.13, bellyMat, m.wideSnout ? 1.28 : 0.92, 0.78, 1.25);
+      snout.position.set(0, -0.05, m.heavy ? 0.26 : 0.18);
+      head.add(snout);
+      const nose = makeSphereMesh(0.05, noseMat, 1.2, 0.85, 0.8);
+      nose.position.set(0, -0.01, m.heavy ? 0.44 : 0.31);
+      head.add(nose);
+      addRealisticEyes(head, { x: m.heavy ? 0.16 : 0.12, y: 0.06, z: 0.16, radius: 0.044, iris: m.iris, slit: !!m.catEars });
+
+      if (m.orangeHat) {
+        const orange = makeSphereMesh(0.11, new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: 0.42 }), 1.05, 0.92, 1.05);
+        orange.position.set(0, 0.24, 0.02);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.04), new THREE.MeshStandardMaterial({ color: 0x36a844 }));
+        leaf.position.set(0.04, 0.35, 0.02);
+        head.add(orange, leaf);
+      }
+      if (m.rhinoHorn) {
+        const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.46, 8), accentMat);
+        h1.position.set(0, 0.16, 0.38);
+        h1.rotation.x = 0.28;
+        const h2 = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 8), accentMat);
+        h2.position.set(0, 0.14, 0.18);
+        head.add(h1, h2);
+      }
+      if (m.horns) {
+        for (const s of [-1, 1]) {
+          const h = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.34, 8), accentMat);
+          h.position.set(s * 0.2, 0.24, 0.02);
+          h.rotation.z = -s * 0.55;
+          head.add(h);
+        }
+      }
+      if (m.antlers) {
+        for (const s of [-1, 1]) {
+          const palm = makeSphereMesh(0.22, accentMat, 1.35, 0.26, 0.85);
+          palm.position.set(s * 0.38, 0.32, -0.02);
+          palm.rotation.z = s * 0.32;
+          head.add(palm);
+        }
+      }
+      for (const s of [-1, 1]) {
+        const ear = m.foxEars || m.catEars
+          ? new THREE.Mesh(new THREE.ConeGeometry(0.072, m.foxEars ? 0.22 : 0.15, 6), bodyMat)
+          : makeSphereMesh(0.075, bodyMat, 0.8, 0.95, 0.45);
+        ear.position.set(s * 0.16, 0.18, -0.04);
+        ear.rotation.z = -s * 0.22;
+        head.add(ear);
+        parts.ears.push(ear);
+      }
+
+      const legX = m.heavy ? 0.27 : 0.19;
+      const legZ = tLen * 0.52;
+      for (const [lx, lz] of [[-legX, legZ], [legX, legZ], [-legX, -legZ], [legX, -legZ]]) {
+        const limb = makeArticulatedLimb(uLen, lLen, m.heavy ? 0.115 : 0.072, m.heavy ? 0.095 : 0.052, bodyMat, accentMat);
+        limb.hip.position.set(lx, -tRad * 0.35, lz);
+        torso.add(limb.hip);
+        parts.legs.push(limb);
+      }
+
+      const tail = makeSegmentedTail(m.longTail ? 5 : m.bobTail ? 2 : 3, m.longTail ? 0.09 : 0.07, 0.035, m.longTail ? 0.22 : 0.14, m.pattern === 'ringed' || m.pattern === 'striped' ? bodyMat : accentMat);
+      tail.root.position.set(0, 0.04, -tLen * 0.72);
+      torso.add(tail.root);
+      parts.tail = tail;
     }
   }
 

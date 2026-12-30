@@ -16,112 +16,219 @@ const ZOOKEEPER_LINES = [
   'Escaped animal spotted!',
 ];
 
-function buildHumanMesh({ shirtColor, pantsColor, hatColor, isZookeeper = false, isHunter = false }) {
+export function buildHumanMesh({
+  shirtColor,
+  pantsColor,
+  hatColor = null,
+  skinColor = 0xe8b490,
+  hairColor = 0x3b281c,
+  isZookeeper = false,
+  isHunter = false,
+  isVisitor = false,
+  hasBackpack = false,
+  hasCamera = false,
+  scale = 1.0,
+}) {
   const root = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xebb995, roughness: 0.72 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.8 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.85 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.78 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.82 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.62 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.82 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.86 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x26201c, roughness: 0.72 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e4, roughness: 0.85 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x2e1f14, roughness: 0.65 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xe8c448, metalness: 0.82, roughness: 0.25 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 });
+  const hatMat = hatColor ? new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.78 }) : null;
 
   const body = new THREE.Group();
   root.add(body);
 
-  // Legs
+  // Realistic Articulated Legs + Lace-Up Boots/Sneakers
   const legs = [];
   for (const s of [-1, 1]) {
     const legPivot = new THREE.Group();
-    legPivot.position.set(s * 0.2, 0.95, 0);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.68, 6, 10), pantsMat);
-    leg.position.y = -0.4;
-    leg.castShadow = true;
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), shoeMat);
-    shoe.scale.set(0.95, 0.55, 1.45);
+    legPivot.position.set(s * 0.165, 0.94, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.34, 8, 12), pantsMat);
+    thigh.position.y = -0.22;
+    thigh.castShadow = true;
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.34, 8, 12), pantsMat);
+    shin.position.y = -0.58;
+    shin.castShadow = true;
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), shoeMat);
+    shoe.scale.set(0.88, 0.56, 1.55);
     shoe.position.set(0, -0.84, 0.08);
-    legPivot.add(leg, shoe);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.34), soleMat);
+    sole.position.set(0, -0.9, 0.08);
+    legPivot.add(thigh, shin, shoe, sole);
     body.add(legPivot);
     legs.push(legPivot);
   }
 
-  // Torso
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.62, 8, 14), shirtMat);
-  torso.position.y = 1.42;
-  torso.scale.set(1.05, 1.0, 0.78);
+  // Sculpted Torso, Waist Belt, Collar & Chest Details
+  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), pantsMat);
+  pelvis.scale.set(1.08, 0.65, 0.82);
+  pelvis.position.y = 0.98;
+  body.add(pelvis);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.28, 0.085, 16), beltMat);
+  belt.scale.set(1.06, 1, 0.8);
+  belt.position.y = 1.07;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), brassMat);
+  buckle.position.set(0, 1.07, 0.23);
+  body.add(belt, buckle);
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.285, 0.52, 10, 16), shirtMat);
+  torso.position.y = 1.44;
+  torso.scale.set(1.12, 1.0, 0.76);
   torso.castShadow = true;
   body.add(torso);
 
-  // Arms
+  // Tailored Shirt Collar & Neck
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.17, 0.09, 12), shirtMat);
+  collar.position.y = 1.82;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.16, 12), skinMat);
+  neck.position.y = 1.9;
+  body.add(collar, neck);
+
+  // Uniform Badge / Pockets for Zookeepers & Hunters
+  if (isZookeeper || isHunter) {
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 8), brassMat);
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0.15, 1.6, 0.22);
+    body.add(badge);
+  }
+  if (hasBackpack) {
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x2f5a8a, roughness: 0.82 });
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.2), packMat);
+    pack.position.set(0, 1.46, -0.26);
+    pack.castShadow = true;
+    body.add(pack);
+  }
+
+  // Sculpted Arms (Shoulder cap, Sleeve, Forearm & Hand)
   const arms = [];
   for (const s of [-1, 1]) {
     const armPivot = new THREE.Group();
-    armPivot.position.set(s * 0.42, 1.72, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.55, 6, 10), shirtMat);
-    arm.position.y = -0.28;
-    arm.castShadow = true;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), skinMat);
+    armPivot.position.set(s * 0.37, 1.72, 0);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), shirtMat);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.28, 8, 10), shirtMat);
+    upperArm.position.y = -0.17;
+    upperArm.castShadow = true;
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.26, 8, 10), isVisitor ? skinMat : shirtMat);
+    forearm.position.y = -0.44;
+    forearm.castShadow = true;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), skinMat);
+    hand.scale.set(0.85, 1.05, 1.15);
     hand.position.y = -0.62;
-    armPivot.add(arm, hand);
+    armPivot.add(shoulder, upperArm, forearm, hand);
     body.add(armPivot);
     arms.push(armPivot);
   }
 
-  // Head + Hat
+  // Lifelike Sculpted Head: Cranium, Jaw, Nose, Ears, Eyes with Irises, Eyebrows & Hair!
   const head = new THREE.Group();
   head.position.set(0, 2.1, 0);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), skinMat);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.225, 18, 16), skinMat);
+  skull.scale.set(0.94, 1.08, 0.98);
   skull.castShadow = true;
   head.add(skull);
 
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1816 });
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), eyeMat);
-    e.position.set(s * 0.095, 0.03, 0.235);
-    head.add(e);
-  }
+  // Sculpted Nose & Ears
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.085, 8), skinMat);
+  nose.rotation.x = Math.PI / 2 - 0.15;
+  nose.position.set(0, -0.01, 0.225);
+  head.add(nose);
 
-  // Hat (Safari Pith Helmet for Zookeeper, Sun Cap for Owner)
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.42, 0.07, 14), hatMat);
-  brim.position.y = 0.16;
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
-  crown.position.y = 0.17;
-  head.add(brim, crown);
+  const scleraMat = new THREE.MeshBasicMaterial({ color: 0xfafafa });
+  const irisMat = new THREE.MeshBasicMaterial({ color: 0x261e18 });
+  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x9c5548 });
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
+    ear.scale.set(0.45, 1.15, 0.75);
+    ear.position.set(s * 0.21, 0.0, -0.01);
+    head.add(ear);
+
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), scleraMat);
+    sclera.scale.set(1.1, 0.85, 0.6);
+    sclera.position.set(s * 0.078, 0.038, 0.195);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), irisMat);
+    pupil.position.set(s * 0.078, 0.038, 0.212);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.02), hairMat);
+    brow.position.set(s * 0.078, 0.082, 0.2);
+    head.add(sclera, pupil, brow);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.015, 0.016), mouthMat);
+  mouth.position.set(0, -0.095, 0.205);
+  head.add(mouth);
+
+  // Sculpted Hair Cap
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+  hairCap.scale.set(0.96, 1.06, 1.02);
+  hairCap.position.y = 0.025;
+  hairCap.rotation.x = -0.22;
+  head.add(hairCap);
+
+  // Hat (Safari Pith Helmet for Zookeeper, Field Hat for Hunter, Sun Cap for Owners/Visitors)
+  if (hatMat) {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.055, 16), hatMat);
+    brim.position.y = 0.14;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+    crown.position.y = 0.15;
+    head.add(brim, crown);
+  }
   body.add(head);
 
-  // Zookeeper holds a detailed 3D Tranquilizer Dart Gun in right hand!
+  // Optional Visitor Camera (with clickable flash!)
+  let cameraFlash = null;
+  if (hasCamera) {
+    const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.1), new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.4, metalness: 0.5 }));
+    camBody.position.set(0, 1.48, 0.26);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.85, roughness: 0.15 }));
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(0, 1.48, 0.32);
+    cameraFlash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+    );
+    cameraFlash.position.set(0, 1.54, 0.36);
+    cameraFlash.visible = false;
+    body.add(camBody, lens, cameraFlash);
+  }
+
+  // Zookeeper holds a detailed 3D Tranquilizer Dart Rifle with optical scope!
   let gunTip = null;
   if (isZookeeper) {
     const gunGroup = new THREE.Group();
     gunGroup.position.set(0, -0.58, 0.22);
-    const metal = new THREE.MeshStandardMaterial({ color: 0x2a3138, metalness: 0.7, roughness: 0.35 });
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.42), new THREE.MeshStandardMaterial({ color: 0x6b4423 }));
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.72, 8), metal);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x242b32, metalness: 0.78, roughness: 0.28 });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.13, 0.44), new THREE.MeshStandardMaterial({ color: 0x5c391d, roughness: 0.72 }));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.76, 10), metal);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.05, 0.38);
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 8), metal);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.3, 10), metal);
     scope.rotation.x = Math.PI / 2;
     scope.position.set(0, 0.13, 0.18);
     const canister = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.04, 0.18, 8),
-      new THREE.MeshStandardMaterial({ color: 0x39e5c6, emissive: 0x169c84, emissiveIntensity: 0.8 })
+      new THREE.CylinderGeometry(0.038, 0.038, 0.18, 10),
+      new THREE.MeshStandardMaterial({ color: 0x39e5c6, emissive: 0x169c84, emissiveIntensity: 0.85 })
     );
     canister.position.set(0, -0.06, 0.28);
     gunGroup.add(stock, barrel, scope, canister);
     arms[1].add(gunGroup);
     gunTip = new THREE.Object3D();
-    gunTip.position.set(0, 0.05, 0.78);
+    gunTip.position.set(0, 0.05, 0.8);
     gunGroup.add(gunTip);
-  } else {
-    // Owner holds a rolled pet leash / net
+  } else if (!isVisitor) {
     // Owner or Brown-Uniform Hunter carries a capture net!
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, isHunter ? 1.45 : 1.05, 6),
-      new THREE.MeshStandardMaterial({ color: isHunter ? 0x4a2e18 : 0x8a5b32 })
+      new THREE.CylinderGeometry(0.03, 0.03, isHunter ? 1.48 : 1.05, 8),
+      new THREE.MeshStandardMaterial({ color: isHunter ? 0x4a2e18 : 0x8a5b32, roughness: 0.72 })
     );
     pole.rotation.x = Math.PI / 3;
     pole.position.set(0, -0.6, 0.42);
     const hoop = new THREE.Mesh(
-      new THREE.TorusGeometry(isHunter ? 0.42 : 0.28, 0.032, 8, 16),
-      new THREE.MeshStandardMaterial({ color: isHunter ? 0x8f7454 : 0xdbe2e8 })
+      new THREE.TorusGeometry(isHunter ? 0.42 : 0.28, 0.03, 8, 18),
+      new THREE.MeshStandardMaterial({ color: isHunter ? 0x8f7454 : 0xdbe2e8, metalness: 0.45, roughness: 0.4 })
     );
     hoop.position.set(0, -0.26, isHunter ? 1.12 : 0.92);
     arms[1].add(pole, hoop);
@@ -165,6 +272,8 @@ function buildHumanMesh({ shirtColor, pantsColor, hatColor, isZookeeper = false,
   iceBlock.visible = false;
   root.add(iceBlock);
 
+  if (scale !== 1.0) root.scale.setScalar(scale);
+
   // Alert indicator ring above head
   const alertDot = new THREE.Mesh(
     new THREE.ConeGeometry(0.16, 0.44, 6),
@@ -175,7 +284,7 @@ function buildHumanMesh({ shirtColor, pantsColor, hatColor, isZookeeper = false,
   alertDot.visible = false;
   root.add(alertDot);
 
-  return { root, body, legs, arms, head, stunGroup, iceBlock, alertDot, gunTip };
+  return { root, body, legs, arms, head, stunGroup, iceBlock, alertDot, gunTip, cameraFlash };
 }
 
 const HUNTER_LINES = [
@@ -202,13 +311,13 @@ export function createNPCManager(scene, world) {
       shirtColor: 0xc95a4c,
       pantsColor: 0x355070,
       hatColor: 0xe6c78e,
-      speed: 6.2,
-      visionRange: 14,
+      speed: 6.4,
+      visionRange: 24,
       waypoints: [
+        new THREE.Vector3(-4, 0, 11.5),
+        new THREE.Vector3(7, 0, 11.5),
         new THREE.Vector3(6, 0, 4),
-        new THREE.Vector3(6, 0, -5),
-        new THREE.Vector3(-4, 0, -5),
-        new THREE.Vector3(-4, 0, 2),
+        new THREE.Vector3(-4, 0, 4),
       ],
     },
     // Owner 2: Patrolling Front Yard & Little Street right outside House
@@ -472,6 +581,7 @@ export function createNPCManager(scene, world) {
     playerUnderwater,
     playerCrouching = false,
     playerInZoo = false,
+    playerInHouse = false,
     hasEscapedZoo = false,
     momHoldingPlayer = false,
     packMembers = [],
@@ -483,6 +593,7 @@ export function createNPCManager(scene, world) {
     timeFrozen = false,
     activeWorld = world,
     onOwnerCatch,
+    onMomPutInHouse,
     onHunterCatch,
     onGuardCatch,
     onDartHit,
@@ -532,12 +643,31 @@ export function createNPCManager(scene, world) {
       npc.rig.body.rotation.x = 0;
       npc.rig.body.rotation.z = 0;
 
-      // If Owner (Mom) is currently holding the player tightly, she stands firm holding you so you cannot get out!
+      // When Mom grabs you outside the house, she carries you back inside the house to put you back!
+      // Only way to break free while grabbed is by JUMPING (Space / Touch Jump)!
       if (npc.name === 'Owner (Mom)' && momHoldingPlayer) {
-        npc.rig.arms[0].rotation.x = -1.15;
-        npc.rig.arms[1].rotation.x = -1.15;
-        npc.rig.legs[0].rotation.x = 0;
-        npc.rig.legs[1].rotation.x = 0;
+        const homeX = -4.5;
+        const homeZ = 4.2;
+        const hdx = homeX - npc.pos.x;
+        const hdz = homeZ - npc.pos.z;
+        const hDist = Math.hypot(hdx, hdz);
+        if (hDist > 1.6) {
+          const carrySpeed = npc.speed * 0.72;
+          npc.yaw = Math.atan2(hdx, hdz);
+          npc.rig.root.rotation.y = npc.yaw;
+          npc.pos.x += (hdx / hDist) * carrySpeed * dt;
+          npc.pos.z += (hdz / hDist) * carrySpeed * dt;
+          npc.pos.y = activeWorld.getTerrainHeight(npc.pos.x, npc.pos.z);
+          npc.rig.root.position.copy(npc.pos);
+          const stride = Math.sin(elapsed * 8) * 0.55;
+          npc.rig.legs[0].rotation.x = stride;
+          npc.rig.legs[1].rotation.x = -stride;
+        } else {
+          npc.grabCooldown = 4.5;
+          if (onMomPutInHouse) onMomPutInHouse(npc);
+        }
+        npc.rig.arms[0].rotation.x = -1.18;
+        npc.rig.arms[1].rotation.x = -1.18;
         npc.rig.alertDot.visible = true;
         continue;
       }
@@ -556,8 +686,10 @@ export function createNPCManager(scene, world) {
 
       // While crouching, burrowed, underwater, or ragdolling, guards won't notice you!
       // Inside the zoo nobody shoots you; outside the zoo, the 2 Zoo Guards shoot whenever they see you (and rush out on spotlight alerts), while Searchers shoot once you escape!
+      // Mom ONLY chases & grabs you if you go OUT of the house!
       const zooSafeFromZookeeper = npc.role === 'zookeeper' && !isGuardSpotlightRush && (playerInZoo || (npc.subRole !== 'guard' && !hasEscapedZoo));
-      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || momHoldingPlayer;
+      const houseSafeFromMom = npc.name === 'Owner (Mom)' && playerInHouse;
+      const hidden = playerBurrowed || playerUnderwater || playerCrouching || ragdollActive || zooSafeFromZookeeper || houseSafeFromMom || momHoldingPlayer;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
       const effectiveVision = npc.visionRange * stealthFactor;
       const tooHigh = playerPos.y > npc.pos.y + 13;
