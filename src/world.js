@@ -370,30 +370,47 @@ export function createWorld(scene, skyScene = scene) {
   const waterMat = new THREE.MeshStandardMaterial({
     map: waterTex,
     bumpMap: waterTex,
-    bumpScale: 0.16,
+    bumpScale: 0.14,
     color: 0x1690ba,
-    roughness: 0.12,
-    metalness: 0.2,
+    roughness: 0.14,
+    metalness: 0.18,
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.82,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     side: THREE.DoubleSide,
   });
-  const oceanGeo = new THREE.PlaneGeometry(2100, 4200, 52, 84);
+  // Contour the ocean mesh cleanly along the winding coastline so it NEVER overlaps land, Aquarium, or Tunnel!
+  const oceanGeo = new THREE.PlaneGeometry(2050, 4200, 48, 96);
   oceanGeo.rotateX(-Math.PI / 2);
+  const oPos = oceanGeo.attributes.position;
+  for (let i = 0; i < oPos.count; i++) {
+    const lx = oPos.getX(i);
+    const lz = oPos.getZ(i);
+    const t = (lx + 1025) / 2050; // 0 at coastline -> 1 at far eastern ocean horizon
+    const wx = getCoastlineX(lz) - 2 + t * 2050;
+    oPos.setX(i, wx);
+  }
+  oPos.needsUpdate = true;
+  oceanGeo.computeBoundingBox();
+  oceanGeo.computeBoundingSphere();
   const oceanMesh = new THREE.Mesh(oceanGeo, waterMat);
-  oceanMesh.position.set(1120, WATER_LEVEL, 0);
-  oceanMesh.receiveShadow = true;
+  oceanMesh.position.set(0, WATER_LEVEL, 0);
+  oceanMesh.renderOrder = 1;
   scene.add(oceanMesh);
 
   // Shimmering white coastal seafoam surf along the natural shoreline
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: 0.42, depthWrite: false });
-  const foamGeo = new THREE.CircleGeometry(4.2, 10);
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: 0.38, depthWrite: false });
+  const foamGeo = new THREE.CircleGeometry(3.8, 10);
   foamGeo.rotateX(-Math.PI / 2);
-  for (let fz = -340; fz <= 360; fz += 14) {
-    const fx = getCoastlineX(fz) + 1.5;
+  for (let fz = -340; fz <= 360; fz += 16) {
+    const fx = getCoastlineX(fz) + 4.5;
     const foam = new THREE.Mesh(foamGeo, foamMat);
-    foam.scale.set(0.85 + Math.sin(fz * 0.13) * 0.3, 1, 1.9);
-    foam.position.set(fx, WATER_LEVEL + 0.04, fz);
+    foam.scale.set(0.85 + Math.sin(fz * 0.13) * 0.25, 1, 1.8);
+    foam.position.set(fx, WATER_LEVEL + 0.06, fz);
+    foam.renderOrder = 2;
     scene.add(foam);
   }
 

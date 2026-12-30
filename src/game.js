@@ -30,7 +30,7 @@ export class WildEscapeGame {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xcde8f8, 0.0011);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 3200);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 3200);
 
     // Photorealistic 3-point outdoor lighting rig
     this.hemiLight = new THREE.HemisphereLight(0xd9f2ff, 0x586b42, 0.94);

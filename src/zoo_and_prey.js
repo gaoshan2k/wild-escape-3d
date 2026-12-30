@@ -506,6 +506,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     metalness: 0.18,
     transparent: true,
     opacity: 0.72,
+    depthWrite: false,
     side: THREE.DoubleSide,
   });
   const aqSandMat = new THREE.MeshStandardMaterial({ color: 0xdcc592, roughness: 0.94 });

@@ -2099,7 +2099,7 @@ export function buildAnimalModel(id) {
     tail.root.position.set(0, 0.04, -0.46);
     torso.add(tail.root);
     parts.tail = tail;
-  } else {
+  } else if (id === 'rabbit') {
     // Arctic Rabbit
     parts.style = 'rabbit';
     parts.baseHeight = 0.44;
@@ -2170,11 +2170,8 @@ export function buildAnimalModel(id) {
     tailG.add(makeSphereMesh(0.12, snowFur, 1.0, 1.0, 1.0));
     torso.add(tailG);
     parts.tail = { root: tailG, segments: [tailG] };
-  }
-
-  // Override if Snake (10-segment realistic iridescent emerald serpent with forked tongue!)
-  if (id === 'snake') {
-    bodyPivot.clear();
+  } else if (id === 'snake') {
+    // 10-segment realistic iridescent emerald serpent with forked tongue!
     parts.style = 'snake';
     parts.baseHeight = 0.16;
     parts.legs = [];
@@ -2241,11 +2238,8 @@ export function buildAnimalModel(id) {
     snakeBody.root.position.set(0, 0.02, 0.36);
     torso.add(snakeBody.root);
     parts.tail = snakeBody;
-  }
-
-  // Giant Python (12-segment thick reticulated golden-brown constrictor!)
-  if (id === 'python') {
-    bodyPivot.clear();
+  } else if (id === 'python') {
+    // Giant Python (12-segment thick reticulated golden-brown constrictor!)
     parts.style = 'snake';
     parts.baseHeight = 0.2;
     parts.legs = [];
@@ -2306,11 +2300,8 @@ export function buildAnimalModel(id) {
     pythonBody.root.position.set(0, 0.02, 0.42);
     torso.add(pythonBody.root);
     parts.tail = pythonBody;
-  }
-
-  // Ruby-Throated Hummingbird & Raven Crow (realistic flying birds!)
-  if (id === 'hummingbird' || id === 'crow') {
-    bodyPivot.clear();
+  } else if (id === 'hummingbird' || id === 'crow') {
+    // Ruby-Throated Hummingbird & Raven Crow (realistic flying birds!)
     parts.style = 'bird';
     parts.legs = [];
     parts.ears = [];
@@ -2410,11 +2401,8 @@ export function buildAnimalModel(id) {
       torso.add(limb.hip);
       parts.legs.push(limb);
     }
-  }
-
-  // Midnight Bat (Velvety dark flying mammal with wide veined leathery wings & sonar ears!)
-  if (id === 'bat') {
-    bodyPivot.clear();
+  } else if (id === 'bat') {
+    // Midnight Bat (Velvety dark flying mammal with wide veined leathery wings & sonar ears!)
     parts.style = 'bird';
     parts.baseHeight = 0.52;
     parts.legs = [];
@@ -2498,11 +2486,8 @@ export function buildAnimalModel(id) {
       torso.add(limb.hip);
       parts.legs.push(limb);
     }
-  }
-
-  // Crimson Dragon (Main Flying Legend — armored scales, curved golden horns, huge wings & spiked tail!)
-  if (id === 'dragon') {
-    bodyPivot.clear();
+  } else if (id === 'dragon') {
+    // Crimson Dragon (Main Flying Legend — armored scales, curved golden horns, huge wings & spiked tail!)
     parts.style = 'dragon';
     parts.baseHeight = 0.78;
     parts.legs = [];
@@ -2634,11 +2619,8 @@ export function buildAnimalModel(id) {
     tail.root.position.set(0, 0.02, -0.48);
     torso.add(tail.root);
     parts.tail = tail;
-  }
-
-  // Mountain Cougar & African Lion (Muscular realistic 3D Big Cats!)
-  if (id === 'cougar' || id === 'lion') {
-    bodyPivot.clear();
+  } else if (id === 'cougar' || id === 'lion') {
+    // Mountain Cougar & African Lion (Muscular realistic 3D Big Cats!)
     parts.style = 'quadruped';
     const isLion = id === 'lion';
     parts.baseHeight = isLion ? 0.84 : 0.76;
@@ -2747,11 +2729,8 @@ export function buildAnimalModel(id) {
     tail.root.position.set(0, 0.08, -0.54);
     torso.add(tail.root);
     parts.tail = tail;
-  }
-
-  // ⭐ MOD ANIMAL: Spiky Hedgehog (realistic dome of layered 3D quills, cream belly, pointed dark snout!)
-  if (id === 'hedgehog') {
-    bodyPivot.clear();
+  } else if (id === 'hedgehog') {
+    // ⭐ MOD ANIMAL: Spiky Hedgehog (realistic dome of layered 3D quills, cream belly, pointed dark snout!)
     parts.style = 'hamster';
     parts.baseHeight = 0.34;
     parts.legs = [];
