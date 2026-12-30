@@ -20,7 +20,7 @@ export class WildEscapeGame {
 
     // Core Three.js renderer with photorealistic filmic tonemapping & crisp soft shadows
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -42,7 +42,7 @@ export class WildEscapeGame {
     this.sunLight = new THREE.DirectionalLight(0xfff4dd, 2.1);
     this.sunLight.position.set(55, 85, 45);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1536, 1536);
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 260;
     const d = 105;
@@ -174,7 +174,7 @@ export class WildEscapeGame {
 
     this.bindEvents();
     this.animate = this.animate.bind(this);
-    requestAnimationFrame(this.animate);
+    setTimeout(() => requestAnimationFrame(this.animate), 40);
   }
 
   setAnimal(animalId) {

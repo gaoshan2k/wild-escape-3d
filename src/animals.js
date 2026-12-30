@@ -1197,21 +1197,15 @@ export function getAnimalSpec(id) {
   return ANIMALS.find((a) => a.id === id) || ANIMALS[0];
 }
 
-// Helper for sculpted, physically-based realistic fur, feather & scale materials
+// Helper for sculpted, realistic fur, feather & scale materials (fast high-FPS PBR Standard shader)
 function makeFurMat(opts, roughness = 0.84, clearcoat = 0) {
   const { map, bumpMap } = createFurTextures(opts);
-  const sheenHex = opts.highlightColor || opts.baseColor || '#ffffff';
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     map,
     bumpMap,
     bumpScale: clearcoat > 0 ? 0.048 : 0.068,
-    roughness,
-    metalness: clearcoat > 0 ? 0.05 : 0.02,
-    clearcoat,
-    clearcoatRoughness: clearcoat > 0 ? 0.18 : 0.4,
-    sheen: clearcoat > 0 ? 0.18 : 0.58,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color(sheenHex),
+    roughness: clearcoat > 0 ? Math.max(0.24, roughness * 0.72) : roughness,
+    metalness: clearcoat > 0 ? 0.14 : 0.03,
   });
 }
 
@@ -1220,23 +1214,19 @@ function makeSimpleMat(color, roughness = 0.76, metalness = 0.04) {
 }
 
 function makeWetNoseMat(color = 0x141112) {
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.07,
-    metalness: 0.08,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    roughness: 0.1,
+    metalness: 0.22,
   });
 }
 
 function addRealisticEyes(head, { x = 0.14, y = 0.06, z = 0.24, radius = 0.055, iris = '#9c6220', slit = false }) {
   const eyeTex = createEyeTexture(iris, slit);
-  const eyeMat = new THREE.MeshPhysicalMaterial({
+  const eyeMat = new THREE.MeshStandardMaterial({
     map: eyeTex,
-    roughness: 0.04,
-    metalness: 0.05,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
+    roughness: 0.08,
+    metalness: 0.18,
   });
   const rimMat = makeSimpleMat(0x181210, 0.68);
   const geo = new THREE.SphereGeometry(radius, 20, 18);
@@ -1325,8 +1315,8 @@ function makeArticulatedLimb(upperLen, lowerLen, rTop, rBot, upperMat, pawMat, p
   paw.position.set(0, -lowerLen - rBot * 0.3, rBot * 0.45);
   knee.add(paw);
 
-  // Sculpted toes / claws on the front edge of the paw for close-up realism
-  if (rBot >= 0.035) {
+  // Sculpted toes / claws on large predators & titans for close-up realism
+  if (rBot >= 0.085) {
     for (const tx of [-0.55, 0, 0.55]) {
       const claw = new THREE.Mesh(sharedClawGeo, sharedClawMat);
       claw.rotation.x = Math.PI / 2 + 0.25;

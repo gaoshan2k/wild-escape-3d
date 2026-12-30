@@ -62,25 +62,37 @@ export function createCityServer(scene) {
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5cc45, roughness: 0.62 });
   const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.68 });
 
-  // Massive Expanded 11-Avenue Metropolis Boulevard Grid across -440..+440!
+  // Massive Expanded 11-Avenue Metropolis Boulevard Grid across -440..+440 (InstancedMesh = 2 draw calls instead of 1,056!)
   const aveZ = [-380, -310, -240, -170, -100, -32, 22, 88, 158, 228, 298, 368];
   const aveX = [-380, -310, -240, -170, -100, -48, 48, 100, 170, 240, 310, 380];
   const dashGeoX = new THREE.BoxGeometry(6.5, 0.04, 0.45);
   const dashGeoZ = new THREE.BoxGeometry(0.45, 0.04, 6.5);
+  const dummyM = new THREE.Object3D();
+  const countX = aveZ.length * 44;
+  const instDashX = new THREE.InstancedMesh(dashGeoX, stripeMat, countX);
+  let idxX = 0;
   for (const rz of aveZ) {
     for (let x = -430; x <= 430; x += 20) {
-      const dash = new THREE.Mesh(dashGeoX, stripeMat);
-      dash.position.set(x, 0.03, rz);
-      root.add(dash);
+      dummyM.position.set(x, 0.03, rz);
+      dummyM.updateMatrix();
+      instDashX.setMatrixAt(idxX++, dummyM.matrix);
     }
   }
+  instDashX.count = idxX;
+  root.add(instDashX);
+
+  const countZ = aveX.length * 44;
+  const instDashZ = new THREE.InstancedMesh(dashGeoZ, stripeMat, countZ);
+  let idxZ = 0;
   for (const rx of aveX) {
     for (let z = -430; z <= 430; z += 20) {
-      const dash = new THREE.Mesh(dashGeoZ, stripeMat);
-      dash.position.set(rx, 0.03, z);
-      root.add(dash);
+      dummyM.position.set(rx, 0.03, z);
+      dummyM.updateMatrix();
+      instDashZ.setMatrixAt(idxZ++, dummyM.matrix);
     }
   }
+  instDashZ.count = idxZ;
+  root.add(instDashZ);
 
   // Crosswalk in front of the Pet Shelter
   for (let s = -3; s <= 3; s++) {
@@ -192,16 +204,14 @@ export function createCityServer(scene) {
   // 3. MASSIVE 110+ PHOTOREALISTIC SKYSCRAPERS & DOWNTOWN TOWERS ACROSS ±420 METROPOLIS!
   const windowGlowMats = [];
   const buildings = [];
-  const glassTowerMat = new THREE.MeshPhysicalMaterial({
+  const glassTowerMat = new THREE.MeshStandardMaterial({
     map: glassTex,
     color: 0xaad4f0,
     emissive: 0xffe49e,
     emissiveMap: glassTex,
     emissiveIntensity: 0.22,
-    roughness: 0.14,
-    metalness: 0.35,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.1,
+    roughness: 0.16,
+    metalness: 0.42,
   });
   windowGlowMats.push(glassTowerMat);
 

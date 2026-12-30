@@ -154,14 +154,12 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d512d, roughness: 0.78 });
   const roofGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e5c3e, roughness: 0.68 });
   const dangerStripeMat = new THREE.MeshStandardMaterial({ color: 0xe8b52c, roughness: 0.55 });
-  const viewingGlassMat = new THREE.MeshPhysicalMaterial({
+  const viewingGlassMat = new THREE.MeshStandardMaterial({
     color: 0xdff6ff,
-    roughness: 0.06,
-    metalness: 0.12,
+    roughness: 0.08,
+    metalness: 0.24,
     transparent: true,
     opacity: 0.34,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
   });
 
   const zooGroundY = getTerrainHeight(22, 102);
@@ -189,7 +187,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   const encWaterRim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 8, 18), concreteMat);
   encWaterRim.rotation.x = Math.PI / 2;
   encWaterRim.position.set(25.8, zooGroundY + 0.35, 95.0);
-  const encWaterFill = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshPhysicalMaterial({ color: 0x2ba4cc, roughness: 0.1, clearcoat: 1.0 }));
+  const encWaterFill = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshStandardMaterial({ color: 0x2ba4cc, roughness: 0.12, metalness: 0.18 }));
   encWaterFill.rotation.x = -Math.PI / 2;
   encWaterFill.position.set(25.8, zooGroundY + 0.42, 95.0);
   zooGroup.add(encRock, encWaterRim, encWaterFill);
@@ -502,12 +500,10 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   // =========================================================================
   const aqFloorY = -4.8;
   const aqSurfaceY = WATER_LEVEL;
-  const aqWaterMat = new THREE.MeshPhysicalMaterial({
+  const aqWaterMat = new THREE.MeshStandardMaterial({
     color: 0x169ec4,
-    roughness: 0.08,
-    metalness: 0.06,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    roughness: 0.1,
+    metalness: 0.18,
     transparent: true,
     opacity: 0.72,
     side: THREE.DoubleSide,
@@ -736,11 +732,11 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   // --- 6 REALISTIC GLASS-WALLED NATURALISTIC ZOO HABITATS WITH EDUCATIONAL PLAQUES & LIVING ANIMALS! ---
   const zooAnimals = [];
   const rockDecorMat = new THREE.MeshStandardMaterial({ color: 0x7c766b, roughness: 0.92 });
-  const iceDecorMat = new THREE.MeshPhysicalMaterial({ color: 0x9ce2ff, roughness: 0.14, clearcoat: 1.0 });
+  const iceDecorMat = new THREE.MeshStandardMaterial({ color: 0x9ce2ff, roughness: 0.14, metalness: 0.15 });
   const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b7a38, roughness: 0.88 });
   const bambooMat = new THREE.MeshStandardMaterial({ color: 0x569e42, roughness: 0.65 });
   const trunkDecorMat = new THREE.MeshStandardMaterial({ color: 0x6b4b2e, roughness: 0.92 });
-  const exhibitWaterMat = new THREE.MeshPhysicalMaterial({ color: 0x1d8eb0, roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.84 });
+  const exhibitWaterMat = new THREE.MeshStandardMaterial({ color: 0x1d8eb0, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.84 });
 
   for (const hab of ZOO_HABITATS) {
     const w = hab.maxX - hab.minX;

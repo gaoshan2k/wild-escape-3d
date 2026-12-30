@@ -286,7 +286,7 @@ export function createWorld(scene, skyScene = scene) {
 
   // 2. CONTINUOUS VERTEX-COLORED 10x BIGGER PLATFORM TERRAIN MESH (4,200 x 4,200!)
   const terrainSize = 4200;
-  const segs = 180;
+  const segs = 120;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -367,15 +367,13 @@ export function createWorld(scene, skyScene = scene) {
   // 3. HYPER-REALISTIC SHIMMERING 10x OCEAN + COASTAL SURF FOAM + UNDERWATER SUNBEAM SHAFTS
   const waterTex = createEnvTexture('water');
   waterTex.repeat.set(160, 210);
-  const waterMat = new THREE.MeshPhysicalMaterial({
+  const waterMat = new THREE.MeshStandardMaterial({
     map: waterTex,
     bumpMap: waterTex,
     bumpScale: 0.16,
     color: 0x1690ba,
-    roughness: 0.09,
-    metalness: 0.12,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
+    roughness: 0.12,
+    metalness: 0.2,
     transparent: true,
     opacity: 0.8,
     side: THREE.DoubleSide,
