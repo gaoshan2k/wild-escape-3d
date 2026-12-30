@@ -1161,15 +1161,36 @@ for (const extra of EXTRA_50_SPECS) {
   ANIMALS.push(extra);
 }
 
-// RULES:
+// REALISTIC BIOLOGICAL RULES:
 // 1. ONLY the Cosmic Syrian Hamster can Freeze Time (T)!
-// 2. Any animal that can go underwater EXCEPT otter, seal, hamster, or dragon dies if it goes on land!
-// 3. Any water animal (all diesOnLand animals + Harbor Seal) spawns directly in the Ocean!
-const LAND_SAFE_AQUATIC_IDS = new Set(['otter', 'seal', 'hamster', 'dragon']);
+// 2. Semi-aquatic / amphibious animals (Otter, Seal, Penguin, Sea Turtle, Alligator, Snakes, Polar Bear, Hippo, Capybara + Hamster & Dragon)
+//    can BOTH swim underwater AND safely walk/waddle/slither on land!
+// 3. Strictly aquatic ocean/water animals (Whales, Dolphins, Sharks, Rays, Octopus, Squid, Fish, Eel, Axolotl, King Crab)
+//    spawn directly in the Ocean and die if stranded on dry land!
+const SEMI_AQUATIC_EXTRA_SWIMMERS = new Set(['polar_bear', 'hippo', 'capybara']);
+const LAND_SAFE_AQUATIC_IDS = new Set([
+  'otter',
+  'seal',
+  'hamster',
+  'dragon',
+  'penguin',
+  'turtle',
+  'alligator',
+  'snake',
+  'python',
+  'polar_bear',
+  'hippo',
+  'capybara',
+]);
+const OCEAN_SPAWN_AMPHIBIOUS_IDS = new Set(['seal', 'penguin', 'turtle']);
+
 for (const a of ANIMALS) {
+  if (SEMI_AQUATIC_EXTRA_SWIMMERS.has(a.id)) {
+    a.canDiveUnderwater = true;
+  }
   a.canFreezeTime = a.id === 'hamster';
   a.diesOnLand = !!(a.canDiveUnderwater && !LAND_SAFE_AQUATIC_IDS.has(a.id));
-  a.spawnsInOcean = a.diesOnLand || a.id === 'seal';
+  a.spawnsInOcean = a.diesOnLand || OCEAN_SPAWN_AMPHIBIOUS_IDS.has(a.id);
 }
 
 export function getAnimalSpec(id) {
