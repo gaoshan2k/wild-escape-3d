@@ -171,12 +171,27 @@ const game = new WildEscapeGame(canvas, {
       $('drown-fill').style.width = `${Math.min(100, (s.drownTimer / 5.0) * 100)}%`;
     }
 
+    const drowsyEl = $('drowsy-vignette');
+    if (drowsyEl) {
+      drowsyEl.style.opacity = String(Math.max(0, Math.min(0.95, s.drowsyLevel || 0)));
+    }
+
     const ragdolled = !!s.isRagdoll;
-    $('ragdoll-banner').classList.toggle('hidden', !ragdolled);
+    const sedating = (s.tranqOnsetTimer || 0) > 0;
+    const wakingUp = !ragdolled && !sedating && (s.tranqWakeupTimer || 0) > 0;
+    $('ragdoll-banner').classList.toggle('hidden', !ragdolled && !sedating && !wakingUp);
     if (ragdolled) {
       const rem = Math.max(0, s.ragdollTimer || 0);
       $('ragdoll-text').textContent = `💫 RAGDOLL — You can't move for ${rem.toFixed(1)}s!`;
       $('ragdoll-fill').style.width = `${Math.min(100, (rem / 5.0) * 100)}%`;
+    } else if (sedating) {
+      const pct = s.tranqSpeedPct ?? 50;
+      $('ragdoll-text').textContent = `💉 TRANQUILIZER KICKING IN — Getting slower & slower (${pct}% speed)...`;
+      $('ragdoll-fill').style.width = `${Math.min(100, Math.max(5, pct))}%`;
+    } else if (wakingUp) {
+      const pct = s.tranqSpeedPct ?? 50;
+      $('ragdoll-text').textContent = `😵 WAKING UP — Slow at first, getting faster (${pct}% speed)...`;
+      $('ragdoll-fill').style.width = `${Math.min(100, Math.max(5, pct))}%`;
     }
 
     const stopped = s.timeStopTimer > 0;
@@ -238,6 +253,12 @@ const game = new WildEscapeGame(canvas, {
     } else if (s.isRagdoll) {
       statusEl.textContent = `💫 RAGDOLL (Can't move for ${Math.max(0, s.ragdollTimer || 0).toFixed(1)}s)`;
       statusEl.className = 'status-pill danger';
+    } else if (sedating) {
+      statusEl.textContent = `💉 TRANQUILIZED — Getting slower & slower (${s.tranqSpeedPct ?? 50}% speed)`;
+      statusEl.className = 'status-pill danger';
+    } else if (wakingUp) {
+      statusEl.textContent = `😵 WAKING UP — Slow & groggy, speeding back up (${s.tranqSpeedPct ?? 50}% speed)`;
+      statusEl.className = 'status-pill stealth';
     } else if (stopped) {
       statusEl.textContent = `⏱️ TIME FROZEN (${s.timeStopTimer.toFixed(1)}s)`;
       statusEl.className = 'status-pill aqua';

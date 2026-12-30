@@ -160,6 +160,10 @@ export class WildEscapeGame {
     this.invulnTimer = 0;
     this.speedBoostTimer = 0;
     this.ragdollTimer = 0;
+    this.tranqOnsetTimer = 0;
+    this.tranqOnsetMax = 4.0;
+    this.tranqWakeupTimer = 0;
+    this.tranqWakeupMax = 5.5;
     this.zooRagdollCompleted = false;
     this.blackoutTimer = 0;
     this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown'
@@ -281,6 +285,8 @@ export class WildEscapeGame {
     this.holdFlyUp = false;
     this.holdFlyDown = false;
     this.ragdollTimer = 0;
+    this.tranqOnsetTimer = 0;
+    this.tranqWakeupTimer = 0;
     this.blackoutTimer = 0;
     this.blackoutAction = null;
     this.drownTimer = 0;
@@ -429,8 +435,11 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.ragdollTimer = 0;
+    this.tranqOnsetTimer = 0;
+    this.tranqWakeupTimer = 0;
     this.captureNetMesh.visible = false;
     this.playerRig.root.position.copy(this.playerPos);
+    this.playerRig.root.rotation.z = 0;
     this.ui.onModeChanged('select');
   }
 
@@ -1465,6 +1474,8 @@ export class WildEscapeGame {
       pos: spawnPos,
       yaw: this.playerYaw,
       ragdollTimer: 0,
+      tranqOnsetTimer: 0,
+      tranqWakeupTimer: 0,
       followMode: 'follow', // Babies don't always follow you — they also explore independently!
       modeTimer: 7 + Math.random() * 8,
       roamTarget: spawnPos.clone(),
@@ -1480,12 +1491,18 @@ export class WildEscapeGame {
     for (let i = 0; i < this.babies.length; i++) {
       const b = this.babies[i];
 
-      // If hit by a Zookeeper dart, baby lies ragdolled right where shot for 60 seconds!
+      // Stage 2: Ragdolled for 60s (or synced with you in the Zoo Cage!) -> wakes up slow & groggy, then speeds back up!
       if (b.ragdollTimer > 0) {
-        if (!timeFrozen) b.ragdollTimer = Math.max(0, b.ragdollTimer - dt);
+        if (!timeFrozen) {
+          b.ragdollTimer = Math.max(0, b.ragdollTimer - dt);
+          if (b.ragdollTimer <= 0) {
+            b.tranqWakeupTimer = 5.5;
+          }
+        }
         const gy = activeWorld.getTerrainHeight(b.pos.x, b.pos.z);
         b.pos.y = Math.max(gy, WATER_LEVEL);
         b.rig.root.position.copy(b.pos);
+        b.rig.root.rotation.z = 0;
         animateAnimal(b.rig, {
           time: this.elapsed + i,
           speedRatio: 0,
@@ -1502,6 +1519,25 @@ export class WildEscapeGame {
       }
 
       if (timeFrozen) continue;
+
+      // Stage 1 (Onset: getting slower & slower over 4s -> ragdoll) or Stage 3 (Wake-up: slow at first -> faster & faster!)
+      let babyTranqMult = 1.0;
+      let babySway = 0;
+      if (b.tranqOnsetTimer > 0) {
+        b.tranqOnsetTimer = Math.max(0, b.tranqOnsetTimer - dt);
+        const prog = 1 - b.tranqOnsetTimer / 4.0;
+        babyTranqMult = Math.max(0.08, 0.80 * Math.pow(1 - prog, 1.35) + 0.08);
+        babySway = Math.sin(this.elapsed * 4.5 + i) * 0.28 * prog;
+        if (b.tranqOnsetTimer <= 0) {
+          b.ragdollTimer = 60.0;
+          continue;
+        }
+      } else if (b.tranqWakeupTimer > 0) {
+        b.tranqWakeupTimer = Math.max(0, b.tranqWakeupTimer - dt);
+        const recov = 1 - b.tranqWakeupTimer / 5.5;
+        babyTranqMult = 0.22 + 0.78 * Math.pow(recov, 0.85);
+        babySway = Math.sin(this.elapsed * 5.0 + i) * 0.16 * (1 - recov);
+      }
 
       // Babies don't always follow you! Alternate between following and wandering off independently!
       b.modeTimer -= dt;
@@ -1541,7 +1577,7 @@ export class WildEscapeGame {
       let speedRatio = 0;
 
       if (dist > followGap) {
-        const spd = b.followMode === 'roam' ? b.spec.speed * 0.52 : b.spec.speed * 1.05 + dist * 0.25;
+        const spd = (b.followMode === 'roam' ? b.spec.speed * 0.52 : b.spec.speed * 1.05 + dist * 0.25) * babyTranqMult;
         const step = Math.min(dist - followGap, spd * dt);
         b.pos.x += (dx / dist) * step;
         b.pos.z += (dz / dist) * step;
@@ -1549,13 +1585,13 @@ export class WildEscapeGame {
         let diff = targetYaw - b.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.yaw += diff * Math.min(1, 10 * dt);
-        speedRatio = b.followMode === 'roam' ? 0.55 : 0.95;
+        b.yaw += diff * Math.min(1, 10 * babyTranqMult * dt);
+        speedRatio = (b.followMode === 'roam' ? 0.55 : 0.95) * babyTranqMult;
       }
 
       const gy = activeWorld.getTerrainHeight(b.pos.x, b.pos.z);
       const babyUnderwater = this.isUnderwater && b.spec.canDiveUnderwater && b.followMode === 'follow';
-      const babyFlying = this.isFlying && b.spec.canFly && b.followMode === 'follow';
+      const babyFlying = this.isFlying && b.spec.canFly && b.followMode === 'follow' && b.tranqOnsetTimer <= 0;
       const targetY = babyFlying
         ? Math.max(gy + 0.5, this.playerPos.y - 0.3 + Math.sin(this.elapsed * 3 + i) * 0.35)
         : babyUnderwater
@@ -1565,6 +1601,7 @@ export class WildEscapeGame {
 
       b.rig.root.position.copy(b.pos);
       b.rig.root.rotation.y = b.yaw;
+      b.rig.root.rotation.z = babySway;
 
       animateAnimal(b.rig, {
         time: this.elapsed * 1.35 + i * 0.8,
@@ -1584,8 +1621,22 @@ export class WildEscapeGame {
   // =========================================================================
   // CAPTURE, DROWNING, HUNTER NET -> CONNECTED PET ADOPTION & ZOO RAGDOLL!
   // =========================================================================
+  triggerDartSedation() {
+    if (this.tranqOnsetTimer > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    this.tranqOnsetTimer = this.tranqOnsetMax;
+    this.tranqWakeupTimer = 0;
+    this.isFlying = false;
+    this.flyPadOpen = false;
+    this.speedBoostTimer = 0;
+    sound.playTranquilized();
+    this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.6, 0)), 0x2df2d0, 18, 4.2);
+    this.ui.onToast('💉 HIT BY A TRANQUILIZER DART! You feel yourself getting slower... and slower...', 'warn');
+  }
+
   triggerTranquilizedToZoo(reason = 'dart') {
     if (this.blackoutTimer > 0) return;
+    this.tranqOnsetTimer = 0;
+    this.tranqWakeupTimer = 0;
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
@@ -1755,23 +1806,29 @@ export class WildEscapeGame {
       this.zoo.setEnclosureGateOpen(false);
       this.wasInZoo = true;
 
-      // Any tranquilized Packmates or Babies are ALSO brought into the Zoo with you!
-      const movedPack = this.packManager.moveTranquilizedToZoo(ZOO_BOUNDS.dropPos);
+      const zooRagdollDuration = (reason === 'dart' || !this.zooRagdollCompleted) ? 5.0 : 0;
+
+      // Any tranquilized Teammates (Packmates) or Babies in the Zoo Cage wake up at the EXACT SAME TIME as you do!
+      const movedPack = this.packManager.moveTranquilizedToZoo(ZOO_BOUNDS.dropPos, zooRagdollDuration);
       let movedBabies = 0;
       this.babies.forEach((b, idx) => {
-        if (b.ragdollTimer > 0) {
+        if (b.ragdollTimer > 0 || b.tranqOnsetTimer > 0) {
+          b.tranqOnsetTimer = 0;
+          b.ragdollTimer = zooRagdollDuration;
+          b.tranqWakeupTimer = zooRagdollDuration <= 0 ? 5.5 : 0;
           b.pos.set(ZOO_BOUNDS.dropPos.x + (idx - 1) * 1.4, gy + 0.3, ZOO_BOUNDS.dropPos.z + 2.2);
           b.rig.root.position.copy(b.pos);
           movedBabies++;
         }
       });
-      const compNote = movedPack + movedBabies > 0 ? ` (${movedPack + movedBabies} tranquilized companion${movedPack + movedBabies > 1 ? 's' : ''} are here in the zoo with you!)` : '';
+      const compNote = movedPack + movedBabies > 0 ? ` (${movedPack + movedBabies} teammate/baby companion${movedPack + movedBabies > 1 ? 's' : ''} in the Zoo Cage will wake up at the exact same time as you!)` : '';
 
-      if (reason === 'dart' || !this.zooRagdollCompleted) {
-        this.ragdollTimer = 5.0;
-        this.ui.onToast(`💫 Woke up in the CITY ZOO as a ragdoll — you can't move for 5 seconds!${compNote}`, 'warn');
+      if (zooRagdollDuration > 0) {
+        this.ragdollTimer = zooRagdollDuration;
+        this.ui.onToast(`💫 Woke up in the CITY ZOO as a ragdoll — you can't move for 5s, then you'll wake up slow & groggy before speeding back up!${compNote}`, 'warn');
       } else {
         this.ragdollTimer = 0;
+        this.tranqWakeupTimer = reason === 'dart' ? this.tranqWakeupMax : 0;
         this.ui.onToast(`🦁 Woke up on your feet in the CITY ZOO! Zookeepers won't shoot inside — Crouch (C) when you walk out!${compNote}`, 'info');
       }
     } else if (act === 'shelter') {
@@ -2111,6 +2168,18 @@ export class WildEscapeGame {
         timeFreezeCd: this.hamsterPowerCooldown,
         isRagdoll: this.ragdollTimer > 0,
         ragdollTimer: this.ragdollTimer,
+        tranqOnsetTimer: this.tranqOnsetTimer,
+        tranqWakeupTimer: this.tranqWakeupTimer,
+        tranqSpeedPct: this.tranqOnsetTimer > 0
+          ? Math.round(Math.max(0.08, 0.80 * Math.pow(this.tranqOnsetTimer / this.tranqOnsetMax, 1.35) + 0.08) * 100)
+          : this.tranqWakeupTimer > 0
+          ? Math.round((0.22 + 0.78 * Math.pow(1 - this.tranqWakeupTimer / this.tranqWakeupMax, 0.85)) * 100)
+          : 100,
+        drowsyLevel: this.tranqOnsetTimer > 0
+          ? (1 - this.tranqOnsetTimer / this.tranqOnsetMax) * 0.85
+          : this.tranqWakeupTimer > 0
+          ? (this.tranqWakeupTimer / this.tranqWakeupMax) * 0.55
+          : 0,
         drownTimer: this.drownTimer,
         beachedTimer: this.beachedTimer,
         timeStopTimer: this.timeStopTimer,
@@ -2276,7 +2345,31 @@ export class WildEscapeGame {
       this.playerVel.z = 0;
       if (this.ragdollTimer <= 0 && this.wasInZoo && this.blackoutTimer <= 0) {
         this.zooRagdollCompleted = true;
-        this.ui.onToast('🐾 The tranquilizer wore off after 5 seconds! You can move again — Crouch (C) to sneak out past guards!', 'success');
+        this.tranqWakeupTimer = this.tranqWakeupMax;
+        this.ui.onToast('😵 Waking up from the tranquilizer! You feel slow & groggy at first, then gradually speed back up!', 'info');
+      }
+    }
+
+    let tranqSpeedMult = 1.0;
+    this.playerGroggySway = 0;
+    if (this.tranqOnsetTimer > 0 && this.blackoutTimer <= 0) {
+      this.tranqOnsetTimer = Math.max(0, this.tranqOnsetTimer - dt);
+      const onsetProg = 1 - this.tranqOnsetTimer / this.tranqOnsetMax;
+      tranqSpeedMult = Math.max(0.08, 0.80 * Math.pow(1 - onsetProg, 1.35) + 0.08);
+      this.playerGroggySway = Math.sin(this.elapsed * 4.5) * 0.28 * onsetProg;
+      if (Math.random() < 0.16) {
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.65, 0)), 0x2df2d0, 1, 1.8);
+      }
+      if (this.tranqOnsetTimer <= 0) {
+        this.triggerTranquilizedToZoo('dart');
+      }
+    } else if (this.tranqWakeupTimer > 0 && this.ragdollTimer <= 0 && this.blackoutTimer <= 0) {
+      this.tranqWakeupTimer = Math.max(0, this.tranqWakeupTimer - dt);
+      const recov = 1 - this.tranqWakeupTimer / this.tranqWakeupMax;
+      tranqSpeedMult = 0.22 + 0.78 * Math.pow(recov, 0.85);
+      this.playerGroggySway = Math.sin(this.elapsed * 5.2) * 0.16 * (1 - recov);
+      if (this.tranqWakeupTimer <= 0) {
+        this.ui.onToast('⚡ The tranquilizer completely wore off — you are back at full speed!', 'success');
       }
     }
 
@@ -2321,6 +2414,7 @@ export class WildEscapeGame {
     }
     const baseSpeed =
       this.spec.speed *
+      tranqSpeedMult *
       (this.speedBoostTimer > 0 ? 1.55 : 1.0) *
       (this.isBurrowed ? 0.92 : 1.0) *
       (this.isUnderwater ? 1.2 : 1.0) *
@@ -2638,13 +2732,13 @@ export class WildEscapeGame {
       stealthFactor,
       owlSlowFactor,
       decoyPos: this.decoyPos,
-      ragdollActive: this.ragdollTimer > 0 || this.blackoutTimer > 0,
+      ragdollActive: this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.tranqOnsetTimer > 0,
       timeFrozen,
       activeWorld,
       onDartFired: () => sound.playDartShoot(),
       onDartHit: () => {
         if (this.invulnTimer > 0) return;
-        this.triggerTranquilizedToZoo('dart');
+        this.triggerDartSedation();
       },
       onGuardCatch: () => {
         if (this.invulnTimer > 0) return;
@@ -2653,12 +2747,12 @@ export class WildEscapeGame {
       onPackmateDartHit: (member) => {
         sound.playTranquilized();
         this.spawnParticles(member.pos, 0x2df2d0, 14, 4);
-        this.ui.onToast(`💉 Packmate ${member.spec.name} got hit by a tranquilizer dart! Ragdolled right there for 1 minute!`, 'warn');
+        this.ui.onToast(`💉 Teammate ${member.spec.name} got hit by a tranquilizer dart! Getting slower & slower before collapsing...`, 'warn');
       },
       onBabyDartHit: (baby) => {
         sound.playTranquilized();
         this.spawnParticles(baby.pos, 0x2df2d0, 12, 3.5);
-        this.ui.onToast(`💉 Baby ${baby.spec.name} got hit by a tranquilizer dart! Ragdolled right there for 1 minute!`, 'warn');
+        this.ui.onToast(`💉 Baby ${baby.spec.name} got hit by a tranquilizer dart! Getting slower & slower before collapsing...`, 'warn');
       },
       onHunterCatch: (hunter) => {
         if (this.invulnTimer > 0) return;
@@ -2805,6 +2899,7 @@ export class WildEscapeGame {
 
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
+    this.playerRig.root.rotation.z = this.ragdollTimer > 0 ? 0 : (this.playerGroggySway || 0);
     animateAnimal(this.playerRig, {
       time: this.elapsed,
       speedRatio,

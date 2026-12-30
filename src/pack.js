@@ -116,6 +116,8 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       attackAnim: 0,
       sparringCd: 3.5 + Math.random() * 4,
       ragdollTimer: 0,
+      tranqOnsetTimer: 0,
+      tranqWakeupTimer: 0,
       followMode: 'follow', // Alternates between 'follow' and independent 'roam'!
       modeTimer: 8 + Math.random() * 6,
       roamTarget: pos.clone(),
@@ -179,17 +181,20 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
 
   function teleportPackTo(pos) {
     members.forEach((m, idx) => {
-      if (m.ragdollTimer > 0) return; // Leave tranquilized packmates right where they collapsed!
+      if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) return; // Leave tranquilized packmates right where they collapsed!
       const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
       m.pos.set(pos.x + Math.cos(a) * 2.4, pos.y, pos.z + Math.sin(a) * 2.4);
       m.rig.root.position.copy(m.pos);
     });
   }
 
-  function moveTranquilizedToZoo(dropPos) {
+  function moveTranquilizedToZoo(dropPos, syncRagdollTimer = 5.0) {
     let moved = 0;
     members.forEach((m, idx) => {
-      if (m.ragdollTimer > 0) {
+      if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) {
+        m.tranqOnsetTimer = 0;
+        m.ragdollTimer = syncRagdollTimer;
+        m.tranqWakeupTimer = syncRagdollTimer <= 0 ? 5.5 : 0;
         const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
         m.pos.set(dropPos.x + Math.cos(a) * 2.6, dropPos.y, dropPos.z + Math.sin(a) * 2.6);
         m.rig.root.position.copy(m.pos);
@@ -269,7 +274,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       }
     }
 
-    // 2. Animate Active Pack Members — independent roaming (don't always follow!), 60s dart ragdoll, & team combat!
+    // 2. Animate Active Pack Members — independent roaming, realistic dart slowdown -> 60s ragdoll -> slow-to-fast wake-up!
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
       m.packRing.rotation.z = elapsed * 2.5;
@@ -277,13 +282,19 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       if (m.attackAnim > 0) m.attackAnim = Math.max(0, m.attackAnim - dt);
       if (m.sparringCd > 0) m.sparringCd -= dt;
 
-      // Tranquilized by a Zookeeper dart -> lies ragdolled right where shot for 60 seconds!
+      // Stage 2: Tranquilized ragdoll for 60s -> wakes up slow & groggy, then speeds back up!
       if (m.ragdollTimer > 0) {
-        if (!timeFrozen) m.ragdollTimer = Math.max(0, m.ragdollTimer - dt);
+        if (!timeFrozen) {
+          m.ragdollTimer = Math.max(0, m.ragdollTimer - dt);
+          if (m.ragdollTimer <= 0) {
+            m.tranqWakeupTimer = 5.5;
+          }
+        }
         m.packRing.material.color.setHex(0xff5252);
         const gy = activeWorld.getTerrainHeight(m.pos.x, m.pos.z);
         m.pos.y = Math.max(gy, WATER_LEVEL);
         m.rig.root.position.copy(m.pos);
+        m.rig.root.rotation.z = 0;
         animateAnimal(m.rig, {
           time: elapsed + i,
           speedRatio: 0,
@@ -298,7 +309,33 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         });
         continue;
       }
-      m.packRing.material.color.setHex(0xffdf55);
+
+      // Stage 1 (Onset: getting slower & slower) or Stage 3 (Wake-up: starting slow, then getting faster & faster!)
+      let tranqSpeedMult = 1.0;
+      let groggySway = 0;
+      if (m.tranqOnsetTimer > 0) {
+        if (!timeFrozen) {
+          m.tranqOnsetTimer = Math.max(0, m.tranqOnsetTimer - dt);
+        }
+        const prog = 1 - m.tranqOnsetTimer / 4.0;
+        tranqSpeedMult = Math.max(0.08, 0.80 * Math.pow(1 - prog, 1.35) + 0.08);
+        groggySway = Math.sin(elapsed * 4.5 + i) * 0.28 * prog;
+        m.packRing.material.color.setHex(0x2df2d0);
+        if (m.tranqOnsetTimer <= 0) {
+          m.ragdollTimer = 60.0;
+          continue;
+        }
+      } else if (m.tranqWakeupTimer > 0) {
+        if (!timeFrozen) {
+          m.tranqWakeupTimer = Math.max(0, m.tranqWakeupTimer - dt);
+        }
+        const recov = 1 - m.tranqWakeupTimer / 5.5;
+        tranqSpeedMult = 0.22 + 0.78 * Math.pow(recov, 0.85);
+        groggySway = Math.sin(elapsed * 5.0 + i) * 0.16 * (1 - recov);
+        m.packRing.material.color.setHex(0x7ef5e0);
+      } else {
+        m.packRing.material.color.setHex(0xffdf55);
+      }
 
       // Packmates don't always follow you! Alternate between following and wandering off to explore independently!
       m.modeTimer -= dt;
@@ -318,7 +355,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       // Find nearest enemy (Owner, Zookeeper, Hunter, or City Adopter) within 16m of packmate or player to attack together!
       let enemyTarget = null;
       let enemyDist = 16;
-      if (!isBurrowed) {
+      if (!isBurrowed && m.tranqOnsetTimer <= 0) {
         for (const npc of npcs) {
           if (npc.server !== activeServer || npc.stunTimer > 0.4 || npc.iceTimer > 0) continue;
           const d = Math.hypot(npc.pos.x - m.pos.x, npc.pos.z - m.pos.z);
@@ -369,7 +406,8 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       let speedRatio = 0;
 
       if (dist > desiredGap) {
-        const moveSp = Math.min(dist - desiredGap, (m.followMode === 'roam' && !enemyTarget ? m.spec.speed * 0.55 : m.spec.speed * 1.05 + dist * 0.25) * dt);
+        const rawSp = m.followMode === 'roam' && !enemyTarget ? m.spec.speed * 0.55 : m.spec.speed * 1.05 + dist * 0.25;
+        const moveSp = Math.min(dist - desiredGap, rawSp * tranqSpeedMult * dt);
         m.pos.x += (dx / dist) * moveSp;
         m.pos.z += (dz / dist) * moveSp;
         activeWorld.resolveCollisions(m.pos, 0.55, false);
@@ -377,12 +415,12 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         let diff = tYaw - m.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        m.yaw += diff * Math.min(1, 10 * dt);
-        speedRatio = m.followMode === 'roam' && !enemyTarget ? 0.55 : 1.0;
+        m.yaw += diff * Math.min(1, 10 * tranqSpeedMult * dt);
+        speedRatio = (m.followMode === 'roam' && !enemyTarget ? 0.55 : 1.0) * tranqSpeedMult;
       }
 
       // Pack member attacks enemy!
-      if (enemyTarget && dist < 2.8 && m.attackCd <= 0) {
+      if (enemyTarget && dist < 2.8 && m.attackCd <= 0 && m.tranqOnsetTimer <= 0) {
         m.attackCd = 1.8;
         m.attackAnim = 0.45;
         enemyTarget.stunTimer = Math.max(enemyTarget.stunTimer || 0, 4.0);
@@ -391,14 +429,14 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
 
       // Playful pack sparring near player demonstrates 0 friendly-fire damage!
       const dToPlayer = Math.hypot(m.pos.x - playerPos.x, m.pos.z - playerPos.z);
-      if (!enemyTarget && dToPlayer < 2.6 && m.sparringCd <= 0 && m.attackCd <= 0) {
+      if (!enemyTarget && dToPlayer < 2.6 && m.sparringCd <= 0 && m.attackCd <= 0 && m.tranqOnsetTimer <= 0) {
         m.sparringCd = 14 + Math.random() * 10;
         m.attackAnim = 0.42;
         if (onFriendlyFireShield) onFriendlyFireShield(m);
       }
 
       const gy = activeWorld.getTerrainHeight(m.pos.x, m.pos.z);
-      const packFlying = (isFlying && m.spec.canFly && m.followMode === 'follow') || (m.spec.canFly && dist > 9);
+      const packFlying = (isFlying && m.spec.canFly && m.followMode === 'follow' && m.tranqOnsetTimer <= 0) || (m.spec.canFly && dist > 9 && m.tranqOnsetTimer <= 0);
       const packUnderwater = isUnderwater && m.spec.canDiveUnderwater && m.followMode === 'follow';
       const targetY = packFlying
         ? Math.max(gy + 1.5, playerPos.y + 0.5 + Math.sin(elapsed * 3 + i) * 0.4)
@@ -409,6 +447,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
 
       m.rig.root.position.copy(m.pos);
       m.rig.root.rotation.y = m.yaw;
+      m.rig.root.rotation.z = groggySway;
 
       animateAnimal(m.rig, {
         time: elapsed + i * 0.7,

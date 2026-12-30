@@ -1309,7 +1309,7 @@ export function createNPCManager(scene, world) {
         // Zookeepers searching for escaped zoo animals can also tranquilize roaming Packmates or Babies!
         let bestD = npc.visionRange * 0.9;
         for (const m of packMembers) {
-          if (m.ragdollTimer > 0) continue;
+          if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) continue;
           const d = Math.hypot(m.pos.x - npc.pos.x, m.pos.z - npc.pos.z);
           if (d < bestD) {
             bestD = d;
@@ -1317,7 +1317,7 @@ export function createNPCManager(scene, world) {
           }
         }
         for (const b of babies) {
-          if (b.ragdollTimer > 0) continue;
+          if (b.ragdollTimer > 0 || b.tranqOnsetTimer > 0) continue;
           const d = Math.hypot(b.pos.x - npc.pos.x, b.pos.z - npc.pos.z);
           if (d < bestD) {
             bestD = d;
@@ -1452,13 +1452,14 @@ export function createNPCManager(scene, world) {
         }
       }
 
-      // Check Packmate dart hit -> 60s Ragdoll right where shot!
+      // Check Packmate dart hit -> progressive slowdown (slower & slower for 4s) then 60s Ragdoll right where collapsed!
       if (!consumed) {
         for (const m of packMembers) {
-          if (m.ragdollTimer > 0) continue;
+          if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) continue;
           const hd = Math.hypot(d.pos.x - m.pos.x, d.pos.z - m.pos.z);
           if (hd < 1.15 && Math.abs(d.pos.y - (m.pos.y + 0.6)) < 1.2) {
-            m.ragdollTimer = 60.0;
+            m.tranqOnsetTimer = 4.0;
+            m.tranqWakeupTimer = 0;
             consumed = true;
             if (onPackmateDartHit) onPackmateDartHit(m);
             break;
@@ -1466,13 +1467,14 @@ export function createNPCManager(scene, world) {
         }
       }
 
-      // Check Baby dart hit -> 60s Ragdoll right where shot!
+      // Check Baby dart hit -> progressive slowdown (slower & slower for 4s) then 60s Ragdoll right where collapsed!
       if (!consumed) {
         for (const b of babies) {
-          if (b.ragdollTimer > 0) continue;
+          if (b.ragdollTimer > 0 || b.tranqOnsetTimer > 0) continue;
           const hd = Math.hypot(d.pos.x - b.pos.x, d.pos.z - b.pos.z);
           if (hd < 1.05 && Math.abs(d.pos.y - (b.pos.y + 0.45)) < 1.15) {
-            b.ragdollTimer = 60.0;
+            b.tranqOnsetTimer = 4.0;
+            b.tranqWakeupTimer = 0;
             consumed = true;
             if (onBabyDartHit) onBabyDartHit(b);
             break;
