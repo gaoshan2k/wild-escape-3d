@@ -663,17 +663,63 @@ html, body {
 .blackout-overlay {
   position: fixed;
   inset: 0;
-  background: #040608;
+  background: #020305;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 50;
-  animation: fadeInBlack 0.35s ease;
+  animation: fadeInBlack 0.45s ease forwards;
+}
+
+.blackout-overlay.slow-fade {
+  background: radial-gradient(circle at center, #030508 35%, #000000 100%);
+  animation: slowFadeToBlack 2.5s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.blackout-overlay.slow-fade .blackout-inner {
+  animation: slowTextIn 2.2s ease forwards;
 }
 
 @keyframes fadeInBlack {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@keyframes slowFadeToBlack {
+  0% { opacity: 0; }
+  25% { opacity: 0.28; }
+  55% { opacity: 0.68; }
+  82% { opacity: 0.94; }
+  100% { opacity: 1; }
+}
+
+@keyframes slowTextIn {
+  0% { opacity: 0; transform: scale(0.95); }
+  45% { opacity: 0.25; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.ragdoll-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  background: rgba(110, 22, 58, 0.92);
+  border: 1.5px solid #ff85b3;
+  color: #ffe3ee;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(140, 18, 68, 0.45);
+}
+
+.ragdoll-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff6699, #ffd166);
+  transition: width 0.08s linear;
 }
 
 .blackout-inner {

@@ -483,7 +483,7 @@ export class WildEscapeGame {
 
   // === TIME FREEZE (33 of 37 animals can Freeze Time! Also breaks you free if Mom grabbed you!) ===
   triggerTimeStop() {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
     if (!this.spec.canFreezeTime) {
       this.ui.onToast(`🚫 ${this.spec.name} cannot Freeze Time! (Most animals — 33 of 37 — have Freeze Time!)`, 'warn');
       return;
@@ -507,7 +507,7 @@ export class WildEscapeGame {
   }
 
   triggerHamsterFire() {
-    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0) return;
+    if (this.mode !== 'playing' || !this.spec.isCosmicHamster || this.hamsterPowerCooldown > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed) return;
     this.hamsterPowerCooldown = 0.8;
     this.attackAnimTimer = 0.45;
     sound.playAttack();
@@ -1267,23 +1267,27 @@ export class WildEscapeGame {
     this.momGrabbed = false;
     this.momRef = null;
     this.drownTimer = 0;
-    this.ragdollTimer = this.zooRagdollCompleted ? 0 : 2.6;
-    this.blackoutTimer = 2.6;
+    this.playerVel.set(0, 0, 0);
     this.blackoutAction = 'zoo';
+    this.blackoutReason = reason;
     this.spotlightLockout = 5.5;
     this.npcManager.clearDarts();
 
     if (reason === 'guard_capture' || reason === 'spotlight') {
+      this.ragdollTimer = this.zooRagdollCompleted ? 0 : 2.6;
+      this.blackoutTimer = 2.6;
       sound.playAlarm();
-      this.ui.onBlackout(true, '🚨 CAUGHT BY ZOO GUARDS!', 'The guards came out after the spotlight spotted you and put you right back inside the Zoo Enclosure...');
+      this.ui.onBlackout(true, '🚨 CAUGHT BY ZOO GUARDS!', 'The guards came out after the spotlight spotted you and put you right back inside the Zoo Enclosure...', false);
     } else {
+      // Tranquilizer dart: collapse limp while vision SLOWLY fades to pitch black (2.5s fade + 1.3s black)!
+      this.ragdollTimer = 3.8;
+      this.blackoutTimer = 3.8;
       sound.playTranquilized();
       this.ui.onBlackout(
         true,
-        '💉 TRANQUILIZED BY ZOOKEEPER!',
-        this.zooRagdollCompleted
-          ? 'Everything fades to black... Waking up inside the City Zoo (no more ragdoll)...'
-          : 'Everything fades to black... Waking up inside the City Zoo as a ragdoll for 5 seconds...'
+        '💉 HIT BY TRANQUILIZER DART!',
+        'Your vision slowly fades to black... Waking up in the Zoo unable to move for 5 seconds...',
+        true
       );
     }
   }
@@ -1352,15 +1356,17 @@ export class WildEscapeGame {
 
   completeBlackoutAction() {
     const act = this.blackoutAction;
+    const reason = this.blackoutReason;
     this.blackoutAction = null;
+    this.blackoutReason = null;
     this.captureNetMesh.visible = false;
-    this.ui.onBlackout(false, '', '');
+    this.ui.onBlackout(false, '', '', false);
 
     if (act === 'zoo') {
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
       const gy = this.world.getTerrainHeight(ZOO_BOUNDS.dropPos.x, ZOO_BOUNDS.dropPos.z);
-      this.playerPos.set(ZOO_BOUNDS.dropPos.x, gy + 1.8, ZOO_BOUNDS.dropPos.z);
-      this.playerVel.set((Math.random() - 0.5) * 4, 2.5, (Math.random() - 0.5) * 4);
+      this.playerPos.set(ZOO_BOUNDS.dropPos.x, gy + 0.35, ZOO_BOUNDS.dropPos.z);
+      this.playerVel.set(0, 0, 0);
       this.zoo.setEnclosureGateOpen(false);
       this.wasInZoo = true;
 
@@ -1376,12 +1382,12 @@ export class WildEscapeGame {
       });
       const compNote = movedPack + movedBabies > 0 ? ` (${movedPack + movedBabies} tranquilized companion${movedPack + movedBabies > 1 ? 's' : ''} are here in the zoo with you!)` : '';
 
-      if (this.zooRagdollCompleted) {
-        this.ragdollTimer = 0;
-        this.ui.onToast(`🦁 Woke up on your feet in the CITY ZOO (no more ragdoll)! Zookeepers won't shoot inside — Crouch (C) when you walk out!${compNote}`, 'info');
-      } else {
+      if (reason === 'dart' || !this.zooRagdollCompleted) {
         this.ragdollTimer = 5.0;
-        this.ui.onToast(`🦁 Woke up in the CITY ZOO as a ragdoll for 5s! Zookeepers won't shoot inside — Crouch (C) to sneak out!${compNote}`, 'warn');
+        this.ui.onToast(`💫 Woke up in the CITY ZOO as a ragdoll — you can't move for 5 seconds!${compNote}`, 'warn');
+      } else {
+        this.ragdollTimer = 0;
+        this.ui.onToast(`🦁 Woke up on your feet in the CITY ZOO! Zookeepers won't shoot inside — Crouch (C) when you walk out!${compNote}`, 'info');
       }
     } else if (act === 'shelter') {
       // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
@@ -1834,9 +1840,11 @@ export class WildEscapeGame {
     if (this.spotlightLockout > 0) this.spotlightLockout -= dt;
     if (this.ragdollTimer > 0) {
       this.ragdollTimer = Math.max(0, this.ragdollTimer - dt);
-      if (this.ragdollTimer <= 0 && this.wasInZoo && !this.zooRagdollCompleted && this.blackoutTimer <= 0) {
+      this.playerVel.x = 0;
+      this.playerVel.z = 0;
+      if (this.ragdollTimer <= 0 && this.wasInZoo && this.blackoutTimer <= 0) {
         this.zooRagdollCompleted = true;
-        this.ui.onToast('🐾 Woke up after 5s of ragdoll! You will no longer become ragdoll in the zoo — press Crouch (C) to sneak past guards!', 'success');
+        this.ui.onToast('🐾 The tranquilizer wore off after 5 seconds! You can move again — Crouch (C) to sneak out past guards!', 'success');
       }
     }
 

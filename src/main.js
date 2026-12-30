@@ -87,10 +87,18 @@ const game = new WildEscapeGame(canvas, {
   },
   onToast: showToast,
   onSpeech: showSpeech,
-  onBlackout: (active, title, subtitle) => {
+  onBlackout: (active, title, subtitle, slowFade = false) => {
     $('blackout-title').textContent = title;
     $('blackout-sub').textContent = subtitle;
-    blackoutOverlay.classList.toggle('hidden', !active);
+    blackoutOverlay.classList.toggle('slow-fade', !!slowFade);
+    if (active) {
+      // Restart the slow fade-to-black animation cleanly from 0 opacity!
+      blackoutOverlay.classList.add('hidden');
+      void blackoutOverlay.offsetWidth;
+      blackoutOverlay.classList.remove('hidden');
+    } else {
+      blackoutOverlay.classList.add('hidden');
+    }
   },
   onMapToggle: (open, mode) => {
     mapModal.classList.toggle('hidden', !open);
@@ -149,6 +157,14 @@ const game = new WildEscapeGame(canvas, {
       $('drown-fill').style.width = `${Math.min(100, (s.drownTimer / 5.0) * 100)}%`;
     }
 
+    const ragdolled = !!s.isRagdoll;
+    $('ragdoll-banner').classList.toggle('hidden', !ragdolled);
+    if (ragdolled) {
+      const rem = Math.max(0, s.ragdollTimer || 0);
+      $('ragdoll-text').textContent = `💫 RAGDOLL — You can't move for ${rem.toFixed(1)}s!`;
+      $('ragdoll-fill').style.width = `${Math.min(100, (rem / 5.0) * 100)}%`;
+    }
+
     const stopped = s.timeStopTimer > 0;
     $('timestop-banner').classList.toggle('hidden', !stopped);
     if (stopped) {
@@ -180,7 +196,7 @@ const game = new WildEscapeGame(canvas, {
         : '👩 GRABBED BY MOM (Cannot Get Out!)';
       statusEl.className = 'status-pill danger';
     } else if (s.isRagdoll) {
-      statusEl.textContent = `💫 RAGDOLL (Waking up in ${Math.max(0, s.ragdollTimer || 0).toFixed(1)}s)`;
+      statusEl.textContent = `💫 RAGDOLL (Can't move for ${Math.max(0, s.ragdollTimer || 0).toFixed(1)}s)`;
       statusEl.className = 'status-pill danger';
     } else if (stopped) {
       statusEl.textContent = `⏱️ TIME FROZEN (${s.timeStopTimer.toFixed(1)}s)`;
