@@ -421,28 +421,51 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   addZooWall(-12, 52, -12, 152, 6.2, 'stone', 'zoo_wall');
   addZooWall(56, 52, 56, 152, 6.2, 'stone', 'zoo_wall');
 
-  // Inner Player Holding Exhibit (15..29, 86..98) with Tempered Viewing Glass + Breakable Keeper Gate (2 hits!)
-  addZooWall(15, 86, 20.1, 86, 3.3, 'glass', 'fence');
-  addZooWall(23.9, 86, 29, 86, 3.3, 'glass', 'fence');
-  addZooWall(15, 98, 29, 98, 3.3, 'glass', 'fence');
-  addZooWall(15, 86, 15, 98, 3.3, 'glass', 'fence');
-  addZooWall(29, 86, 29, 98, 3.3, 'glass', 'fence');
+  // Inner Player Holding Habitat (15..29, 86..98) — tall iron-bar & glass enclosure with Metal Bar Gate (HIT THE BARS to break out!)
+  addZooWall(15, 86, 20.1, 86, 6.2, 'bars', 'fence');
+  addZooWall(23.9, 86, 29, 86, 6.2, 'bars', 'fence');
+  addZooWall(15, 98, 29, 98, 6.2, 'bars', 'fence');
+  addZooWall(15, 86, 15, 98, 6.2, 'bars', 'fence');
+  addZooWall(29, 86, 29, 98, 6.2, 'bars', 'fence');
 
-  // 1) Reinforced Inner Holding Gate (x: 22, z: 86) — takes 2 Attack hits to smash open!
-  const gateDoorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(3.6, 3.1, 0.28),
-    new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9c6530, roughness: 0.78 })
+  // Overhead mesh bar roof on Player Holding Habitat so you must HIT THE BARS to break out!
+  const encRoofBars = new THREE.Group();
+  for (let rx = 16; rx <= 28; rx += 2) {
+    const rBar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 12.2, 6), ironMat);
+    rBar.rotation.x = Math.PI / 2;
+    rBar.position.set(rx, zooGroundY + 6.2, 92);
+    encRoofBars.add(rBar);
+  }
+  zooGroup.add(encRoofBars);
+
+  // 1) Breakable Metal Bar Habitat Gate (x: 22, z: 86) — HIT THE BAR (Attack / F) 2 times to smash out!
+  const gateDoorMesh = new THREE.Group();
+  gateDoorMesh.position.set(22, zooGroundY, 86);
+  const brightBarMat = new THREE.MeshStandardMaterial({ color: 0x8a9aa8, metalness: 0.85, roughness: 0.25, emissive: 0x263847, emissiveIntensity: 0.35 });
+  for (let bx = -1.6; bx <= 1.61; bx += 0.4) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 6.0, 8), brightBarMat);
+    bar.position.set(bx, 3.0, 0);
+    bar.castShadow = true;
+    gateDoorMesh.add(bar);
+  }
+  const crossTop = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 0.22), dangerStripeMat);
+  crossTop.position.set(0, 3.2, 0);
+  const crossMid = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 0.22), dangerStripeMat);
+  crossMid.position.set(0, 1.5, 0);
+  const barSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.5, 0.72),
+    new THREE.MeshStandardMaterial({ map: createSignTexture('HIT THE BARS (F)', 'ATTACK TO BREAK OUT!', '#7a1c1c', '#ffe878'), side: THREE.DoubleSide })
   );
-  gateDoorMesh.position.set(22, zooGroundY + 1.55, 86);
-  gateDoorMesh.castShadow = true;
+  barSign.position.set(0, 4.3, 0.16);
+  gateDoorMesh.add(crossTop, crossMid, barSign);
   zooGroup.add(gateDoorMesh);
 
   const gateCollider = {
-    minX: 20.1,
-    maxX: 23.9,
-    minZ: 85.7,
-    maxZ: 86.3,
-    height: 3.3,
+    minX: 20.0,
+    maxX: 24.0,
+    minZ: 85.6,
+    maxZ: 86.4,
+    height: 6.4,
     tag: 'fence',
   };
   colliders.push(gateCollider);
@@ -476,7 +499,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     enclosureGateOpen = open;
     innerGateHp = open ? 0 : 2;
     gateDoorMesh.visible = !open;
-    gateCollider.height = open ? -10 : 3.3;
+    gateCollider.height = open ? -10 : 6.4;
 
     if (!open) {
       outerGateOpen = false;
@@ -486,8 +509,11 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
     }
   }
 
-  function damageGates(pos, radius = 4.2) {
-    if (!enclosureGateOpen && Math.hypot(pos.x - 22, pos.z - 86) < radius) {
+  function damageGates(pos, radius = 5.5) {
+    const nearHabitatBars =
+      Math.hypot(pos.x - 22, pos.z - 86) < radius + 1.5 ||
+      (pos.x >= 14.5 && pos.x <= 29.5 && Math.abs(pos.z - 86) < 4.5);
+    if (!enclosureGateOpen && nearHabitatBars) {
       innerGateHp--;
       if (innerGateHp <= 0) {
         enclosureGateOpen = true;

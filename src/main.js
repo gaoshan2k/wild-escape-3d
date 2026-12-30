@@ -198,7 +198,11 @@ const game = new WildEscapeGame(canvas, {
     }
 
     $('touch-jump-icon').textContent = s.spec.canFly ? '🪽' : '⬆️';
-    $('touch-jump-label').textContent = momGrabbed ? 'Jump Out!' : s.spec.canFly ? 'Hold Fly' : 'Jump';
+    $('touch-jump-label').textContent = momGrabbed ? 'Jump Out!' : s.spec.canFly ? (s.flyPadOpen ? 'Flying' : 'Fly') : 'Jump';
+    $('btn-touch-jump').classList.toggle('active-toggle', !!(s.spec.canFly && s.flyPadOpen));
+    $('touch-fly-ud').classList.toggle('hidden', !(s.spec.canFly && s.flyPadOpen));
+    $('btn-touch-hide').classList.toggle('active-toggle', !!s.isCrouching);
+    $('touch-hide-label').textContent = s.isCrouching ? 'Hiding!' : 'Hide';
 
     const statusEl = $('hud-status-pill');
     if (momGrabbed) {
@@ -336,25 +340,31 @@ $('btn-mute').addEventListener('click', () => {
   $('btn-mute').textContent = muted ? '🔇' : '🔊';
 });
 
-// Bird flight & Touchscreen Jump/Fly hold buttons
+// Bird flight & Touchscreen Hide / Jump / Fly (Up & Down) buttons
 const bindHold = (el, onDown, onUp) => {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
   el.addEventListener('pointerleave', onUp);
 };
-bindHold($('btn-fly-up'), () => { game.holdFlyUp = true; }, () => { game.holdFlyUp = false; });
-bindHold($('btn-fly-down'), () => { game.holdFlyDown = true; }, () => { game.holdFlyDown = false; });
-bindHold(
-  $('btn-touch-jump'),
-  () => {
+bindHold($('btn-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
+bindHold($('btn-fly-down'), () => { game.holdFlyDown = true; game.flyDownStep(); }, () => { game.holdFlyDown = false; });
+bindHold($('btn-touch-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
+bindHold($('btn-touch-fly-down'), () => { game.holdFlyDown = true; game.flyDownStep(); }, () => { game.holdFlyDown = false; });
+
+$('btn-touch-hide').addEventListener('click', (e) => {
+  e.preventDefault();
+  game.toggleCrouch();
+});
+
+$('btn-touch-jump').addEventListener('click', (e) => {
+  e.preventDefault();
+  if (game.spec.canFly && !game.momGrabbed) {
+    game.toggleFlyControls();
+  } else {
     game.triggerJump();
-    if (game.spec.canFly) game.holdFlyUp = true;
-  },
-  () => {
-    game.holdFlyUp = false;
   }
-);
+});
 
 // Virtual Touchscreen Joystick (supports touch, stylus, AND mouse pointer!)
 const joyBase = $('touch-joystick-base');

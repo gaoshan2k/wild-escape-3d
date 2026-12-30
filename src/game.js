@@ -181,6 +181,7 @@ export class WildEscapeGame {
     this.joyY = 0;
     this.holdFlyUp = false;
     this.holdFlyDown = false;
+    this.flyPadOpen = false;
     this.mapOpen = false;
     this.mapMode = 'world';
 
@@ -218,6 +219,11 @@ export class WildEscapeGame {
     if (!this.spec.canFly && this.isFlying) {
       this.isFlying = false;
     }
+    if (!this.spec.canFly) {
+      this.flyPadOpen = false;
+      this.holdFlyUp = false;
+      this.holdFlyDown = false;
+    }
     this.beachedTimer = 0;
     if (this.mode === 'playing' && this.spec.spawnsInOcean) {
       const curDepth = this.getActiveWorld().getWaterDepthAt(this.playerPos.x, this.playerPos.z);
@@ -247,6 +253,9 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.flyPadOpen = false;
+    this.holdFlyUp = false;
+    this.holdFlyDown = false;
     this.ragdollTimer = 0;
     this.blackoutTimer = 0;
     this.blackoutAction = null;
@@ -333,6 +342,9 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.flyPadOpen = false;
+    this.holdFlyUp = false;
+    this.holdFlyDown = false;
     this.isCrouching = false;
     this.momGrabbed = false;
     this.momRef = null;
@@ -508,13 +520,13 @@ export class WildEscapeGame {
         this.spawnParticles(new THREE.Vector3(gx, 1.8, gz), gateRes.which === 'inner' ? 0xb57b3d : 0xffe066, 20, 6);
         if (gateRes.broken) {
           if (gateRes.which === 'inner') {
-            this.ui.onToast('🔓 Smashed the Inner Zoo Cage Gate! Avoid hostile Zoo Habitats & reach the North Exit Gate!', 'success');
+            this.ui.onToast('🔓 SMASHED THE ZOO HABITAT BARS!! You broke out of your habitat! Avoid other Zoo exhibits & reach the North Exit!', 'success');
           } else {
-            this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Crouch (C) before walking out past the outside spotlights & guards!', 'success');
+            this.ui.onToast('🔓 BROKE THE HEAVY OUTER ZOO GATE!! Press Hide (C) above Jump/Fly before walking out past spotlights & guards!', 'success');
           }
         } else {
           this.ui.onToast(
-            `🔨 ${gateRes.which === 'inner' ? 'Inner Zoo Gate' : 'Heavy Outer Security Gate'} cracked! (${gateRes.remaining} more hit${gateRes.remaining > 1 ? 's' : ''} to break!)`,
+            `🔨 Hit the ${gateRes.which === 'inner' ? 'Zoo habitat bars' : 'Heavy Outer Security Gate'}! (${gateRes.remaining} more hit${gateRes.remaining > 1 ? 's' : ''} to break out!)`,
             'info'
           );
         }
@@ -1032,6 +1044,11 @@ export class WildEscapeGame {
       return;
     }
 
+    if (this.activeServer === 'wildlands' && isInsideEnclosure(this.playerPos.x, this.playerPos.z) && !this.zoo.isEnclosureGateOpen()) {
+      this.ui.onToast('🔒 Solid Zoo habitat floor! Hit the metal BARS (Attack / F) to break out of your habitat!', 'warn');
+      return;
+    }
+
     if (this.isUnderwater || activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z) > 0.2) {
       this.ui.onToast('🌊 You need solid ground (soil/grass/sand/snow) to burrow!', 'warn');
       return;
@@ -1111,6 +1128,45 @@ export class WildEscapeGame {
     this.ui.onToast('🦘 JUMPED OUT OF MOM\'S GRAB! Run free!', 'success');
   }
 
+  toggleFlyControls() {
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.momGrabbed) {
+      this.breakOutOfMomGrab();
+      return;
+    }
+    if (!this.spec.canFly) {
+      this.triggerJump();
+      return;
+    }
+    if (!this.flyPadOpen) {
+      this.flyPadOpen = true;
+      this.isFlying = true;
+      this.isGrounded = false;
+      this.isCrouching = false;
+      this.playerVel.y = Math.max(this.playerVel.y, 9.5);
+      this.ui.onToast('🪽 Flight active! Press Up to fly up and Down to fly down!', 'info');
+    } else {
+      this.flyPadOpen = false;
+      this.holdFlyUp = false;
+      this.holdFlyDown = false;
+    }
+  }
+
+  flyUpStep() {
+    if (this.mode !== 'playing' || !this.spec.canFly || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    this.flyPadOpen = true;
+    this.isFlying = true;
+    this.isGrounded = false;
+    this.isCrouching = false;
+    this.playerVel.y = Math.max(this.playerVel.y, 10.5);
+  }
+
+  flyDownStep() {
+    if (this.mode !== 'playing' || !this.spec.canFly || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    this.isFlying = true;
+    this.playerVel.y = Math.min(this.playerVel.y, -10.5);
+  }
+
   triggerJump() {
     if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
     if (this.momGrabbed) {
@@ -1119,6 +1175,7 @@ export class WildEscapeGame {
     }
     if (this.spec.canFly) {
       this.isFlying = true;
+      this.flyPadOpen = true;
       this.isGrounded = false;
       this.playerVel.y = Math.max(this.playerVel.y, 9.5);
       return;
@@ -1803,6 +1860,7 @@ export class WildEscapeGame {
         isBurrowed: this.isBurrowed,
         isUnderwater: this.isUnderwater,
         isFlying: this.isFlying,
+        flyPadOpen: this.flyPadOpen,
         isCrouching: this.isCrouching,
         momGrabbed: this.momGrabbed,
         canFreezeTime: !!this.spec.canFreezeTime,
@@ -2067,13 +2125,16 @@ export class WildEscapeGame {
     } else {
       if (this.spec.canFly && (this.keys['Space'] || this.holdFlyUp) && this.ragdollTimer <= 0 && !this.packOpen) {
         this.isFlying = true;
+        this.flyPadOpen = true;
         this.isGrounded = false;
-        this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, 9.2, 7 * dt);
+        this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, 10.2, 8 * dt);
       } else if (this.isFlying && this.spec.canFly) {
         if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC'] || this.holdFlyDown) {
-          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, -9.5, 8 * dt);
+          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, -10.2, 8 * dt);
         } else {
-          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, -1.6, 5 * dt);
+          // Hover smoothly when Fly Up/Down buttons are active so player can press Up or Down cleanly!
+          const targetGlideY = this.flyPadOpen ? 0.0 : -1.6;
+          this.playerVel.y = THREE.MathUtils.lerp(this.playerVel.y, targetGlideY, 6 * dt);
         }
       } else {
         this.playerVel.y -= 28 * dt;
@@ -2087,6 +2148,14 @@ export class WildEscapeGame {
       const nextGroundY = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
       const nextDepth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
 
+      // Overhead steel roof bars inside the closed Zoo Holding Habitat keep you inside until you HIT THE BARS!
+      if (this.activeServer === 'wildlands' && isInsideEnclosure(this.playerPos.x, this.playerPos.z) && !this.zoo.isEnclosureGateOpen()) {
+        if (this.playerPos.y > nextGroundY + 5.2) {
+          this.playerPos.y = nextGroundY + 5.2;
+          if (this.playerVel.y > 0) this.playerVel.y = 0;
+        }
+      }
+
       const waterSurface = this.activeServer === 'city' ? 0.55 : WATER_LEVEL;
       const floorY = nextDepth > 0.15 ? waterSurface - 0.15 : nextGroundY;
 
@@ -2095,6 +2164,8 @@ export class WildEscapeGame {
         this.playerVel.y = 0;
         this.isGrounded = true;
         this.isFlying = false;
+        this.flyPadOpen = false;
+        this.holdFlyDown = false;
       } else {
         this.isGrounded = false;
       }

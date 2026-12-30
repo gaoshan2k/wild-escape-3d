@@ -130,8 +130,22 @@
       <span class="touch-label">MOVE</span>
     </div>
 
-    <!-- Touchscreen Jump / Fly Pad (Bottom-Right) -->
+    <!-- Touchscreen Right Controls: Hide button ABOVE Jump/Fly + Up/Down flight buttons when Flying! -->
     <div id="touch-right-pad" class="touch-right-pad">
+      <div id="touch-fly-ud" class="touch-fly-ud hidden">
+        <button id="btn-touch-fly-up" class="touch-fly-ud-btn up">
+          <span class="act-icon">⬆️</span>
+          <span>Up</span>
+        </button>
+        <button id="btn-touch-fly-down" class="touch-fly-ud-btn down">
+          <span class="act-icon">⬇️</span>
+          <span>Down</span>
+        </button>
+      </div>
+      <button id="btn-touch-hide" class="touch-hide-btn" title="Press to Hide / Crouch (C)">
+        <span class="act-icon" id="touch-hide-icon">🤫</span>
+        <span id="touch-hide-label">Hide</span>
+      </button>
       <button id="btn-touch-jump" class="touch-jump-btn">
         <span class="act-icon" id="touch-jump-icon">⬆️</span>
         <span id="touch-jump-label">Jump</span>
