@@ -171,13 +171,19 @@
       </div>
 
       <div class="controls-hint">
-        Touch Joystick / WASD: Move · Drag Screen: Camera · T: Freeze Time · C: Crouch Stealth · P: Pack &amp; Conquest · N: Nest · M: Map
+        Touch Joystick / WASD: Move · Q: Pounce · F: Attack · E: Special · T: Freeze Time (Hamster) · C: Crouch · B: Burrow · P: Pack · M: Map
       </div>
       <div class="action-bar">
         <button id="btn-attack" class="action-btn attack">
           <span class="kbd" id="btn-attack-cd">F</span>
           <span class="act-icon">⚔️</span>
           <span class="act-label" id="btn-attack-label">Attack</span>
+        </button>
+
+        <button id="btn-pounce" class="action-btn pounce">
+          <span class="kbd" id="btn-pounce-cd">Q</span>
+          <span class="act-icon">🐾</span>
+          <span class="act-label" id="btn-pounce-label">Pounce</span>
         </button>
 
         <button id="btn-special" class="action-btn special">
@@ -202,12 +208,6 @@
           <span class="kbd">B</span>
           <span class="act-icon">🕳️</span>
           <span class="act-label" id="btn-burrow-label">Burrow</span>
-        </button>
-
-        <button id="btn-dive" class="action-btn dive">
-          <span class="kbd">V</span>
-          <span class="act-icon">🌊</span>
-          <span class="act-label" id="btn-dive-label">Dive Underwater</span>
         </button>
 
         <button id="btn-nest" class="action-btn nest">

@@ -1090,6 +1090,129 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         eye.position.set(s * 0.11, 0.34, 0.18);
         g.add(claw, eye);
       }
+    } else if (kind === 'wild_bunny') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb0967b, roughness: 0.92 });
+      const white = new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.95 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat);
+      body.scale.set(0.85, 0.85, 1.3);
+      body.position.y = 0.24;
+      body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), mat);
+      head.position.set(0, 0.36, 0.24);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), white);
+      tail.position.set(0, 0.24, -0.32);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.22, 4, 6), mat);
+        ear.position.set(s * 0.07, 0.56, 0.2);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), eyeMat);
+        eye.position.set(s * 0.09, 0.4, 0.35);
+        g.add(ear, eye);
+      }
+      g.add(body, head, tail);
+    } else if (kind === 'frog') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x3da842, roughness: 0.35 });
+      const belly = new THREE.MeshStandardMaterial({ color: 0xb8e878, roughness: 0.5 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), mat);
+      body.scale.set(1.05, 0.72, 1.25);
+      body.position.y = 0.16;
+      const throat = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), belly);
+      throat.position.set(0, 0.14, 0.16);
+      for (const s of [-1, 1]) {
+        const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat);
+        eyeBump.position.set(s * 0.1, 0.28, 0.15);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
+        eye.position.set(s * 0.11, 0.3, 0.19);
+        g.add(eyeBump, eye);
+      }
+      g.add(body, throat);
+    } else if (kind === 'pheasant') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x9c4e28, roughness: 0.85 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x1d6b4b, roughness: 0.55 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: 0xe8b938, roughness: 0.5 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat);
+      body.scale.set(0.85, 0.8, 1.35);
+      body.position.y = 0.34;
+      body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), headMat);
+      head.position.set(0, 0.56, 0.28);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), beakMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.55, 0.42);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 6), mat);
+      tail.rotation.x = -Math.PI / 2 + 0.18;
+      tail.position.set(0, 0.38, -0.58);
+      g.add(body, head, beak, tail);
+    } else if (kind === 'fawn') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb87b44, roughness: 0.88 });
+      const spotMat = new THREE.MeshStandardMaterial({ color: 0xf7ecd8, roughness: 0.9 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.52, 6, 10), mat);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 0.62;
+      body.castShadow = true;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.42, 8), mat);
+      neck.position.set(0, 0.88, 0.32);
+      neck.rotation.x = 0.3;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mat);
+      head.scale.set(0.85, 0.85, 1.35);
+      head.position.set(0, 1.08, 0.44);
+      for (const [lx, lz] of [[-0.14, 0.22], [0.14, 0.22], [-0.14, -0.22], [0.14, -0.22]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.58, 6), mat);
+        leg.position.set(lx, 0.29, lz);
+        g.add(leg);
+      }
+      for (const [sx, sz] of [[-0.12, 0.1], [0.12, -0.08], [-0.1, -0.18], [0.1, 0.14]]) {
+        const sp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), spotMat);
+        sp.position.set(sx, 0.78, sz);
+        g.add(sp);
+      }
+      g.add(body, neck, head);
+    } else if (kind === 'scorpion') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.42, metalness: 0.2 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.3, 6, 8), mat);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 0.12;
+      const tail = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.042, 6, 12, Math.PI * 1.15), mat);
+      tail.rotation.y = Math.PI / 2;
+      tail.position.set(0, 0.28, -0.22);
+      for (const s of [-1, 1]) {
+        const pincer = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), mat);
+        pincer.scale.set(0.7, 0.55, 1.5);
+        pincer.position.set(s * 0.18, 0.14, 0.28);
+        g.add(pincer);
+      }
+      g.add(body, tail);
+    } else if (kind === 'reef_fish' || kind === 'salmon') {
+      const isSal = kind === 'salmon';
+      const bodyCol = isSal ? 0x9ab8c9 : 0xff9b26;
+      const finCol = isSal ? 0x627c8f : 0x24b8d9;
+      const mat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.28, metalness: 0.25 });
+      const finMat = new THREE.MeshStandardMaterial({ color: finCol, roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(isSal ? 0.24 : 0.19, 12, 10), mat);
+      body.scale.set(0.55, 0.85, isSal ? 2.1 : 1.55);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 6), finMat);
+      tail.rotation.x = -Math.PI / 2;
+      tail.position.z = isSal ? -0.52 : -0.34;
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 5), finMat);
+      dorsal.position.set(0, 0.18, -0.05);
+      g.add(body, tail, dorsal);
+    } else if (kind === 'jellyfish') {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xe68aff,
+        emissive: 0xa638e6,
+        emissiveIntensity: 0.55,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.78,
+      });
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat);
+      bell.position.y = 0.2;
+      g.add(bell);
+      for (let t = 0; t < 4; t++) {
+        const a = (t / 4) * Math.PI * 2;
+        const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.01, 0.55, 5), mat);
+        tent.position.set(Math.cos(a) * 0.12, -0.1, Math.sin(a) * 0.12);
+        g.add(tent);
+      }
     } else {
       // Forest Squirrel
       const mat = new THREE.MeshStandardMaterial({ color: 0xa66332, roughness: 0.9 });
@@ -1110,46 +1233,132 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
   }
 
   const preySpawns = [
-    // Neighborhood & Backyard mice/squirrels
-    { kind: 'mouse', x: -16, z: -14 },
-    { kind: 'mouse', x: 16, z: 16 },
-    { kind: 'squirrel', x: -28, z: -16 },
-    // Big Forest squirrels & mice
+    // Neighborhood & Backyard mice, squirrels, wild bunnies & pheasants
+    { kind: 'mouse', x: -24, z: -18 },
+    { kind: 'mouse', x: 24, z: 18 },
+    { kind: 'squirrel', x: -32, z: -18 },
+    { kind: 'wild_bunny', x: 28, z: -14 },
+    { kind: 'wild_bunny', x: -36, z: 14 },
+    { kind: 'pheasant', x: 48, z: -8 },
+    { kind: 'mouse', x: -52, z: 22 },
+    { kind: 'squirrel', x: 58, z: 14 },
+    // Big Forest (Rich forest ecosystem: squirrels, mice, bunnies, pheasants, fawns, frogs!)
     { kind: 'squirrel', x: -58, z: -48 },
     { kind: 'squirrel', x: -96, z: -60 },
     { kind: 'squirrel', x: -128, z: -92 },
     { kind: 'mouse', x: -72, z: -106 },
     { kind: 'squirrel', x: -45, z: -85 },
-    // Snow Places voles
+    { kind: 'wild_bunny', x: -85, z: -38 },
+    { kind: 'wild_bunny', x: -145, z: -45 },
+    { kind: 'wild_bunny', x: -195, z: -95 },
+    { kind: 'pheasant', x: -110, z: -135 },
+    { kind: 'pheasant', x: -175, z: -140 },
+    { kind: 'fawn', x: -155, z: -155 },
+    { kind: 'fawn', x: -92, z: -175 },
+    { kind: 'fawn', x: -210, z: -60 },
+    { kind: 'frog', x: -188, z: -112 },
+    { kind: 'mouse', x: -185, z: -88 },
+    { kind: 'squirrel', x: -192, z: -104 },
+    // Tropical Rainforest Jungle & Volcanic Foothills
+    { kind: 'frog', x: -265, z: -40 },
+    { kind: 'frog', x: -310, z: 25 },
+    { kind: 'lizard', x: -285, z: -95 },
+    { kind: 'pheasant', x: -340, z: -20 },
+    { kind: 'fawn', x: -255, z: 85 },
+    { kind: 'scorpion', x: -340, z: -270 },
+    { kind: 'lizard', x: -310, z: -310 },
+    // Mushroom Highlands & Crystal Peaks
+    { kind: 'frog', x: -120, z: -265 },
+    { kind: 'wild_bunny', x: -65, z: -295 },
+    { kind: 'mouse', x: -155, z: -310 },
+    { kind: 'vole', x: 55, z: -295 },
+    { kind: 'wild_bunny', x: 95, z: -280 },
+    // Snow Places voles & arctic hares
     { kind: 'vole', x: 42, z: -55 },
     { kind: 'vole', x: 75, z: -72 },
     { kind: 'vole', x: 54, z: -115 },
     { kind: 'vole', x: 92, z: -102 },
-    // Golden Desert lizards
+    { kind: 'wild_bunny', x: 32, z: -145 },
+    { kind: 'wild_bunny', x: 88, z: -165 },
+    { kind: 'vole', x: 112, z: -130 },
+    { kind: 'pheasant', x: 64, z: -185 },
+    // Golden Desert, Oasis, Savanna & Sakura Valley
     { kind: 'lizard', x: -55, z: 75 },
     { kind: 'lizard', x: -88, z: 96 },
     { kind: 'lizard', x: -115, z: 122 },
     { kind: 'lizard', x: -65, z: 132 },
-    // Sandy Coast crabs
+    { kind: 'scorpion', x: -45, z: 145 },
+    { kind: 'scorpion', x: -135, z: 158 },
+    { kind: 'scorpion', x: -95, z: 185 },
+    { kind: 'frog', x: -92, z: 108 },
+    { kind: 'fawn', x: -275, z: 220 },
+    { kind: 'fawn', x: -335, z: 265 },
+    { kind: 'pheasant', x: -255, z: 295 },
+    { kind: 'wild_bunny', x: -85, z: 345 },
+    { kind: 'frog', x: -55, z: 448 },
+    { kind: 'pheasant', x: -125, z: 385 },
+    // Sandy Coastline crabs & shore birds
     { kind: 'crab', x: getCoastlineX(10) - 5, z: 10 },
     { kind: 'crab', x: getCoastlineX(42) - 5, z: 42 },
     { kind: 'crab', x: getCoastlineX(-14) - 5, z: -14 },
     { kind: 'crab', x: getCoastlineX(68) - 5, z: 68 },
+    { kind: 'crab', x: getCoastlineX(-52) - 5, z: -52 },
+    { kind: 'crab', x: getCoastlineX(118) - 5, z: 118 },
+    { kind: 'crab', x: getCoastlineX(155) - 5, z: 155 },
+    // 5 REALISTIC OCEAN ISLANDS PREY (Crabs, Lizards, Bunnies, Frogs, Pheasants, Voles!)
+    { kind: 'crab', x: 282, z: -32, isIsland: true },
+    { kind: 'lizard', x: 318, z: -22, isIsland: true },
+    { kind: 'pheasant', x: 302, z: -48, isIsland: true },
+    { kind: 'frog', x: 325, z: -44, isIsland: true },
+    { kind: 'crab', x: 342, z: 158, isIsland: true },
+    { kind: 'wild_bunny', x: 376, z: 174, isIsland: true },
+    { kind: 'pheasant', x: 356, z: 180, isIsland: true },
+    { kind: 'crab', x: 488, z: 52, isIsland: true },
+    { kind: 'lizard', x: 526, z: 66, isIsland: true },
+    { kind: 'pheasant', x: 505, z: 36, isIsland: true },
+    { kind: 'scorpion', x: 525, z: 278, isIsland: true },
+    { kind: 'lizard', x: 556, z: 308, isIsland: true },
+    { kind: 'vole', x: 382, z: -292, isIsland: true },
+    { kind: 'wild_bunny', x: 410, z: -316, isIsland: true },
+    // UNDERWATER OCEAN PREY (Tropical Reef Fish, Silvery Salmon & Glowing Jellyfish for Aquatic Hunters!)
+    { kind: 'reef_fish', x: 220, z: -15, isAquatic: true },
+    { kind: 'reef_fish', x: 245, z: 28, isAquatic: true },
+    { kind: 'reef_fish', x: 268, z: -55, isAquatic: true },
+    { kind: 'reef_fish', x: 235, z: 75, isAquatic: true },
+    { kind: 'reef_fish', x: 315, z: 45, isAquatic: true },
+    { kind: 'salmon', x: 255, z: -145, isAquatic: true },
+    { kind: 'salmon', x: 295, z: -225, isAquatic: true },
+    { kind: 'salmon', x: 330, z: -265, isAquatic: true },
+    { kind: 'salmon', x: 245, z: 135, isAquatic: true },
+    { kind: 'salmon', x: 285, z: 205, isAquatic: true },
+    { kind: 'jellyfish', x: 375, z: 25, isAquatic: true },
+    { kind: 'jellyfish', x: 420, z: 120, isAquatic: true },
+    { kind: 'jellyfish', x: 350, z: 245, isAquatic: true },
+    { kind: 'jellyfish', x: 465, z: -85, isAquatic: true },
   ];
 
   preySpawns.forEach((ps, idx) => {
     const mesh = buildPreyMesh(ps.kind);
-    const y = getTerrainHeight(ps.x, ps.z);
+    const groundY = getTerrainHeight(ps.x, ps.z);
+    const y = ps.isAquatic ? Math.min(WATER_LEVEL - 1.25, Math.max(groundY + 1.1, WATER_LEVEL - 2.6 - (idx % 3) * 0.7)) : groundY;
     mesh.position.set(ps.x, y, ps.z);
     scene.add(mesh);
     preyList.push({
       id: idx,
       kind: ps.kind,
+      isAquatic: !!ps.isAquatic,
+      isIsland: !!ps.isIsland,
+      swimY: y,
       mesh,
       home: new THREE.Vector3(ps.x, y, ps.z),
       pos: new THREE.Vector3(ps.x, y, ps.z),
       angle: idx * 1.4,
-      speed: ps.kind === 'lizard' ? 5.8 : ps.kind === 'squirrel' ? 5.2 : 4.2,
+      speed:
+        ps.kind === 'fawn' ? 7.2 :
+        ps.kind === 'wild_bunny' ? 6.4 :
+        ps.kind === 'lizard' || ps.kind === 'salmon' ? 5.8 :
+        ps.kind === 'squirrel' || ps.kind === 'pheasant' ? 5.2 :
+        ps.kind === 'jellyfish' ? 2.4 : 4.2,
       alive: true,
       respawnTimer: 0,
       wanderTimer: 1 + (idx % 3),
@@ -1249,6 +1458,15 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       skyMatRef.uniforms.topColor.value.copy(curTop);
       skyMatRef.uniforms.horizonColor.value.copy(curHor);
       skyMatRef.uniforms.bottomColor.value.copy(curHor).multiplyScalar(0.75);
+      if (skyMatRef.uniforms.sunDir) {
+        skyMatRef.uniforms.sunDir.value.set(sunCos * 260, sunHeight * 240, -90).normalize();
+      }
+      if (skyMatRef.uniforms.sunColor) {
+        skyMatRef.uniforms.sunColor.value.setHex(0xfff6dc).lerp(new THREE.Color(0xff7e38), sunsetFactor * 0.82);
+      }
+      if (skyMatRef.uniforms.daylight) {
+        skyMatRef.uniforms.daylight.value = daylight;
+      }
     }
 
     starMat.opacity = THREE.MathUtils.clamp((nightFactor - 0.35) * 1.4, 0, 0.95);
@@ -1256,12 +1474,12 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
 
     if (sunHeight >= -0.05) {
       sunLight.position.set(sunCos * 90, Math.max(18, sunHeight * 110), 40);
-      sunLight.color.setHex(0xfff4dd).lerp(new THREE.Color(0xff9c59), sunsetFactor * 0.7);
-      sunLight.intensity = 0.5 + daylight * 1.45;
+      sunLight.color.setHex(0xfff4dd).lerp(new THREE.Color(0xff944c), sunsetFactor * 0.72);
+      sunLight.intensity = 0.55 + daylight * 1.65;
     } else {
       sunLight.position.set(-sunCos * 85, Math.max(22, -sunHeight * 100), -35);
       sunLight.color.setHex(0x88aae6);
-      sunLight.intensity = 0.55;
+      sunLight.intensity = 0.62;
     }
 
     hemiLight.intensity = 0.32 + daylight * 0.55;
@@ -1344,18 +1562,44 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
 
       const nx = p.pos.x + Math.sin(p.angle) * moveSpeed * dt;
       const nz = p.pos.z + Math.cos(p.angle) * moveSpeed * dt;
-      if (nx < getCoastlineX(nz) - 1.5) {
-        p.pos.x = nx;
-        p.pos.z = nz;
+      const ngy = getTerrainHeight(nx, nz);
+      if (p.isAquatic) {
+        if (nx > getCoastlineX(nz) + 8 && ngy < WATER_LEVEL - 0.9) {
+          p.pos.x = nx;
+          p.pos.z = nz;
+        } else {
+          p.angle += Math.PI * 0.75;
+        }
+        const curGy = getTerrainHeight(p.pos.x, p.pos.z);
+        const bob = Math.sin(worldAnimElapsed * (p.kind === 'jellyfish' ? 2.6 : 4.2) + p.id) * 0.35;
+        p.pos.y = Math.min(WATER_LEVEL - 0.85, Math.max(curGy + 0.75, p.swimY + bob));
+        p.mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
+        p.mesh.rotation.y = p.angle;
+      } else if (p.isIsland) {
+        if (ngy > WATER_LEVEL + 0.12) {
+          p.pos.x = nx;
+          p.pos.z = nz;
+        } else {
+          p.angle += Math.PI * 0.85;
+        }
+        const gy = getTerrainHeight(p.pos.x, p.pos.z);
+        const hop = Math.abs(Math.sin(worldAnimElapsed * 14 + p.id)) * (p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.28 : 0.08);
+        p.pos.y = gy;
+        p.mesh.position.set(p.pos.x, gy + hop, p.pos.z);
+        p.mesh.rotation.y = p.angle;
       } else {
-        p.angle += Math.PI * 0.8;
+        if (nx < getCoastlineX(nz) - 1.5) {
+          p.pos.x = nx;
+          p.pos.z = nz;
+        } else {
+          p.angle += Math.PI * 0.8;
+        }
+        const gy = getTerrainHeight(p.pos.x, p.pos.z);
+        const hop = Math.abs(Math.sin(worldAnimElapsed * 14 + p.id)) * (p.kind === 'squirrel' || p.kind === 'vole' || p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.24 : 0.06);
+        p.pos.y = gy;
+        p.mesh.position.set(p.pos.x, gy + hop, p.pos.z);
+        p.mesh.rotation.y = p.angle;
       }
-
-      const gy = getTerrainHeight(p.pos.x, p.pos.z);
-      const hop = Math.abs(Math.sin(worldAnimElapsed * 14 + p.id)) * (p.kind === 'squirrel' || p.kind === 'vole' ? 0.2 : 0.06);
-      p.pos.y = gy;
-      p.mesh.position.set(p.pos.x, gy + hop, p.pos.z);
-      p.mesh.rotation.y = p.angle;
     }
 
     // --- 4 OTHER ZOO HABITATS: TERRITORIAL 3D ZOO ANIMALS THAT ATTACK INTRUDERS! ---

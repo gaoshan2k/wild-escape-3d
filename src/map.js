@@ -1,4 +1,4 @@
-import { WORLD_RADIUS, getCoastlineX, ADOPTION_BOUNDS } from './world.js';
+import { WORLD_RADIUS, getCoastlineX, ADOPTION_BOUNDS, HOUSE_BOUNDS, POUND_BOUNDS, OCEAN_ISLANDS } from './world.js';
 import { ZOO_BOUNDS } from './zoo_and_prey.js';
 import { CITY_RADIUS, SHELTER_BOUNDS } from './city_server.js';
 
@@ -179,24 +179,76 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.lineWidth = 1.4;
   ctx.strokeRect(toX(ADOPTION_BOUNDS.minX), toY(ADOPTION_BOUNDS.minZ), adW * scale, adD * scale);
 
+  // 5 Realistic Walkable 3D Ocean Islands!
+  for (const isl of OCEAN_ISLANDS) {
+    const ix = toX(isl.x);
+    const iy = toY(isl.z);
+    const ir = Math.max(4, isl.radius * scale);
+    ctx.fillStyle = isl.kind === 'glacier' ? '#c8ecff' : '#ebd294';
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle =
+      isl.kind === 'glacier' ? '#f2faff' :
+      isl.kind === 'volcano' ? '#4a3a3c' :
+      isl.kind === 'lighthouse' ? '#568f4c' : '#3d8f40';
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Big Realistic City Animal Pound (x: -168..-112, z: -108..-62)
+  ctx.fillStyle = '#52657a';
+  ctx.fillRect(
+    toX(POUND_BOUNDS.minX),
+    toY(POUND_BOUNDS.minZ),
+    (POUND_BOUNDS.maxX - POUND_BOUNDS.minX) * scale,
+    (POUND_BOUNDS.maxZ - POUND_BOUNDS.minZ) * scale
+  );
+  ctx.strokeStyle = '#ffd966';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(
+    toX(POUND_BOUNDS.minX),
+    toY(POUND_BOUNDS.minZ),
+    (POUND_BOUNDS.maxX - POUND_BOUNDS.minX) * scale,
+    (POUND_BOUNDS.maxZ - POUND_BOUNDS.minZ) * scale
+  );
+
   // 16 Realistic Neighbor Houses
   ctx.fillStyle = '#d4b48c';
   for (const c of state.world.cottages) {
     ctx.fillRect(toX(c.x - c.w / 2), toY(c.z - c.d / 2), Math.max(2.2, c.w * scale), Math.max(2.2, c.d * scale));
   }
 
-  // 3. The Owner's Entire House (with internal room walls visible!)
+  // 3. The Big Realistic 5-Room Owner's House (40 x 26)
   ctx.fillStyle = '#f4ead8';
   ctx.strokeStyle = '#73452c';
   ctx.lineWidth = Math.max(1.2, 0.8 * scale);
-  ctx.fillRect(toX(-14), toY(-10), 28 * scale, 18 * scale);
-  ctx.strokeRect(toX(-14), toY(-10), 28 * scale, 18 * scale);
-  // Internal room cross lines
+  ctx.fillRect(
+    toX(HOUSE_BOUNDS.minX),
+    toY(HOUSE_BOUNDS.minZ),
+    (HOUSE_BOUNDS.maxX - HOUSE_BOUNDS.minX) * scale,
+    (HOUSE_BOUNDS.maxZ - HOUSE_BOUNDS.minZ) * scale
+  );
+  ctx.strokeRect(
+    toX(HOUSE_BOUNDS.minX),
+    toY(HOUSE_BOUNDS.minZ),
+    (HOUSE_BOUNDS.maxX - HOUSE_BOUNDS.minX) * scale,
+    (HOUSE_BOUNDS.maxZ - HOUSE_BOUNDS.minZ) * scale
+  );
+  // Internal 5-room divider lines
   ctx.beginPath();
-  ctx.moveTo(toX(-14), toY(-1));
-  ctx.lineTo(toX(14), toY(-1));
-  ctx.moveTo(toX(0), toY(-10));
-  ctx.lineTo(toX(0), toY(8));
+  ctx.moveTo(toX(HOUSE_BOUNDS.minX), toY(-2));
+  ctx.lineTo(toX(HOUSE_BOUNDS.maxX), toY(-2));
+  ctx.moveTo(toX(0), toY(-2));
+  ctx.lineTo(toX(0), toY(HOUSE_BOUNDS.maxZ));
+  ctx.moveTo(toX(-2), toY(HOUSE_BOUNDS.minZ));
+  ctx.lineTo(toX(-2), toY(-2));
+  ctx.moveTo(toX(10), toY(HOUSE_BOUNDS.minZ));
+  ctx.lineTo(toX(10), toY(-2));
   ctx.stroke();
 
   // 4. REALISTIC VISITABLE 3D CITY ZOO PARK + 6 Glass Habitats + 16 Visitors + 2 Outside Spotlights!
@@ -386,8 +438,14 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     ctx.textAlign = 'center';
     const labels = [
       { text: '🏠 HOUSE & TOWN', x: 0, z: -20, col: '#fff5e0' },
-      { text: '🏥 PET ADOPTION', x: -88, z: 66, col: '#9ce6ff' },
+      { text: '🏥 PET ADOPTION', x: -100, z: 74, col: '#9ce6ff' },
+      { text: '🏢 ANIMAL POUND', x: -140, z: -85, col: '#ffd978' },
       { text: '🦁 CITY ZOO PARK', x: 25, z: 195, col: '#ffe878' },
+      { text: '🌴 PALM ISLAND', x: 310, z: -35, col: '#a8ffbf' },
+      { text: '🗼 LIGHTHOUSE ISLE', x: 365, z: 165, col: '#ffe8a8' },
+      { text: '🏴‍☠️ PIRATE ISLAND', x: 515, z: 55, col: '#ffd875' },
+      { text: '🌋 VOLCANO ATOLL', x: 540, z: 295, col: '#ffb38a' },
+      { text: '🧊 GLACIER ISLE', x: 395, z: -305, col: '#dff7ff' },
       { text: '🌲 BIG FOREST', x: -175, z: -120, col: '#eefbe8' },
       { text: '❄️ SNOW PLACES', x: 95, z: -165, col: '#eef8ff' },
       { text: '🏜️ GOLDEN DESERT', x: -125, z: 220, col: '#ffe9b8' },

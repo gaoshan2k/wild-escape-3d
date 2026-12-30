@@ -1161,12 +1161,428 @@ for (const extra of EXTRA_50_SPECS) {
   ANIMALS.push(extra);
 }
 
+// 50 MORE PLAYABLE REALISTIC 3D CHARACTERS (87 -> 137 TOTAL PLAYABLE 3D ANIMALS!)
+const EXTRA_50_WAVE2_SPECS = [
+  // === 10 CUTE RODENTS, HAMSTER KIN & SMALL LAND BURROWERS ===
+  {
+    id: 'dwarf_hamster', name: 'Roborovski Dwarf Hamster', tag: 'Tiny Turbo Hamster', icon: '🐹',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 12.8, jumpForce: 10.6, scale: 0.72,
+    attackName: 'Cheek-Pouch Seed Burst', attackDesc: 'Blasts sunflower seeds in a shockwave knocking guards back!', attackCooldown: 1.15,
+    specialName: 'Hamster Wheel Hyper-Roll', specialDesc: 'Blurs forward at tiny lightning speed across floors and tunnels!', specialCooldown: 3.6,
+    summary: 'Ultra-fluffy sandy-cream dwarf hamster with white eyebrows, tiny pink paws, and turbo pounce.', accent: '#f5cfa0',
+    model: { arch: 'quadruped', body: '#d9b48a', belly: '#fff7eb', accent: '#f5e6d3', iris: '#1f1814' },
+  },
+  {
+    id: 'guinea_pig', name: 'Tricolor Guinea Pig', tag: 'Cozy Burrower', icon: '🐹',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 11.2, jumpForce: 9.2, scale: 0.85,
+    attackName: 'Wheek Sonic Squeak', attackDesc: 'Releases an adorable high-pitched squeak wave that dazes pursuers!', attackCooldown: 1.25,
+    specialName: 'Popcorn Joy Hop', specialDesc: 'Bounces wildly in a joyful popcorn sprint bursting past obstacles!', specialCooldown: 4.0,
+    summary: 'Plump calico orange-white-and-chocolate guinea pig with floppy velvet ears.', accent: '#e38c44',
+    model: { arch: 'quadruped', body: '#cf7a38', belly: '#f7f2ea', accent: '#4a3022', mantle: true, iris: '#241812' },
+  },
+  {
+    id: 'chinchilla', name: 'Velvet Chinchilla', tag: 'Cloud Jumper', icon: '🐭',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.0, jumpForce: 12.4, scale: 0.84,
+    attackName: 'Dust-Bath Cloud', attackDesc: 'Kicks up a shimmering volcanic dust cloud that blinds nearby guards!', attackCooldown: 1.3,
+    specialName: 'Andean Spring Leap', specialDesc: 'Ricochets sky-high with plush silver-grey agility!', specialCooldown: 4.0,
+    summary: 'Soft blue-grey Andean chinchilla with oversized round velvet ears and plumed tail.', accent: '#b8c0cc',
+    model: { arch: 'quadruped', body: '#9fa8b5', belly: '#eef2f7', accent: '#6d7580', foxEars: true, bushyTail: true, iris: '#1c181a' },
+  },
+  {
+    id: 'ferret', name: 'Black-Footed Ferret', tag: 'Tunnel Noodle', icon: '🦡',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 10.4, scale: 0.9,
+    attackName: 'Weasel War-Dance', attackDesc: 'Darts in a zigzag whirlwind nipping and tripping pursuers!', attackCooldown: 1.15,
+    specialName: 'Slinky Tube Dash', specialDesc: 'Squeezes low and shoots through narrow spaces at blistering pace!', specialCooldown: 3.8,
+    summary: 'Long slender cream-and-sable ferret with black bandit mask and nimble dark paws.', accent: '#d9c29e',
+    model: { arch: 'quadruped', body: '#dfd0b4', belly: '#f5ede0', accent: '#2b241f', mask: true, iris: '#241b16' },
+  },
+  {
+    id: 'chipmunk', name: 'Eastern Chipmunk', tag: 'Striped Dasher', icon: '🐿️',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.4, jumpForce: 11.4, scale: 0.78,
+    attackName: 'Acorn Rapid-Fire', attackDesc: 'Pitches stored acorns out of stuffed cheeks to bonk guards!', attackCooldown: 1.1,
+    specialName: 'Zippy Stripe Sprint', specialDesc: 'Zips up logs and across meadows faster than the eye can follow!', specialCooldown: 3.5,
+    summary: 'Energetic russet-brown chipmunk with bold dark racing stripes and fluffy tail.', accent: '#c77a3c',
+    model: { arch: 'quadruped', body: '#b86e35', belly: '#f2e4ce', accent: '#3d2415', stripes: true, bushyTail: true, iris: '#261810' },
+  },
+  {
+    id: 'porcupine', name: 'Crested Porcupine', tag: 'Quill Fortress', icon: '🦔',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 11.0, jumpForce: 8.8, scale: 1.02,
+    attackName: 'Quill Rattle Nova', attackDesc: 'Fluffs out razor-sharp black-and-white quills stunning all nearby foes!', attackCooldown: 1.45,
+    specialName: 'Spiky Armor Charge', specialDesc: 'Brushes past pursuers protected by a bristling shield of quills!', specialCooldown: 4.8,
+    summary: 'Stout bristled porcupine with dramatic black-and-white quills and shuffling gait.', accent: '#e0dcd5',
+    model: { arch: 'quadruped', body: '#36322f', belly: '#59524c', accent: '#f0ece4', shaggy: true, stripes: true, iris: '#2b1e16' },
+  },
+  {
+    id: 'platypus', name: 'Duck-Billed Platypus', tag: 'Amphibious Diver', icon: '🦆',
+    canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 11.8, jumpForce: 8.6, scale: 0.92,
+    attackName: 'Electro-Bill Sweep', attackDesc: 'Slaps its broad duck-bill sideways with a sparkling hydro splash!', attackCooldown: 1.3,
+    specialName: 'Bill Sonar Glide', specialDesc: 'Senses hidden prey and glides silently beneath river and sea waves!', specialCooldown: 4.2,
+    summary: 'Unique chocolate-brown semi-aquatic mammal with sleek duck bill and paddle tail.', accent: '#7a583f',
+    model: { arch: 'amphibian', body: '#5c412f', belly: '#8a6b52', accent: '#363b42', iris: '#291c12' },
+  },
+  {
+    id: 'beaver', name: 'North American Beaver', tag: 'River Builder', icon: '🦫',
+    canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 11.4, jumpForce: 8.8, scale: 1.04,
+    attackName: 'Paddle-Tail Slap', attackDesc: 'Slams its flat leathery tail with a booming shockwave!', attackCooldown: 1.35,
+    specialName: 'Timber Dam Surge', specialDesc: 'Plows through water and timber with unstoppable chomping momentum!', specialCooldown: 4.5,
+    summary: 'Sturdy chestnut-brown river beaver with buck teeth and wide flat paddle tail.', accent: '#8c5a32',
+    model: { arch: 'quadruped', body: '#6e4526', belly: '#9c6e49', accent: '#2e241d', heavy: true, iris: '#261910' },
+  },
+  {
+    id: 'marmot', name: 'Alpine Marmot', tag: 'Mountain Whistler', icon: '🐿️',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 11.6, jumpForce: 9.6, scale: 0.96,
+    attackName: 'Alpine Whistle Blast', attackDesc: 'Lets out an echoing mountain shriek that startles guards!', attackCooldown: 1.3,
+    specialName: 'Boulder Burrow Dash', specialDesc: 'Scampers swiftly across snow ridges and rocky outcrops!', specialCooldown: 4.2,
+    summary: 'Stocky tawny-brown mountain marmot with round ears and thick winter coat.', accent: '#a8845c',
+    model: { arch: 'quadruped', body: '#947452', belly: '#d6c1a3', accent: '#4f3b28', bushyTail: true, iris: '#291d14' },
+  },
+  {
+    id: 'quokka', name: 'Smiling Quokka', tag: 'Happy Hopper', icon: '🦘',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.0, jumpForce: 11.8, scale: 0.88,
+    attackName: 'Cheerful Bounce Kick', attackDesc: 'Hops forward with a playful double-kick that knocks foes back!', attackCooldown: 1.2,
+    specialName: 'Island Hop Streak', specialDesc: 'Springs joyfully across beaches and islands in big bouncy bounds!', specialCooldown: 3.9,
+    summary: 'Always-smiling warm brown Australian marsupial with round ears and springy legs.', accent: '#b88b62',
+    model: { arch: 'quadruped', body: '#9c7450', belly: '#dbc3a6', accent: '#5c432c', iris: '#1f1610' },
+  },
+
+  // === 12 BIG MAMMALS & WILD PREDATORS ===
+  {
+    id: 'wolverine', name: 'Fierce Wolverine', tag: 'Snow Brawler', icon: '🦡',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.8, jumpForce: 10.2, scale: 1.08,
+    attackName: 'Frost Claw Frenzy', attackDesc: 'Unleashes a fearless double-claw swipe that sends guards tumbling!', attackCooldown: 1.2,
+    specialName: 'Tundra Berserk Sprint', specialDesc: 'Charges through deep snow and barriers with unstoppable grit!', specialCooldown: 4.4,
+    summary: 'Muscular dark-chocolate snow predator with golden flank stripe and thick claws.', accent: '#a87c44',
+    model: { arch: 'quadruped', body: '#36261d', belly: '#594030', accent: '#c99c58', shaggy: true, mantle: true, iris: '#4a2b14' },
+  },
+  {
+    id: 'tasmanian_devil', name: 'Tasmanian Devil', tag: 'Whirlwind Chomper', icon: '🐾',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.4, jumpForce: 10.0, scale: 0.96,
+    attackName: 'Tornado Spin Bite', attackDesc: 'Spins in a furious black-furred whirlwind dazing nearby hunters!', attackCooldown: 1.25,
+    specialName: 'Screeching Rampage', specialDesc: 'Screeches loudly and bolts forward with fierce marsupial speed!', specialCooldown: 4.2,
+    summary: 'Stocky jet-black Tasmanian marsupial with white chest blaze and mighty jaws.', accent: '#3d3938',
+    model: { arch: 'quadruped', body: '#1f1d1d', belly: '#e8e4de', accent: '#8f4444', wideSnout: true, iris: '#451c16' },
+  },
+  {
+    id: 'fennec_fox', name: 'Fennec Fox', tag: 'Giant-Ear Sprinter', icon: '🦊',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.0, jumpForce: 11.6, scale: 0.82,
+    attackName: 'Sand-Kick Flip', attackDesc: 'Flips golden desert sand into guards\' eyes with nimble paws!', attackCooldown: 1.15,
+    specialName: 'Dune Mirage Dash', specialDesc: 'Glides almost weightlessly over dunes with oversized radar ears!', specialCooldown: 3.6,
+    summary: 'Tiny cream-colored desert fox with huge triangular ears and fluffy cream tail.', accent: '#f2d9b1',
+    model: { arch: 'quadruped', body: '#ebd3ac', belly: '#fff7e8', accent: '#c79b6b', foxEars: true, bushyTail: true, iris: '#2e1d12' },
+  },
+  {
+    id: 'silver_fox', name: 'Silver Fox', tag: 'Moonlit Stalker', icon: '🦊',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.4, jumpForce: 11.8, scale: 1.0,
+    attackName: 'Silver Fang Snap', attackDesc: 'Lunges with frost-tipped speed to stun pursuing humans!', attackCooldown: 1.18,
+    specialName: 'Shadow Frost Cloak', specialDesc: 'Slips past spotlights and guards in shimmering midnight stealth!', specialCooldown: 4.2,
+    summary: 'Rare jet-black and silver-frosted fox with snowy tail tip and piercing amber eyes.', accent: '#c4cdd9',
+    model: { arch: 'quadruped', body: '#2a2e36', belly: '#b8c2cf', accent: '#eef3f8', foxEars: true, bushyTail: true, iris: '#f2b830' },
+  },
+  {
+    id: 'caracal', name: 'Desert Caracal', tag: 'Sky-Leap Lynx', icon: '🐱',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.8, jumpForce: 14.2, scale: 1.06,
+    attackName: 'Tuft-Ear Aerial Swipe', attackDesc: 'Leaps high and slashes downward with razor desert claws!', attackCooldown: 1.15,
+    specialName: '10-Foot Vertical Vault', specialDesc: 'Springs straight over zoo fences and walls in a single athletic leap!', specialCooldown: 4.0,
+    summary: 'Sleek cinnamon-red desert wildcat with dramatic black-tufted ears and explosive jump.', accent: '#cf8253',
+    model: { arch: 'quadruped', body: '#c4794b', belly: '#f0dbc4', accent: '#1f1c1a', catEars: true, longTail: true, iris: '#e8b838' },
+  },
+  {
+    id: 'ocelot', name: 'Jungle Ocelot', tag: 'Rosette Prowler', icon: '🐆',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.6, jumpForce: 12.6, scale: 1.02,
+    attackName: 'Rainforest Claw Slash', attackDesc: 'Strikes swiftly from the foliage with spotted jungle grace!', attackCooldown: 1.15,
+    specialName: 'Canopy Prowl Stealth', specialDesc: 'Glides silently through trees and bushes invisible to patrols!', specialCooldown: 4.2,
+    summary: 'Slender golden rainforest wildcat patterned in dark chain rosettes.', accent: '#e0a958',
+    model: { arch: 'quadruped', body: '#d99e4c', belly: '#f5e4c8', accent: '#362417', catEars: true, spots: true, longTail: true, iris: '#c99322' },
+  },
+  {
+    id: 'panther', name: 'Black Panther', tag: 'Midnight Apex', icon: '🐆',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 16.4, jumpForce: 13.4, scale: 1.24,
+    attackName: 'Obsidian Mauling Swipe', attackDesc: 'Cleaves through obstacles and knocks guards flying in the dark!', attackCooldown: 1.2,
+    specialName: 'Shadow Stalk Surge', specialDesc: 'Turns nearly invisible at night while sprinting at apex feline speed!', specialCooldown: 4.4,
+    summary: 'Sleek glossy-black melanistic big cat with glowing emerald eyes and muscular build.', accent: '#485263',
+    model: { arch: 'quadruped', body: '#191b20', belly: '#252930', accent: '#101216', catEars: true, longTail: true, iris: '#45e87a' },
+  },
+  {
+    id: 'leopard', name: 'African Leopard', tag: 'Tree-Climbing Cat', icon: '🐆',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 16.2, jumpForce: 13.2, scale: 1.22,
+    attackName: 'Savanna Ambush Bite', attackDesc: 'Pounces with classic leopard precision to stun enemies!', attackCooldown: 1.2,
+    specialName: 'Acacia Sprint Burst', specialDesc: 'Surges forward at blistering savanna speed with high vaulting power!', specialCooldown: 4.2,
+    summary: 'Powerful golden big cat covered in crisp dark rosettes with long balancing tail.', accent: '#e8b654',
+    model: { arch: 'quadruped', body: '#dea945', belly: '#f5e6c8', accent: '#2b1e14', catEars: true, spots: true, longTail: true, iris: '#7ad45a' },
+  },
+  {
+    id: 'coyote', name: 'Prairie Coyote', tag: 'Canyon Trickster', icon: '🐺',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.6, jumpForce: 11.4, scale: 1.06,
+    attackName: 'Yip-Howl Bite', attackDesc: 'Snaps swiftly while letting out an echoing canyon yip!', attackCooldown: 1.2,
+    specialName: 'Roadrunner Chase Dash', specialDesc: 'Hits high-speed canyon stride across desert and city streets!', specialCooldown: 3.9,
+    summary: 'Lean sandy-grey wild canine with pointed ears, slender muzzle, and black-tipped tail.', accent: '#c4ab89',
+    model: { arch: 'quadruped', body: '#b39a79', belly: '#ede3d1', accent: '#4f4236', foxEars: true, bushyTail: true, iris: '#e0a928' },
+  },
+  {
+    id: 'dingo', name: 'Outback Dingo', tag: 'Golden Wild Dog', icon: '🐕',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.4, jumpForce: 11.4, scale: 1.08,
+    attackName: 'Outback Pack Snap', attackDesc: 'Delivers a sharp lunging snap that sends pursuers stumbling!', attackCooldown: 1.2,
+    specialName: 'Red-Sand Sprint', specialDesc: 'Streaks across red desert sand with tireless outback stamina!', specialCooldown: 4.0,
+    summary: 'Athletic golden-ginger Australian wild dog with upright ears and white socks.', accent: '#e09e48',
+    model: { arch: 'quadruped', body: '#d4903b', belly: '#f5e5cc', accent: '#f7f2e8', foxEars: true, bushyTail: true, iris: '#6b421a' },
+  },
+  {
+    id: 'kodiak_grizzly', name: 'Kodiak Grizzly', tag: 'Titan Bruin', icon: '🐻',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.0, jumpForce: 9.8, scale: 1.48,
+    attackName: 'Seismic Grizzly Maul', attackDesc: 'Smashes the ground with titanic claws sending shockwaves outward!', attackCooldown: 1.5,
+    specialName: 'Mountain Roar Charge', specialDesc: 'Thunders forward scattering guards and smashing barricades!', specialCooldown: 5.0,
+    summary: 'Enormous shaggy silver-tipped Kodiak brown bear with mighty shoulder hump.', accent: '#7d5638',
+    model: { arch: 'quadruped', body: '#5c3c24', belly: '#825b3d', accent: '#a8896c', heavy: true, shaggy: true, wideSnout: true, iris: '#382210' },
+  },
+  {
+    id: 'sun_bear', name: 'Malayan Sun Bear', tag: 'Honey Climber', icon: '🐻',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.2, jumpForce: 10.6, scale: 1.12,
+    attackName: 'Golden Crescent Swipe', attackDesc: 'Swipes long curved jungle claws with a fierce bear bark!', attackCooldown: 1.25,
+    specialName: 'Honey-Tree Scramble', specialDesc: 'Dashes nimbly through rainforest clearings fueled by wild honey!', specialCooldown: 4.2,
+    summary: 'Compact sleek-black jungle bear featuring a bright golden U-shaped chest sun.', accent: '#f0b838',
+    model: { arch: 'quadruped', body: '#1f1d1c', belly: '#f0b838', accent: '#d99a26', heavy: true, iris: '#452b14' },
+  },
+
+  // === 10 HOOFED, PRIMATES & EXOTIC LAND ===
+  {
+    id: 'chimpanzee', name: 'Chimpanzee', tag: 'Clever Primate', icon: '🐒',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.0, jumpForce: 12.6, scale: 1.08,
+    attackName: 'Double-Fist Slap', attackDesc: 'Hurls a powerful primate slam that stuns any guard nearby!', attackCooldown: 1.2,
+    specialName: 'Jungle Parkour Bound', specialDesc: 'Vaults and swings forward with astonishing ape agility!', specialCooldown: 3.9,
+    summary: 'Expressive dark-furred chimpanzee with clever eyes, big ears, and strong arms.', accent: '#54463c',
+    model: { arch: 'primate', body: '#292421', belly: '#c49d7d', accent: '#1c1816', iris: '#472c18' },
+  },
+  {
+    id: 'orangutan', name: 'Bornean Orangutan', tag: 'Red Canopy Sage', icon: '🦧',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 12.6, jumpForce: 12.2, scale: 1.22,
+    attackName: 'Long-Arm Sweep', attackDesc: 'Sweeps its huge shaggy orange arms to knock foes wide!', attackCooldown: 1.35,
+    specialName: 'Canopy Swing Leap', specialDesc: 'Launches smoothly forward with immense treetop reach!', specialCooldown: 4.3,
+    summary: 'Majestic reddish-orange great ape with broad cheeks and long flowing coat.', accent: '#d96926',
+    model: { arch: 'primate', body: '#bf561d', belly: '#8f3e14', accent: '#523626', iris: '#3d2210' },
+  },
+  {
+    id: 'lemur', name: 'Ring-Tailed Lemur', tag: 'Striped Acrobat', icon: '🐒',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.6, jumpForce: 13.0, scale: 0.92,
+    attackName: 'Ring-Tail Whip', attackDesc: 'Snaps its long black-and-white ringed tail to dazzle pursuers!', attackCooldown: 1.15,
+    specialName: 'Madagascar Dance Leap', specialDesc: 'Bounds gracefully sideways and skyward in acrobatic springs!', specialCooldown: 3.8,
+    summary: 'Agile silver-grey Madagascar lemur with iconic black-and-white striped tail.', accent: '#d9dfe6',
+    model: { arch: 'quadruped', body: '#9ea6b0', belly: '#f2f5f7', accent: '#1f2226', mask: true, stripes: true, longTail: true, iris: '#e8a224' },
+  },
+  {
+    id: 'baboon', name: 'Savanna Baboon', tag: 'Troop Leader', icon: '🐒',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.2, jumpForce: 12.0, scale: 1.1,
+    attackName: 'Troop Bark Charge', attackDesc: 'Barks ferociously and lunges to scatter pursuers!', attackCooldown: 1.25,
+    specialName: 'Kopje Rock Scramble', specialDesc: 'Darts across savanna rocks and fences at primate sprint speed!', specialCooldown: 4.0,
+    summary: 'Bold olive-tan savanna monkey with silver mane and strong troop presence.', accent: '#a8966e',
+    model: { arch: 'primate', body: '#8f7d58', belly: '#c4b594', accent: '#4f3a2e', iris: '#4a2e16' },
+  },
+  {
+    id: 'llama', name: 'Andean Llama', tag: 'Mountain Spitter', icon: '🦙',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.6, jumpForce: 11.0, scale: 1.28,
+    attackName: 'Supersonic Llama Spit', attackDesc: 'Fires a hilarious accuracy-guided splash that stuns guards!', attackCooldown: 1.25,
+    specialName: 'Highland Trot Boost', specialDesc: 'Strides proudly up steep hills with woolly momentum!', specialCooldown: 4.2,
+    summary: 'Tall woolly cream-and-chestnut Andean llama with banana-shaped ears and proud neck.', accent: '#ebd7bc',
+    model: { arch: 'quadruped', body: '#e0cbb0', belly: '#f7efe3', accent: '#8c5f3c', tallLegs: true, shaggy: true, foxEars: true, iris: '#2e2016' },
+  },
+  {
+    id: 'alpaca', name: 'Fluffy Alpaca', tag: 'Cloud Fleece', icon: '🦙',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.2, jumpForce: 11.2, scale: 1.18,
+    attackName: 'Fleece Puff Boop', attackDesc: 'Bumps forward in a puffy cloud of soft wool that bounces foes back!', attackCooldown: 1.2,
+    specialName: 'Fluffy Pronk Hop', specialDesc: 'Pronks high on all four hooves in an adorable high-speed bound!', specialCooldown: 4.0,
+    summary: 'Extra-fluffy snow-white alpaca with plush cloud fleece and gentle dark eyes.', accent: '#f7f4ee',
+    model: { arch: 'quadruped', body: '#f2ede4', belly: '#ffffff', accent: '#d9ccb8', tallLegs: true, shaggy: true, iris: '#241b16' },
+  },
+  {
+    id: 'reindeer', name: 'Arctic Reindeer', tag: 'Antler Sprinter', icon: '🦌',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 15.8, jumpForce: 12.6, scale: 1.32,
+    attackName: 'Winter Antler Sweep', attackDesc: 'Sweeps sweeping snowy antlers to toss pursuers aside!', attackCooldown: 1.3,
+    specialName: 'North-Wind Gallop', specialDesc: 'Gallops swiftly across snowfields with frost sparkles trailing behind!', specialCooldown: 4.2,
+    summary: 'Noble caribou with creamy winter neck ruff and wide branching antlers.', accent: '#d6c7b4',
+    model: { arch: 'quadruped', body: '#7d6854', belly: '#ede6dc', accent: '#b8a288', tallLegs: true, antlers: true, iris: '#2b1d12' },
+  },
+  {
+    id: 'antelope', name: 'Pronghorn Antelope', tag: 'Prairie Rocket', icon: '🦌',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 17.6, jumpForce: 13.0, scale: 1.2,
+    attackName: 'Horn-Dash Gore', attackDesc: 'Darts forward at blistering speed delivering a crisp horn jolt!', attackCooldown: 1.2,
+    specialName: '60mph Prairie Jet', specialDesc: 'Blazes across open plains as the second-fastest land mammal alive!', specialCooldown: 4.0,
+    summary: 'Sleek tan-and-white pronghorn with forked black horns and explosive speed.', accent: '#e0a96b',
+    model: { arch: 'quadruped', body: '#cc9356', belly: '#f7f4ee', accent: '#26221e', tallLegs: true, horns: true, iris: '#2b1e14' },
+  },
+  {
+    id: 'warthog', name: 'Savanna Warthog', tag: 'Tusk Charger', icon: '🐗',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 14.4, jumpForce: 9.8, scale: 1.14,
+    attackName: 'Curved-Tusk Ram', attackDesc: 'Charges head-down with curved tusks launching guards backward!', attackCooldown: 1.3,
+    specialName: 'Tail-Up Turbo Stampede', specialDesc: 'Raises its tufted tail straight up and rockets across the savanna!', specialCooldown: 4.2,
+    summary: 'Tough dusty-grey wild boar with curved ivory tusks and bristling ridge mane.', accent: '#8f7d6e',
+    model: { arch: 'quadruped', body: '#756659', belly: '#9e8e80', accent: '#f2ead8', heavy: true, horns: true, wideSnout: true, iris: '#3d2816' },
+  },
+  {
+    id: 'tapir', name: 'Malayan Tapir', tag: 'Saddle-Back Stroller', icon: '🐘',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 12.6, jumpForce: 9.2, scale: 1.26,
+    attackName: 'Trunk-Snout Boop', attackDesc: 'Swings its flexible snout and stout body into nearby foes!', attackCooldown: 1.3,
+    specialName: 'Jungle Brush Plow', specialDesc: 'Crashes straight through thick undergrowth at steady pace!', specialCooldown: 4.4,
+    summary: 'Distinctive black-and-white saddle-patterned forest mammal with prehensile snout.', accent: '#ecebe6',
+    model: { arch: 'quadruped', body: '#1f2124', belly: '#f0efe9', accent: '#f0efe9', heavy: true, mantle: true, wideSnout: true, iris: '#2e2218' },
+  },
+
+  // === 9 FLYING BIRDS & WINGED ===
+  {
+    id: 'blue_jay', name: 'Blue Jay', tag: 'Crested Flier', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.0, jumpForce: 11.4, scale: 0.85,
+    attackName: 'Crest Dive-Peck', attackDesc: 'Swoops down with a bold blue-feathered peck!', attackCooldown: 1.1,
+    specialName: 'Mimic Hawk Cry', specialDesc: 'Imitates a red-tailed hawk call to startle guards while soaring away!', specialCooldown: 3.8,
+    summary: 'Brilliant cobalt-blue backyard songbird with bold crest and crisp white chest.', accent: '#368ce6',
+    model: { arch: 'bird', body: '#2474cc', wing: '#1c56a3', accent: '#f2f6fa', crest: true, iris: '#1a1a1a' },
+  },
+  {
+    id: 'cardinal', name: 'Northern Cardinal', tag: 'Crimson Songbird', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.8, jumpForce: 11.2, scale: 0.84,
+    attackName: 'Scarlet Wing Flutter', attackDesc: 'Flashes crimson feathers in a dazzling stun burst!', attackCooldown: 1.1,
+    specialName: 'Ruby Sky Streak', specialDesc: 'Shoots upward through the trees like a bright red comet!', specialCooldown: 3.8,
+    summary: 'Vivid scarlet-red crested songbird with jet-black face mask and orange beak.', accent: '#e62e2e',
+    model: { arch: 'bird', body: '#d92323', wing: '#a81818', accent: '#ff8a24', crest: true, iris: '#1a1515' },
+  },
+  {
+    id: 'puffin', name: 'Atlantic Puffin', tag: 'Fly & Dive Seabird', icon: '🐧',
+    canFly: true, canDiveUnderwater: true, canBurrow: false, speed: 13.8, jumpForce: 10.6, scale: 0.92,
+    attackName: 'Rainbow-Beak Peck', attackDesc: 'Strikes with its bright striped triangular seabird beak!', attackCooldown: 1.15,
+    specialName: 'Sea-to-Sky Torpedo', specialDesc: 'Flies cleanly out of ocean waves straight into the clouds!', specialCooldown: 4.0,
+    summary: 'Tuxedo seabird with vibrant orange-and-yellow parrot beak that both flies and dives.', accent: '#ff7b24',
+    model: { arch: 'bird', body: '#1c2026', wing: '#f5f7fa', accent: '#ff6f1a', iris: '#2e2218' },
+  },
+  {
+    id: 'woodpecker', name: 'Pileated Woodpecker', tag: 'Timber Drummer', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.6, jumpForce: 11.2, scale: 0.9,
+    attackName: 'Jackhammer Rapid-Peck', attackDesc: 'Drums furiously at 20 pecks per second smashing gates and stunning foes!', attackCooldown: 1.05,
+    specialName: 'Undulating Swoop', specialDesc: 'Surges through the forest canopy in thrilling roller-coaster arcs!', specialCooldown: 3.9,
+    summary: 'Striking black-and-white forest woodpecker with flaming red head crest.', accent: '#e62e26',
+    model: { arch: 'bird', body: '#1f2226', wing: '#f2f5f7', accent: '#e6261f', crest: true, iris: '#f2d230' },
+  },
+  {
+    id: 'robin', name: 'American Robin', tag: 'Backyard Flier', icon: '🐦',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.6, jumpForce: 11.2, scale: 0.84,
+    attackName: 'Early-Bird Dive', attackDesc: 'Drops smoothly from above with a quick nip!', attackCooldown: 1.1,
+    specialName: 'Spring Breeze Glide', specialDesc: 'Rides warm neighborhood breezes effortlessly over rooftops!', specialCooldown: 3.7,
+    summary: 'Cheerful slate-backed songbird with warm brick-red breast and yellow bill.', accent: '#d95b36',
+    model: { arch: 'bird', body: '#d95b36', wing: '#4a525c', accent: '#f2c12e', iris: '#1a1816' },
+  },
+  {
+    id: 'seagull', name: 'Coastal Seagull', tag: 'Island Soarer', icon: '🕊️',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.2, jumpForce: 11.6, scale: 0.96,
+    attackName: 'Beach-Fry Snatch', attackDesc: 'Dives loudly with a cheeky coastal squawk that distracts guards!', attackCooldown: 1.15,
+    specialName: 'Ocean Thermal Soar', specialDesc: 'Glides effortlessly from beach to distant Ocean Islands!', specialCooldown: 3.8,
+    summary: 'Crisp white-and-silver coastal gull with black wingtips and golden bill.', accent: '#eef3f7',
+    model: { arch: 'bird', body: '#f2f5f7', wing: '#9eaab5', accent: '#f0b829', iris: '#e8c438' },
+  },
+  {
+    id: 'macaw', name: 'Hyacinth Macaw', tag: 'Sapphire Parrot', icon: '🦜',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 15.4, jumpForce: 11.8, scale: 1.04,
+    attackName: 'Sapphire Tail-Crack', attackDesc: 'Sweeps brilliant cobalt wings and curved beak with a booming squawk!', attackCooldown: 1.2,
+    specialName: 'Rainforest Jet Glider', specialDesc: 'Streaks across island skies in a trail of sapphire feathers!', specialCooldown: 4.0,
+    summary: 'World\'s largest flying parrot — pure cobalt blue with bright yellow eye rings.', accent: '#2463eb',
+    model: { arch: 'bird', body: '#1c54d9', wing: '#163fa8', accent: '#ffd62b', crest: true, iris: '#ffd62b' },
+  },
+  {
+    id: 'cockatoo', name: 'Sulphur Cockatoo', tag: 'Crest Dancer', icon: '🦜',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 14.8, jumpForce: 11.6, scale: 0.98,
+    attackName: 'Rockstar Screech', attackDesc: 'Flares its bright yellow crown and unleashes a deafening stun squawk!', attackCooldown: 1.2,
+    specialName: 'Snow-Wing Spiral', specialDesc: 'Soars upward in dazzling white-and-gold aerial loops!', specialCooldown: 4.0,
+    summary: 'Snow-white Australian parrot topped with an expressive sulphur-yellow crest.', accent: '#ffe142',
+    model: { arch: 'bird', body: '#f7f7f2', wing: '#edece4', accent: '#ffe030', crest: true, iris: '#241a16' },
+  },
+  {
+    id: 'condor', name: 'Andean Condor', tag: 'Colossal Sky King', icon: '🦅',
+    canFly: true, canDiveUnderwater: false, canBurrow: false, speed: 16.4, jumpForce: 12.6, scale: 1.38,
+    attackName: 'Cyclone Wing-Gust', attackDesc: 'Beats massive 10-foot wings blasting enemies backward!', attackCooldown: 1.35,
+    specialName: 'Stratosphere Glide', specialDesc: 'Rides towering mountain updrafts across entire biomes without tiring!', specialCooldown: 4.4,
+    summary: 'Colossal jet-black Andean raptor with snowy collar ruff and huge wingspan.', accent: '#424752',
+    model: { arch: 'bird', body: '#1c1f24', wing: '#2e333b', accent: '#f2f5f7', iris: '#b84226' },
+  },
+
+  // === 9 OCEAN, AMPHIBIOUS & REPTILES ===
+  {
+    id: 'walrus', name: 'Arctic Walrus', tag: 'Tusked Swimmer', icon: '🦭',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 11.2, jumpForce: 8.4, scale: 1.42,
+    attackName: 'Ivory Tusk Slam', attackDesc: 'Crashes down with twin ivory tusks sending icy waves outward!', attackCooldown: 1.45,
+    specialName: 'Glacier Belly-Slide', specialDesc: 'Plunges off icebergs and rockets through Arctic waters!', specialCooldown: 4.5,
+    summary: 'Massive whiskered Arctic pinniped with long ivory tusks and thick blubber.', accent: '#a87d63',
+    model: { arch: 'quadruped', body: '#8f6952', belly: '#b58d74', accent: '#f5efe1', heavy: true, horns: true, wideSnout: true, iris: '#261a14' },
+  },
+  {
+    id: 'sea_lion', name: 'California Sea Lion', tag: 'Acrobatic Swimmer', icon: '🦭',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 13.8, jumpForce: 10.6, scale: 1.16,
+    attackName: 'Bark & Flipper Slap', attackDesc: 'Barks playfully and whips its strong flippers in a splashy knockback!', attackCooldown: 1.2,
+    specialName: 'Surf Wave Barrel-Roll', specialDesc: 'Cuts through island surf and coastal reefs at dazzling speed!', specialCooldown: 4.0,
+    summary: 'Sleek chocolate-brown coastal sea lion equally swift in waves and on sandy beaches.', accent: '#8c6244',
+    model: { arch: 'amphibian', body: '#6e4c35', belly: '#9c7456', accent: '#3d281c', iris: '#1f1610' },
+  },
+  {
+    id: 'megalodon', name: 'Megalodon Shark', tag: 'Prehistoric Ocean Titan', icon: '🦈',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 16.4, jumpForce: 11.0, scale: 1.65,
+    attackName: 'Titanic Abyssal Chomp', attackDesc: 'Snaps colossal prehistoric jaws sending a huge underwater shockwave!', attackCooldown: 1.45,
+    specialName: 'Deep-Sea Torpedo Rush', specialDesc: 'Surges through the ocean depths with unstoppable apex power!', specialCooldown: 4.6,
+    summary: 'Colossal ancient slate-grey apex shark towering over every reef and trench.', accent: '#5a7387',
+    model: { arch: 'fish', body: '#4c6070', belly: '#dde6ed', accent: '#2e3c47', dorsalFin: true, iris: '#1a2026' },
+  },
+  {
+    id: 'whale_shark', name: 'Whale Shark', tag: 'Starry Gentle Giant', icon: '🦈',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 13.6, jumpForce: 9.2, scale: 1.68,
+    attackName: 'Vortex Filter Wave', attackDesc: 'Creates a sweeping hydro swirl that pushes pursuers away!', attackCooldown: 1.4,
+    specialName: 'Starlight Reef Cruise', specialDesc: 'Glides serenely across the sea covered in glowing constellation spots!', specialCooldown: 4.5,
+    summary: 'World\'s largest fish — calm blue-grey gentle giant speckled with pale white stars.', accent: '#62a4cc',
+    model: { arch: 'fish', body: '#3a6685', belly: '#e8f1f5', accent: '#d9f0ff', dorsalFin: true, spots: true, iris: '#1c2b36' },
+  },
+  {
+    id: 'seahorse', name: 'Giant Seahorse', tag: 'Coral Drifter', icon: '🐠',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 12.6, jumpForce: 9.4, scale: 0.96,
+    attackName: 'Coral Bubble Jet', attackDesc: 'Shoots shimmering golden coral bubbles straight ahead!', attackCooldown: 1.15,
+    specialName: 'Golden Kelp Camo', specialDesc: 'Shimmers seamlessly among coral reefs and kelp forests!', specialCooldown: 3.9,
+    summary: 'Enchanting golden-amber marine seahorse with crown crest and curled tail.', accent: '#f5b836',
+    model: { arch: 'fish', body: '#ebaa28', belly: '#ffe085', accent: '#c96f16', dorsalFin: true, iris: '#2e1d0a' },
+  },
+  {
+    id: 'blue_lobster', name: 'Blue Reef Lobster', tag: 'Armored Pincer', icon: '🦞',
+    canFly: false, canDiveUnderwater: true, canBurrow: false, speed: 12.2, jumpForce: 8.8, scale: 1.05,
+    attackName: 'Cobalt Crusher Snap', attackDesc: 'Clamps massive electric-blue claws together with a booming snap!', attackCooldown: 1.25,
+    specialName: 'Tail-Flip Jet Escape', specialDesc: 'Snaps its armored tail to rocket swiftly across the ocean floor!', specialCooldown: 4.0,
+    summary: 'Rare sapphire-blue ocean lobster armed with heavy twin crusher claws.', accent: '#2480eb',
+    model: { arch: 'crustacean', body: '#1c63c9', belly: '#69a8ff', accent: '#0e3b82', iris: '#121821' },
+  },
+  {
+    id: 'iguana', name: 'Green Iguana', tag: 'Island Climber', icon: '🦎',
+    canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 13.6, jumpForce: 11.0, scale: 1.08,
+    attackName: 'Spiny Tail Whip', attackDesc: 'Cracks its long banded emerald tail to send enemies reeling!', attackCooldown: 1.2,
+    specialName: 'Tropical Sun Dash', specialDesc: 'Scampers swiftly across island palms and plunges into coastal coves!', specialCooldown: 4.0,
+    summary: 'Vibrant emerald island iguana with spiky dorsal ridge and banded swimming tail.', accent: '#36c959',
+    model: { arch: 'lizard', body: '#2db34d', belly: '#8be89a', accent: '#1e6e33', crest: true, iris: '#e8b824' },
+  },
+  {
+    id: 'gecko', name: 'Leopard Gecko', tag: 'Spotted Dasher', icon: '🦎',
+    canFly: false, canDiveUnderwater: false, canBurrow: true, speed: 13.8, jumpForce: 11.2, scale: 0.86,
+    attackName: 'Gecko Tail Flick', attackDesc: 'Distracts guards with a dazzling spotted tail shake!', attackCooldown: 1.15,
+    specialName: 'Desert Wall-Zip', specialDesc: 'Darts smoothly over rocks and sand with cheerful gecko speed!', specialCooldown: 3.8,
+    summary: 'Bright yellow-and-black spotted desert gecko with plump tail and smiling face.', accent: '#ffd43b',
+    model: { arch: 'lizard', body: '#f5c72e', belly: '#fff6d6', accent: '#2b241c', spots: true, iris: '#5c4214' },
+  },
+  {
+    id: 'king_cobra', name: 'King Cobra', tag: 'Hooded Serpent', icon: '🐍',
+    canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 14.4, jumpForce: 10.6, scale: 1.22,
+    attackName: 'Hooded Venom Strike', attackDesc: 'Flares its regal hood and strikes forward with lightning speed!', attackCooldown: 1.2,
+    specialName: 'Royal Hiss Intimidate', specialDesc: 'Rises tall and hisses loudly, sending nearby humans stepping back!', specialCooldown: 4.3,
+    summary: 'Regal olive-gold venomous serpent with wide flared hood and agile slither.', accent: '#9ea842',
+    model: { arch: 'eel', body: '#737d32', belly: '#ded699', accent: '#2e3318', iris: '#f2b824' },
+  },
+];
+
+for (const extra2 of EXTRA_50_WAVE2_SPECS) {
+  ANIMALS.push(extra2);
+}
+
 // REALISTIC BIOLOGICAL RULES:
 // 1. ONLY the Cosmic Syrian Hamster can Freeze Time (T)!
-// 2. Semi-aquatic / amphibious animals (Otter, Seal, Penguin, Sea Turtle, Alligator, Snakes, Polar Bear, Hippo, Capybara + Hamster & Dragon)
-//    can BOTH swim underwater AND safely walk/waddle/slither on land!
-// 3. Strictly aquatic ocean/water animals (Whales, Dolphins, Sharks, Rays, Octopus, Squid, Fish, Eel, Axolotl, King Crab)
-//    spawn directly in the Ocean and die if stranded on dry land!
+// 2. Semi-aquatic / amphibious animals can BOTH swim underwater AND safely walk/waddle/slither on land!
+// 3. Strictly aquatic ocean/water animals spawn directly in the Ocean and die if stranded on dry land!
+// 4. Everything can POUNCE EXCEPT water creatures — AND Hamsters & Otters CAN pounce!
 const SEMI_AQUATIC_EXTRA_SWIMMERS = new Set(['polar_bear', 'hippo', 'capybara']);
 const LAND_SAFE_AQUATIC_IDS = new Set([
   'otter',
@@ -1181,8 +1597,15 @@ const LAND_SAFE_AQUATIC_IDS = new Set([
   'polar_bear',
   'hippo',
   'capybara',
+  'platypus',
+  'beaver',
+  'puffin',
+  'walrus',
+  'sea_lion',
+  'iguana',
+  'king_cobra',
 ]);
-const OCEAN_SPAWN_AMPHIBIOUS_IDS = new Set(['seal', 'penguin', 'turtle']);
+const OCEAN_SPAWN_AMPHIBIOUS_IDS = new Set(['seal', 'penguin', 'turtle', 'walrus', 'sea_lion']);
 
 for (const a of ANIMALS) {
   if (SEMI_AQUATIC_EXTRA_SWIMMERS.has(a.id)) {
@@ -1191,6 +1614,8 @@ for (const a of ANIMALS) {
   a.canFreezeTime = a.id === 'hamster';
   a.diesOnLand = !!(a.canDiveUnderwater && !LAND_SAFE_AQUATIC_IDS.has(a.id));
   a.spawnsInOcean = a.diesOnLand || OCEAN_SPAWN_AMPHIBIOUS_IDS.has(a.id);
+  // Everything can pounce EXCEPT water creatures — except Hamsters & Otters CAN pounce!
+  a.canPounce = !a.canDiveUnderwater || a.id === 'hamster' || a.id === 'dwarf_hamster' || a.id === 'otter';
 }
 
 export function getAnimalSpec(id) {
@@ -4300,7 +4725,11 @@ export function animateAnimal(rig, {
     });
   }
 
-  // Expressive tail sway & ear twitches
+  // Expressive tail sway, subtle real-life chest breathing & natural ear twitches
+  const chestBreath = 1 + Math.sin(time * (moving ? 6.5 : 2.3)) * (moving ? 0.018 : 0.022);
+  if (rig.parts && rig.parts.torso) {
+    rig.parts.torso.scale.set(chestBreath, 1 + (chestBreath - 1) * 0.65, 1);
+  }
   if (tail && tail.segments) {
     const swaySpeed = animalId === 'dog' ? 9.0 : 3.2;
     const swayAmp = animalId === 'dog' ? 0.32 : 0.14;
@@ -4311,9 +4740,11 @@ export function animateAnimal(rig, {
   }
 
   if (head) {
-    head.rotation.y = Math.sin(time * 1.5) * 0.1;
+    head.rotation.y = Math.sin(time * 1.5) * 0.11;
+    head.rotation.x = Math.sin(time * 2.3) * 0.04;
   }
   ears.forEach((e, i) => {
-    e.rotation.x = Math.sin(time * 4.2 + i * 2.1) * 0.05;
+    const twitch = Math.pow(Math.max(0, Math.sin(time * 1.7 + i * 2.7)), 14) * 0.22;
+    e.rotation.x = Math.sin(time * 4.2 + i * 2.1) * 0.05 + twitch;
   });
 }

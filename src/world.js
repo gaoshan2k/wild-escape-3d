@@ -1,19 +1,59 @@
 import * as THREE from 'three';
 import { createEnvTexture, createSignTexture } from './textures.js';
+import { buildAnimalModel, animateAnimal } from './animals.js';
 
 // 10x bigger world platform area (4,100 x 4,100 = 10x larger than 1,300 x 1,300)!
 export const WORLD_RADIUS = 2050;
 export const WATER_LEVEL = -0.35;
 
+export const HOUSE_BOUNDS = {
+  minX: -20,
+  maxX: 20,
+  minZ: -16,
+  maxZ: 10,
+};
+
+export function isInsideHouse(x, z) {
+  return (
+    x >= HOUSE_BOUNDS.minX - 0.5 &&
+    x <= HOUSE_BOUNDS.maxX + 0.5 &&
+    z >= HOUSE_BOUNDS.minZ - 0.5 &&
+    z <= HOUSE_BOUNDS.maxZ + 0.5
+  );
+}
+
+export const HOUSE_PET_BED_POS = new THREE.Vector3(-6.8, 0.34, -6.2);
+export const HOUSE_BATHTUB_POS = new THREE.Vector3(4.2, 0.65, -11.8);
+export const HOUSE_FOOD_BOWL_POS = new THREE.Vector3(6.2, 0.3, 7.6);
+
+export const OCEAN_ISLANDS = [
+  { id: 'palm', name: '🌴 Emerald Palm Island', x: 310, z: -35, radius: 52, maxH: 7.2, kind: 'palm' },
+  { id: 'lighthouse', name: '🗼 Lighthouse Rock Island', x: 365, z: 165, radius: 48, maxH: 9.5, kind: 'lighthouse' },
+  { id: 'pirate', name: '🏴‍☠️ Pirate Treasure Island', x: 515, z: 55, radius: 58, maxH: 8.2, kind: 'pirate' },
+  { id: 'volcano_isle', name: '🌋 Volcanic Atoll Island', x: 540, z: 295, radius: 56, maxH: 13.5, kind: 'volcano' },
+  { id: 'glacier_isle', name: '🧊 Glacier Iceberg Island', x: 395, z: -305, radius: 54, maxH: 9.0, kind: 'glacier' },
+];
+
+export function getIslandAt(x, z) {
+  for (const isl of OCEAN_ISLANDS) {
+    if (Math.hypot(x - isl.x, z - isl.z) <= isl.radius * 1.04) {
+      return isl;
+    }
+  }
+  return null;
+}
+
 /**
- * Deterministic biome classification across all 17 Wildlands biomes (12 Land + 5 Ocean).
+ * Deterministic biome classification across all Wildlands biomes (12 Land + 5 Ocean + 5 Islands).
  */
 export function isOceanBiome(biome) {
   return typeof biome === 'string' && biome.startsWith('ocean');
 }
 
 export function getBiomeAt(x, z) {
-  if (x >= -14.5 && x <= 14.5 && z >= -10.5 && z <= 8.5) return 'house';
+  if (isInsideHouse(x, z)) return 'house';
+  const isl = getIslandAt(x, z);
+  if (isl) return `island_${isl.kind}`;
   const coastX = getCoastlineX(z);
   if (x > coastX + 2) {
     const intoOcean = x - coastX;
@@ -55,20 +95,25 @@ export function getBiomeLabel(biome) {
     case 'ocean_kelp': return '🌿 Giant Kelp Forest';
     case 'ocean_shipwreck': return '🏴‍☠️ Shipwreck Lagoon';
     case 'ocean_abyss': return '🌌 Bioluminescent Abyss';
+    case 'island_palm': return '🌴 Emerald Palm Island';
+    case 'island_lighthouse': return '🗼 Lighthouse Rock Island';
+    case 'island_pirate': return '🏴‍☠️ Pirate Treasure Island';
+    case 'island_volcano': return '🌋 Volcanic Atoll Island';
+    case 'island_glacier': return '🧊 Glacier Iceberg Island';
     case 'ocean': return '🌊 Deep Ocean';
     default: return 'Wildlands';
   }
 }
 
 export const ADOPTION_BOUNDS = {
-  minX: -116,
+  minX: -140,
   maxX: -60,
   minZ: 42,
-  maxZ: 90,
-  kennelPos: new THREE.Vector3(-107, 0.35, 60),
-  kennelGateX: -100,
+  maxZ: 106,
+  kennelPos: new THREE.Vector3(-129, 0.35, 60),
+  kennelGateX: -120,
   kennelGateZ: 60,
-  doorX: -88,
+  doorX: -94,
   doorZ: 42,
 };
 
@@ -104,6 +149,40 @@ export function isInsideZooAquarium(x, z) {
   );
 }
 
+export const POUND_BOUNDS = {
+  minX: -168,
+  maxX: -112,
+  minZ: -108,
+  maxZ: -62,
+  dropPos: new THREE.Vector3(-159, 0.35, -98),
+  vanDropPos: new THREE.Vector3(-104, 0.25, -82),
+  ventX: -165,
+  ventZ: -98,
+  forestExitPos: new THREE.Vector3(-184, 0.35, -98),
+  cellMinX: -165,
+  cellMaxX: -153,
+  cellMinZ: -104,
+  cellMaxZ: -92,
+};
+
+export function isInsidePound(x, z) {
+  return (
+    x >= POUND_BOUNDS.minX &&
+    x <= POUND_BOUNDS.maxX &&
+    z >= POUND_BOUNDS.minZ &&
+    z <= POUND_BOUNDS.maxZ
+  );
+}
+
+export function isInsidePoundCell(x, z) {
+  return (
+    x >= POUND_BOUNDS.cellMinX - 0.5 &&
+    x <= POUND_BOUNDS.cellMaxX + 0.5 &&
+    z >= POUND_BOUNDS.cellMinZ - 0.5 &&
+    z <= POUND_BOUNDS.cellMaxZ + 0.5
+  );
+}
+
 export function isInsideZooAquariumOrTunnel(x, z) {
   if (isInsideZooAquarium(x, z)) return true;
   return (
@@ -122,8 +201,8 @@ export function getCoastlineX(z) {
 }
 
 /**
- * Smooth terrain heightfield covering flat house/streets/town/adoption/zoo, all 12 land biomes,
- * towering volcano caldera, All-Water Zoo Aquarium + Ocean Tunnel, and sloping 5-biome ocean seabed.
+ * Smooth terrain heightfield covering flat house/streets/town/adoption/pound/zoo, all 12 land biomes,
+ * towering volcano caldera, All-Water Zoo Aquarium + Ocean Tunnel, 5 walkable Ocean Islands, and sloping ocean seabed.
  */
 export function getTerrainHeight(x, z) {
   // Deep underwater basin for the Zoo's All-Water Marine Aquarium Tank & Underwater Ocean Escape Tunnel!
@@ -131,21 +210,26 @@ export function getTerrainHeight(x, z) {
     return -4.8;
   }
 
-  // Keep house + expanded Town streets + massive connected Pet Adoption Center campus clean and flat
+  // Keep house + expanded Town streets + Grand Pet Adoption Center + Big City Animal Pound clean and flat
   const flatDist = Math.max(
     Math.abs(x) - 115,
     Math.abs(z - 12) - 56
   );
   const adoptDist = Math.max(
-    Math.abs(x + 88) - 34,
-    Math.abs(z - 66) - 30
+    Math.abs(x + 100) - 48,
+    Math.abs(z - 74) - 40
   );
-  const flatBlend = THREE.MathUtils.clamp(Math.min(flatDist, adoptDist) / 22, 0, 1);
+  const poundDist = Math.max(
+    Math.abs(x + 144) - 44,
+    Math.abs(z + 85) - 30
+  );
+  const flatBlend = THREE.MathUtils.clamp(Math.min(flatDist, adoptDist, poundDist) / 22, 0, 1);
 
-  // Coastline & Ocean seabed slope
+  // Coastline & Ocean seabed slope + 5 Realistic Walkable 3D Ocean Islands!
   const coastX = getCoastlineX(z);
   if (x > coastX - 16) {
     const intoOcean = x - coastX;
+    let baseSeaY;
     if (intoOcean >= 0) {
       let depth = Math.min(7.2, intoOcean * 0.08 + Math.sin(x * 0.06) * 0.4 + Math.cos(z * 0.06) * 0.4);
       // Bioluminescent Abyss Trench drops deeply in the far-east outer sea!
@@ -156,11 +240,30 @@ export function getTerrainHeight(x, z) {
           THREE.MathUtils.clamp((350 - z) / 36, 0, 1);
         depth += xBlend * zBlend * 6.5;
       }
-      return -0.35 - depth;
+      baseSeaY = -0.35 - depth;
     } else {
       const t = (intoOcean + 16) / 16; // 0..1
-      return THREE.MathUtils.lerp(0.35 * flatBlend, -0.3, t);
+      baseSeaY = THREE.MathUtils.lerp(0.35 * flatBlend, -0.3, t);
     }
+
+    // Smoothly rise above ocean level on each of the 5 Ocean Islands!
+    for (const isl of OCEAN_ISLANDS) {
+      const d = Math.hypot(x - isl.x, z - isl.z);
+      const outerR = isl.radius * 1.32;
+      if (d < outerR) {
+        const u = Math.max(0, 1 - d / outerR);
+        // Smooth S-curve island shelf + undulating hills
+        const shape = u * u * (3 - 2 * u);
+        const ripple = Math.sin(x * 0.09 + isl.x) * Math.cos(z * 0.09 + isl.z) * 0.75 * shape;
+        let peak = isl.maxH * Math.pow(shape, 1.15) + ripple;
+        if (isl.kind === 'volcano' && d < 14) {
+          peak -= (1 - d / 14) * 5.2; // Summit lagoon crater dip
+        }
+        const islandY = THREE.MathUtils.lerp(baseSeaY, peak + 0.55, Math.min(1, shape * 1.35));
+        baseSeaY = Math.max(baseSeaY, islandY);
+      }
+    }
+    return baseSeaY;
   }
 
   let h = 0;
@@ -236,15 +339,18 @@ export function createWorld(scene, skyScene = scene) {
   const animatedTokens = [];
   const burrowMounds = [];
 
-  // 1. SKY DOME + ATMOSPHERE (Scaled for 10x bigger 4,100 x 4,100 world platform!)
-  const skyGeo = new THREE.SphereGeometry(2800, 32, 20);
+  // 1. PHYSICAL ATMOSPHERIC SKY DOME (Rayleigh zenith-horizon gradient + live Mie solar corona + golden-hour glow!)
+  const skyGeo = new THREE.SphereGeometry(2800, 40, 24);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x2d78c8) },
+      topColor: { value: new THREE.Color(0x1f69bd) },
       horizonColor: { value: new THREE.Color(0xcce7f7) },
       bottomColor: { value: new THREE.Color(0x8bbad4) },
+      sunDir: { value: new THREE.Vector3(0.45, 0.72, -0.35).normalize() },
+      sunColor: { value: new THREE.Color(0xfff1cc) },
+      daylight: { value: 1.0 },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -258,12 +364,24 @@ export function createWorld(scene, skyScene = scene) {
       uniform vec3 topColor;
       uniform vec3 horizonColor;
       uniform vec3 bottomColor;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
+      uniform float daylight;
       varying vec3 vWorldPos;
       void main() {
-        float h = normalize(vWorldPos).y;
+        vec3 dir = normalize(vWorldPos);
+        float h = dir.y;
         vec3 col = h >= 0.0
-          ? mix(horizonColor, topColor, pow(h, 0.55))
+          ? mix(horizonColor, topColor, pow(h, 0.52))
           : mix(horizonColor, bottomColor, clamp(-h * 3.0, 0.0, 1.0));
+        // Subtle atmospheric horizon scattering haze
+        float horizonBand = exp(-abs(h) * 8.5);
+        col = mix(col, horizonColor * 1.08, horizonBand * 0.28);
+        // Physical Mie solar scattering glow & bright crisp sun disc
+        float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
+        float mieHalo = pow(sunAmt, 12.0) * 0.42 + pow(sunAmt, 96.0) * 0.75;
+        float sunDisc = smoothstep(0.9982, 0.9994, sunAmt);
+        col += sunColor * (mieHalo * (0.25 + 0.75 * daylight) + sunDisc * 1.45 * daylight);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -271,28 +389,34 @@ export function createWorld(scene, skyScene = scene) {
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyScene.add(skyDome);
 
-  // Fluffy 3D clouds drifting overhead across the huge 10x sky
+  // Fluffy 3D cumulus clouds drifting overhead with soft realistic shading across the huge 10x sky
   const cloudGroup = new THREE.Group();
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.94,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.92,
+  });
   const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
   for (let i = 0; i < 64; i++) {
     const cg = new THREE.Group();
     const angle = (i / 64) * Math.PI * 2;
     const dist = 90 + (i % 10) * 195;
     cg.position.set(Math.cos(angle) * dist, 85 + (i % 4) * 18, Math.sin(angle) * dist);
-    for (let p = 0; p < 4; p++) {
+    for (let p = 0; p < 5; p++) {
       const puff = new THREE.Mesh(cloudGeo, cloudMat);
-      puff.position.set((p - 1.5) * 8.5, (p % 2) * 2.2, (p % 3 - 1) * 4.0);
-      puff.scale.set(12.5 + (p % 2) * 4.5, 5.2, 8.8);
+      puff.position.set((p - 2) * 8.0, (p === 2 ? 3.2 : (p % 2) * 1.8), ((p % 3) - 1) * 4.2);
+      puff.scale.set(12.0 + (p === 2 ? 6.0 : (p % 2) * 4.0), 4.6 + (p === 2 ? 2.4 : 0), 8.6);
       cg.add(puff);
     }
     cloudGroup.add(cg);
   }
   skyScene.add(cloudGroup);
 
-  // 2. CONTINUOUS VERTEX-COLORED 10x BIGGER PLATFORM TERRAIN MESH (4,200 x 4,200!)
+  // 2. CONTINUOUS VERTEX-COLORED + MICRO-TEXTURED 10x BIGGER PLATFORM TERRAIN MESH (4,200 x 4,200!)
   const terrainSize = 4200;
-  const segs = 120;
+  const segs = 140;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -361,27 +485,35 @@ export function createWorld(scene, skyScene = scene) {
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
 
+  // Real-life tactile ground micro-detail (grass blades, soil grains, pebbles) tiled over biome vertex colors!
+  const terrainDetailTex = createEnvTexture('terrain_detail');
+  terrainDetailTex.repeat.set(340, 340);
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.92,
+    map: terrainDetailTex,
+    bumpMap: terrainDetailTex,
+    bumpScale: 0.16,
+    roughness: 0.91,
     metalness: 0.02,
+    envMapIntensity: 0.45,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // 3. HYPER-REALISTIC SHIMMERING 10x OCEAN + COASTAL SURF FOAM + UNDERWATER SUNBEAM SHAFTS
+  // 3. HYPER-REALISTIC REFLECTIVE SUN-GLINT 10x OCEAN + COASTAL SURF FOAM + UNDERWATER SUNBEAM SHAFTS
   const waterTex = createEnvTexture('water');
-  waterTex.repeat.set(160, 210);
+  waterTex.repeat.set(175, 225);
   const waterMat = new THREE.MeshStandardMaterial({
     map: waterTex,
     bumpMap: waterTex,
-    bumpScale: 0.14,
-    color: 0x1690ba,
-    roughness: 0.14,
-    metalness: 0.18,
+    bumpScale: 0.24,
+    color: 0x1384ad,
+    roughness: 0.07,
+    metalness: 0.28,
+    envMapIntensity: 1.75,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.84,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -408,9 +540,10 @@ export function createWorld(scene, skyScene = scene) {
   scene.add(oceanMesh);
 
   // Shimmering white coastal seafoam surf along the natural shoreline
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: 0.38, depthWrite: false });
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: 0.42, depthWrite: false });
   const foamGeo = new THREE.CircleGeometry(3.8, 10);
   foamGeo.rotateX(-Math.PI / 2);
+  const shoreFoams = [];
   for (let fz = -340; fz <= 360; fz += 16) {
     const fx = getCoastlineX(fz) + 4.5;
     const foam = new THREE.Mesh(foamGeo, foamMat);
@@ -418,6 +551,7 @@ export function createWorld(scene, skyScene = scene) {
     foam.position.set(fx, WATER_LEVEL + 0.06, fz);
     foam.renderOrder = 2;
     scene.add(foam);
+    shoreFoams.push({ mesh: foam, baseX: fx, phase: fz * 0.08 });
   }
 
   // Realistic Underwater Sunbeam God-Rays piercing into the Ocean Reef, Kelp Forest & Tunnel Exit!
@@ -504,37 +638,93 @@ export function createWorld(scene, skyScene = scene) {
   koiWater.position.set(-50, WATER_LEVEL, 465);
   scene.add(koiWater);
 
-  // 4. THE ENTIRE 3D OWNER'S HOUSE (4 FURNISHED ROOMS + OPEN DOORS + SMART ROOF!)
+  // 4. BIG HYPER-REALISTIC 3D OWNER'S HOUSE (5 FURNISHED ROOMS + NORMAL PITCHED GABLE ROOF + WORKING BATHTUB + YOUR OWN PET BED!)
   const houseGroup = new THREE.Group();
   scene.add(houseGroup);
 
   const floorTex = createEnvTexture('floor');
-  floorTex.repeat.set(7, 5);
+  floorTex.repeat.set(10, 7);
   const woodTex = createEnvTexture('wood');
   const brickTex = createEnvTexture('brick');
-  brickTex.repeat.set(4, 2);
+  brickTex.repeat.set(6, 3);
+  const tileTex = createEnvTexture('floor').clone();
+  tileTex.needsUpdate = true;
+  tileTex.repeat.set(4, 4);
+
+  // Main hardwood floor + raised concrete foundation skirting
+  const foundationMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(40.8, 0.32, 26.8),
+    new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.92 })
+  );
+  foundationMesh.position.set(0, 0.04, -3);
+  foundationMesh.receiveShadow = true;
+  houseGroup.add(foundationMesh);
 
   const floorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(28.4, 0.24, 18.4),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
+    new THREE.BoxGeometry(40.2, 0.24, 26.2),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.68 })
   );
-  floorMesh.position.set(0, 0.08, -1);
+  floorMesh.position.set(0, 0.14, -3);
   floorMesh.receiveShadow = true;
   houseGroup.add(floorMesh);
 
-  const wallExtMat = new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.82 });
-  const wallIntMat = new THREE.MeshStandardMaterial({ color: 0xeee5d8, roughness: 0.88 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x6b472b, roughness: 0.7 });
-  const roofMat = new THREE.MeshStandardMaterial({ map: brickTex, color: 0x8f4335, roughness: 0.85 });
+  // Bathroom ceramic tile floor (x: -2..10, z: -16..-2)
+  const bathTileFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(11.8, 0.05, 13.8),
+    new THREE.MeshStandardMaterial({ color: 0xdff0f5, roughness: 0.28, metalness: 0.05 })
+  );
+  bathTileFloor.position.set(4, 0.27, -9);
+  bathTileFloor.receiveShadow = true;
+  houseGroup.add(bathTileFloor);
 
-  function addHouseWall(x1, z1, x2, z2, height = 5.2, thickness = 0.48, mat = wallExtMat) {
+  // Kitchen light marble tile floor (x: 0..20, z: -2..10)
+  const kitchenTileFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(19.6, 0.04, 11.6),
+    new THREE.MeshStandardMaterial({ color: 0xefe9dd, roughness: 0.35 })
+  );
+  kitchenTileFloor.position.set(10, 0.27, 4);
+  kitchenTileFloor.receiveShadow = true;
+  houseGroup.add(kitchenTileFloor);
+
+  const sidingTex = createEnvTexture('siding').clone();
+  sidingTex.needsUpdate = true;
+  sidingTex.repeat.set(8, 2);
+  const shingleTex = createEnvTexture('shingles').clone();
+  shingleTex.needsUpdate = true;
+  shingleTex.repeat.set(14, 7);
+
+  const wallExtMat = new THREE.MeshStandardMaterial({ map: sidingTex, bumpMap: sidingTex, bumpScale: 0.05, color: 0xf7f0e4, roughness: 0.78 });
+  const wallIntMat = new THREE.MeshStandardMaterial({ color: 0xf2ece2, roughness: 0.86 });
+  const bathWallMat = new THREE.MeshStandardMaterial({ color: 0xd8ecef, roughness: 0.6 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xfaf8f5, roughness: 0.52 });
+  const shutterMat = new THREE.MeshStandardMaterial({ color: 0x2a4d69, roughness: 0.68 });
+  const windowGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xaedcf5,
+    emissive: 0x3b6c8c,
+    emissiveIntensity: 0.16,
+    roughness: 0.06,
+    metalness: 0.35,
+    envMapIntensity: 1.5,
+    transparent: true,
+    opacity: 0.74,
+  });
+  const roofShingleMat = new THREE.MeshStandardMaterial({
+    map: shingleTex,
+    bumpMap: shingleTex,
+    bumpScale: 0.12,
+    color: 0x8f8884,
+    roughness: 0.88,
+  });
+  const gableWallMat = new THREE.MeshStandardMaterial({ map: sidingTex, color: 0xf4ece0, roughness: 0.8 });
+
+  function addHouseWall(x1, z1, x2, z2, height = 5.6, thickness = 0.5, mat = wallExtMat) {
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
     const cx = (x1 + x2) / 2;
     const cz = (z1 + z2) / 2;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, height, thickness), mat);
-    mesh.position.set(cx, height / 2 + 0.12, cz);
+    mesh.position.set(cx, height / 2 + 0.2, cz);
     mesh.rotation.y = -Math.atan2(dz, dx);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -547,61 +737,193 @@ export function createWorld(scene, skyScene = scene) {
     addBoxCollider(colliders, minX, maxX, minZ, maxZ, height, 'house');
   }
 
-  // Exterior walls with wide open doorways:
-  // South Front Wall (z = +8): Front Door gap at x = -2.2 .. +2.2
-  addHouseWall(-14, 8, -2.2, 8);
-  addHouseWall(2.2, 8, 14, 8);
-  // North Back Wall (z = -10): Back Patio Door gap at x = 4.5 .. 9.5
-  addHouseWall(-14, -10, 4.5, -10);
-  addHouseWall(9.5, -10, 14, -10);
-  // West Wall (x = -14): Pet Flap / Side Exit gap at z = 1.5 .. 4.5
-  addHouseWall(-14, -10, -14, 1.5);
-  addHouseWall(-14, 4.5, -14, 8);
-  // East Wall (x = +14): Solid with window frames
-  addHouseWall(14, -10, 14, 8);
+  // Exterior walls of the BIG 40x26 House with wide open doorways:
+  // South Front Wall (z = +10): Front Main Door gap at x = -2.6 .. +2.6
+  addHouseWall(-20, 10, -2.6, 10);
+  addHouseWall(2.6, 10, 20, 10);
+  // North Back Wall (z = -16): Back Sunroom Patio Door gap at x = 12.5 .. 17.8
+  addHouseWall(-20, -16, 12.5, -16);
+  addHouseWall(17.8, -16, 20, -16);
+  // West Wall (x = -20): Cozy Side Pet Door gap at z = 2.5 .. 5.8
+  addHouseWall(-20, -16, -20, 2.5);
+  addHouseWall(-20, 5.8, -20, 10);
+  // East Wall (x = +20)
+  addHouseWall(20, -16, 20, 10);
 
-  // Interior room dividing walls with generous open doorways:
-  // Horizontal divider (z = -1) separating South (Living/Kitchen) & North (Bedroom/Sunroom)
-  addHouseWall(-14, -1, -7.5, -1, 4.6, 0.32, wallIntMat);
-  addHouseWall(-3.5, -1, 4.5, -1, 4.6, 0.32, wallIntMat);
-  addHouseWall(8.5, -1, 14, -1, 4.6, 0.32, wallIntMat);
-  // Vertical divider (x = 0) separating West (Living/Bedroom) & East (Kitchen/Sunroom)
-  addHouseWall(0, -10, 0, -5.5, 4.6, 0.32, wallIntMat);
-  addHouseWall(0, -2.0, 0, 2.2, 4.6, 0.32, wallIntMat);
-  addHouseWall(0, 5.5, 0, 8, 4.6, 0.32, wallIntMat);
+  // Decorative realistic exterior windows with mullions, sills & blue shutters!
+  function addHouseWindow(x, z, rotY = 0) {
+    const wg = new THREE.Group();
+    wg.position.set(x, 3.2, z);
+    wg.rotation.y = rotY;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 0.62), trimMat);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.85, 0.66), windowGlassMat);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 0.7), trimMat);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.1, 0.7), trimMat);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 0.84), trimMat);
+    sill.position.y = -1.14;
+    for (const s of [-1, 1]) {
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.15, 0.14), shutterMat);
+      shutter.position.set(s * 1.9, 0, 0.34);
+      wg.add(shutter);
+    }
+    wg.add(frame, glass, barV, barH, sill);
+    houseGroup.add(wg);
+  }
+  for (const wx of [-14, -7.8, 7.8, 14.5]) addHouseWindow(wx, 10, 0);
+  for (const wx of [-14, -6.5, 4.2]) addHouseWindow(wx, -16, Math.PI);
+  for (const wz of [-10, -2, 6]) addHouseWindow(20, wz, Math.PI / 2);
+  addHouseWindow(-20, -9, -Math.PI / 2);
 
-  // Front & Back wooden porches
-  const porchMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.78 });
-  const frontPorch = new THREE.Mesh(new THREE.BoxGeometry(8, 0.24, 3.6), porchMat);
-  frontPorch.position.set(0, 0.08, 9.8);
+  // Interior room dividing walls with generous open archways so pets & owners walk freely:
+  // Horizontal divider (z = -2) separating South (Living/Kitchen) & North (Bedroom/Bathroom/Sunroom)
+  addHouseWall(-20, -2, -13.5, -2, 5.0, 0.34, wallIntMat);
+  addHouseWall(-9.2, -2, -1.8, -2, 5.0, 0.34, wallIntMat);
+  addHouseWall(2.6, -2, 10.2, -2, 5.0, 0.34, bathWallMat);
+  addHouseWall(14.5, -2, 20, -2, 5.0, 0.34, wallIntMat);
+  // Vertical divider (x = 0) between Living Room & Kitchen (z: -2..10)
+  addHouseWall(0, -2, 0, 2.4, 5.0, 0.34, wallIntMat);
+  addHouseWall(0, 6.2, 0, 10, 5.0, 0.34, wallIntMat);
+  // Vertical dividers in North wing: Bedroom (-20..-2) | Bathroom (-2..10) | Sunroom (10..20)
+  addHouseWall(-2, -16, -2, -10.5, 5.0, 0.34, bathWallMat);
+  addHouseWall(-2, -6.2, -2, -2, 5.0, 0.34, bathWallMat);
+  addHouseWall(10, -16, 10, -10.5, 5.0, 0.34, bathWallMat);
+  addHouseWall(10, -6.2, 10, -2, 5.0, 0.34, bathWallMat);
+
+  // Front Wrap Porch with White Colonial Columns, Railings & Stone Steps
+  const porchMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.76 });
+  const frontPorch = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.28, 4.4), porchMat);
+  frontPorch.position.set(0, 0.14, 12.2);
   frontPorch.receiveShadow = true;
   houseGroup.add(frontPorch);
+  const frontStep = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 1.2), new THREE.MeshStandardMaterial({ color: 0xb0aba0, roughness: 0.85 }));
+  frontStep.position.set(0, 0.08, 14.9);
+  houseGroup.add(frontStep);
+  for (const px of [-6.6, -2.8, 2.8, 6.6]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.8, 12), trimMat);
+    col.position.set(px, 2.68, 14.0);
+    col.castShadow = true;
+    houseGroup.add(col);
+  }
+  const welcomeMat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: 0x8f5b34, roughness: 0.95 }));
+  welcomeMat.position.set(0, 0.3, 11.4);
+  houseGroup.add(welcomeMat);
 
-  const backPorch = new THREE.Mesh(new THREE.BoxGeometry(8, 0.24, 3.4), porchMat);
-  backPorch.position.set(7, 0.08, -11.7);
+  // Back Garden Patio Deck
+  const backPorch = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.28, 4.0), porchMat);
+  backPorch.position.set(14.2, 0.14, -18.0);
   backPorch.receiveShadow = true;
   houseGroup.add(backPorch);
 
-  // Smart pitched roof (hides when player is inside house!)
-  const roofLeft = new THREE.Mesh(new THREE.BoxGeometry(30.6, 0.45, 12.2), roofMat);
-  roofLeft.position.set(0, 7.2, -5.8);
-  roofLeft.rotation.x = 0.42;
-  roofLeft.castShadow = true;
-  houseRoofGroup.add(roofLeft);
+  // =========================================================================
+  // NORMAL PITCHED GABLE ROOF (True Residential A-Frame Shingle Roof with Closed Gable Ends,
+  // Overhanging Eaves, White Rain Gutters & Downspouts, Ridge Cap, Porch Awning, Dormers & Brick Chimney!
+  // Automatically hides cleanly when you walk inside so you can see all 5 rooms!)
+  // =========================================================================
+  const roofEaveY = 5.82;
+  const roofPeakY = 11.4;
+  const roofHalfSpanZ = 14.2; // covers z = -17.2 .. +11.2 (1.2m realistic overhang!)
+  const roofRise = roofPeakY - roofEaveY;
+  const roofSlopeLen = Math.hypot(roofHalfSpanZ, roofRise);
+  const roofAngle = Math.atan2(roofRise, roofHalfSpanZ);
 
-  const roofRight = new THREE.Mesh(new THREE.BoxGeometry(30.6, 0.45, 12.2), roofMat);
-  roofRight.position.set(0, 7.2, 3.8);
-  roofRight.rotation.x = -0.42;
-  roofRight.castShadow = true;
-  houseRoofGroup.add(roofRight);
+  // North slope (-Z side): +z ridge edge rises UP (+Y), -z eave slopes DOWN (-Y) => rotation.x = -roofAngle
+  const roofSlopeNorth = new THREE.Mesh(new THREE.BoxGeometry(42.8, 0.36, roofSlopeLen + 0.36), roofShingleMat);
+  roofSlopeNorth.position.set(0, roofEaveY + roofRise / 2, -3 - roofHalfSpanZ / 2);
+  roofSlopeNorth.rotation.x = -roofAngle;
+  roofSlopeNorth.castShadow = true;
+  roofSlopeNorth.receiveShadow = true;
+  houseRoofGroup.add(roofSlopeNorth);
 
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(2.0, 4.2, 2.0), new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 }));
-  chimney.position.set(-8.5, 8.6, -4.5);
+  // South slope (+Z side): -z ridge edge rises UP (+Y), +z eave slopes DOWN (-Y) => rotation.x = +roofAngle
+  const roofSlopeSouth = new THREE.Mesh(new THREE.BoxGeometry(42.8, 0.36, roofSlopeLen + 0.36), roofShingleMat);
+  roofSlopeSouth.position.set(0, roofEaveY + roofRise / 2, -3 + roofHalfSpanZ / 2);
+  roofSlopeSouth.rotation.x = roofAngle;
+  roofSlopeSouth.castShadow = true;
+  roofSlopeSouth.receiveShadow = true;
+  houseRoofGroup.add(roofSlopeSouth);
+
+  // Shingle ridge cap, white eave fascia gutters & corner rain downspouts
+  const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(43.0, 0.34, 0.62), roofShingleMat);
+  ridgeCap.position.set(0, roofPeakY + 0.14, -3);
+  houseRoofGroup.add(ridgeCap);
+  for (const ez of [-3 - roofHalfSpanZ, -3 + roofHalfSpanZ]) {
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(43.1, 0.32, 0.24), trimMat);
+    fascia.position.set(0, roofEaveY - 0.04, ez);
+    houseRoofGroup.add(fascia);
+  }
+  for (const [dx, dz] of [[-20.3, 10.3], [20.3, 10.3], [-20.3, -16.3], [20.3, -16.3]]) {
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.7, 6), trimMat);
+    spout.position.set(dx, 3.0, dz);
+    houseGroup.add(spout);
+  }
+
+  // Closed Triangular Gable End Walls on West (x = -20) & East (x = +20) with Attic Louver Vents!
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-13.2, 0);
+  gableShape.lineTo(13.2, 0);
+  gableShape.lineTo(0, roofRise + 0.06);
+  gableShape.closePath();
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.48, bevelEnabled: false });
+  gableGeo.rotateY(Math.PI / 2);
+  for (const gx of [-20.24, 19.76]) {
+    const gableMesh = new THREE.Mesh(gableGeo, gableWallMat);
+    gableMesh.position.set(gx, roofEaveY - 0.06, -3);
+    gableMesh.castShadow = true;
+    gableMesh.receiveShadow = true;
+    houseRoofGroup.add(gableMesh);
+    const atticVent = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.56, 12), trimMat);
+    atticVent.rotation.z = Math.PI / 2;
+    atticVent.position.set(gx + 0.24, roofEaveY + roofRise * 0.52, -3);
+    houseRoofGroup.add(atticVent);
+  }
+
+  // Front Porch Sloped Roof Awning (slopes DOWN away from house toward +Z => rotation.x = +0.18)
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.24, 4.9), roofShingleMat);
+  porchRoof.position.set(0, 5.32, 12.25);
+  porchRoof.rotation.x = 0.18;
+  porchRoof.castShadow = true;
+  porchRoof.receiveShadow = true;
+  const porchFascia = new THREE.Mesh(new THREE.BoxGeometry(15.3, 0.24, 0.18), trimMat);
+  porchFascia.position.set(0, 4.88, 14.66);
+  houseRoofGroup.add(porchRoof, porchFascia);
+
+  // Two Classic Front Dormer Windows on the South Roof Slope with solid triangular gable fronts!
+  const dormGableShape = new THREE.Shape();
+  dormGableShape.moveTo(-1.7, 0);
+  dormGableShape.lineTo(1.7, 0);
+  dormGableShape.lineTo(0, 1.05);
+  dormGableShape.closePath();
+  const dormGableGeo = new THREE.ExtrudeGeometry(dormGableShape, { depth: 3.0, bevelEnabled: false });
+  for (const dx of [-10.5, 10.5]) {
+    const dormBox = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.0), gableWallMat);
+    dormBox.position.set(dx, 8.2, 4.5);
+    const dormGable = new THREE.Mesh(dormGableGeo, gableWallMat);
+    dormGable.position.set(dx, 9.3, 3.0);
+    const dormWin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 0.2), windowGlassMat);
+    dormWin.position.set(dx, 8.2, 6.02);
+    const dormFrame = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.75, 0.16), trimMat);
+    dormFrame.position.set(dx, 8.2, 5.98);
+    const dormRoofL = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.2, 3.5), roofShingleMat);
+    dormRoofL.position.set(dx - 0.96, 9.85, 4.5);
+    dormRoofL.rotation.z = 0.54;
+    const dormRoofR = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.2, 3.5), roofShingleMat);
+    dormRoofR.position.set(dx + 0.96, 9.85, 4.5);
+    dormRoofR.rotation.z = -0.54;
+    houseRoofGroup.add(dormBox, dormGable, dormFrame, dormWin, dormRoofL, dormRoofR);
+  }
+
+  // Realistic Brick Chimney with Concrete Cap & Clay Flue Pipe
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(2.2, 5.2, 2.2), new THREE.MeshStandardMaterial({ map: brickTex, color: 0xa6503b, roughness: 0.9 }));
+  chimney.position.set(-13.5, 10.6, -0.5);
   chimney.castShadow = true;
-  houseRoofGroup.add(chimney);
+  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.26, 2.55), new THREE.MeshStandardMaterial({ color: 0x6b6762, roughness: 0.85 }));
+  chimneyCap.position.set(-13.5, 13.3, -0.5);
+  const chimneyFlue = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 10), new THREE.MeshStandardMaterial({ color: 0x8a4d3b, roughness: 0.85 }));
+  chimneyFlue.position.set(-13.5, 13.72, -0.5);
+  houseRoofGroup.add(chimney, chimneyCap, chimneyFlue);
   scene.add(houseRoofGroup);
 
-  // --- FURNITURE INSIDE ALL 4 ROOMS OF THE HOUSE ---
+  // --- REALISTIC FURNITURE & INTERACTIVE PET CARE STATIONS ACROSS ALL 5 ROOMS ---
   function addFurnitureBox(x, y, z, w, h, d, color, collide = false) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.72 }));
     m.position.set(x, y + h / 2, z);
@@ -614,69 +936,240 @@ export function createWorld(scene, skyScene = scene) {
     return m;
   }
 
-  // Living Room (SW: x -14..0, z -1..8)
+  // 1) LIVING ROOM (SW: x -20..0, z -2..10)
   const rug = new THREE.Mesh(
-    new THREE.BoxGeometry(6.8, 0.04, 4.8),
+    new THREE.BoxGeometry(9.2, 0.04, 6.2),
     new THREE.MeshStandardMaterial({ color: 0xb3523d, roughness: 0.95 })
   );
-  rug.position.set(-7.2, 0.22, 3.4);
+  rug.position.set(-9.5, 0.28, 4.0);
   rug.receiveShadow = true;
   houseGroup.add(rug);
-  // Cozy Sofa
-  addFurnitureBox(-10.8, 0.2, 3.4, 1.9, 0.85, 4.8, 0x3f657d, true);
-  addFurnitureBox(-11.5, 0.8, 3.4, 0.55, 1.1, 4.8, 0x36586d, false);
-  // Coffee table
-  addFurnitureBox(-7.4, 0.2, 3.4, 1.8, 0.65, 2.8, 0x7c5332, true);
-  // TV Stand & TV
-  addFurnitureBox(-2.0, 0.2, 3.4, 1.1, 0.9, 3.4, 0x4d3726, true);
-  addFurnitureBox(-1.9, 1.1, 3.4, 0.16, 1.4, 2.5, 0x16191f, false);
-  // Cozy Round Pet Bed (where you start!)
-  const petBedOuter = new THREE.Mesh(
-    new THREE.TorusGeometry(1.15, 0.28, 12, 24),
-    new THREE.MeshStandardMaterial({ color: 0xd98a4a, roughness: 0.92 })
+  // Plush L-shaped Sectional Sofa + Throw Pillows
+  addFurnitureBox(-14.6, 0.26, 4.0, 2.2, 0.88, 6.2, 0x3b637d, true);
+  addFurnitureBox(-15.5, 0.9, 4.0, 0.55, 1.15, 6.2, 0x31536a, false);
+  addFurnitureBox(-11.8, 0.26, 7.6, 4.2, 0.88, 2.0, 0x3b637d, true);
+  addFurnitureBox(-14.2, 1.15, 2.3, 0.65, 0.55, 0.8, 0xe8b04b, false);
+  addFurnitureBox(-14.2, 1.15, 5.7, 0.65, 0.55, 0.8, 0xc95f49, false);
+  // Coffee table + decorative mug & book
+  addFurnitureBox(-10.0, 0.26, 4.0, 2.4, 0.68, 3.4, 0x7c5332, true);
+  // Brick Fireplace with glowing warm hearth on North-West living wall
+  addFurnitureBox(-18.6, 0.26, -0.4, 2.2, 3.6, 3.2, 0x9c4c38, true);
+  const fireGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 1.1, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0xff8c2b, emissive: 0xff5a12, emissiveIntensity: 1.6 })
   );
-  petBedOuter.rotation.x = Math.PI / 2;
-  petBedOuter.position.set(-5.8, 0.36, 6.2);
-  houseGroup.add(petBedOuter);
-  const petBedCushion = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.05, 1.05, 0.18, 22),
-    new THREE.MeshStandardMaterial({ color: 0xf4dec1, roughness: 0.95 })
-  );
-  petBedCushion.position.set(-5.8, 0.28, 6.2);
-  houseGroup.add(petBedCushion);
+  fireGlow.position.set(-17.5, 0.95, -0.4);
+  houseGroup.add(fireGlow);
+  // Big Flat-Screen TV & Media Console + Bookshelf
+  addFurnitureBox(-2.2, 0.26, 4.0, 1.2, 0.95, 4.6, 0x4d3726, true);
+  addFurnitureBox(-2.1, 1.22, 4.0, 0.16, 1.8, 3.4, 0x16191f, false);
+  addFurnitureBox(-18.8, 0.26, 8.6, 1.4, 3.4, 2.4, 0x6b4528, true);
 
-  // Kitchen (SE: x 0..14, z -1..8)
-  addFurnitureBox(12.8, 0.2, 3.5, 1.6, 1.4, 7.6, 0xdfe4e8, true); // Counter
-  addFurnitureBox(12.6, 0.2, 0.4, 1.7, 3.2, 1.8, 0xc7cfd6, true); // Fridge
-  addFurnitureBox(6.8, 0.2, 3.8, 3.6, 1.15, 2.2, 0x8f623d, true); // Dining table
-  // Pet food bowls
-  for (const bx of [3.2, 4.2]) {
-    const bowl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.38, 0.2, 16),
-      new THREE.MeshStandardMaterial({ color: bx < 3.6 ? 0x3b86c4 : 0xd65345, roughness: 0.35 })
-    );
-    bowl.position.set(bx, 0.3, 6.8);
-    houseGroup.add(bowl);
+  // 2) KITCHEN & DINING ROOM (SE: x 0..20, z -2..10)
+  addFurnitureBox(18.6, 0.26, 4.0, 1.8, 1.45, 10.6, 0xe5eaee, true); // Wrap Counter
+  addFurnitureBox(18.4, 0.26, -0.2, 2.0, 3.6, 2.1, 0xc7cfd6, true); // Double-Door Stainless Fridge
+  addFurnitureBox(13.2, 0.26, 4.2, 2.2, 1.38, 5.4, 0xdbe0e5, true); // Marble Kitchen Island
+  addFurnitureBox(7.2, 0.26, 2.8, 4.4, 1.18, 2.6, 0x8f623d, true); // Family Dining Table
+  for (const cx of [5.8, 8.6]) {
+    for (const cz of [1.1, 4.5]) {
+      addFurnitureBox(cx, 0.26, cz, 0.9, 0.72, 0.9, 0x6b4528, false);
+    }
   }
 
-  // Bedroom (NW: x -14..0, z -10..-1)
-  addFurnitureBox(-10.2, 0.2, -5.8, 4.8, 0.85, 3.8, 0x5c7c9e, true); // Bed
-  addFurnitureBox(-12.3, 0.9, -5.8, 0.5, 1.5, 3.8, 0x6b4528, false); // Headboard
-  addFurnitureBox(-11.4, 1.05, -6.7, 0.8, 0.32, 1.2, 0xf7f4ee, false); // Pillow 1
-  addFurnitureBox(-11.4, 1.05, -4.9, 0.8, 0.32, 1.2, 0xf7f4ee, false); // Pillow 2
-  addFurnitureBox(-2.2, 0.2, -8.8, 3.0, 1.6, 1.3, 0x734c2f, true); // Dresser
+  // INTERACTIVE PET FEEDING STATION (Owner refills with yummy 3D treats & kibble!)
+  const feedMat = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.04, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x3f88b5, roughness: 0.85 })
+  );
+  feedMat.position.set(HOUSE_FOOD_BOWL_POS.x + 0.55, 0.29, HOUSE_FOOD_BOWL_POS.z);
+  houseGroup.add(feedMat);
 
-  // Sunroom / Back Hall (NE: x 0..14, z -10..-1)
-  addFurnitureBox(12.2, 0.2, -8.2, 2.0, 1.0, 1.5, 0x8d6341, true); // Bench
-  for (const [px, pz] of [[2.2, -8.4], [11.8, -2.5]]) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xb85d3d, roughness: 0.85 }));
-    pot.position.set(px, 0.55, pz);
-    const fern = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3f8a3b, roughness: 0.85 }));
-    fern.position.set(px, 1.35, pz);
+  const foodBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.48, 0.24, 18),
+    new THREE.MeshStandardMaterial({ color: 0xd65345, roughness: 0.32 })
+  );
+  foodBowl.position.set(HOUSE_FOOD_BOWL_POS.x, 0.38, HOUSE_FOOD_BOWL_POS.z);
+  houseGroup.add(foodBowl);
+
+  // Visible 3D mound of kibble & golden treats inside your food bowl!
+  const foodKibbleMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8a5226, emissive: 0x4a2408, emissiveIntensity: 0.25, roughness: 0.88 })
+  );
+  foodKibbleMesh.scale.set(1.0, 0.46, 1.0);
+  foodKibbleMesh.position.set(HOUSE_FOOD_BOWL_POS.x, 0.46, HOUSE_FOOD_BOWL_POS.z);
+  foodKibbleMesh.visible = true;
+  houseGroup.add(foodKibbleMesh);
+
+  const waterBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.48, 0.24, 18),
+    new THREE.MeshStandardMaterial({ color: 0x3b86c4, roughness: 0.32 })
+  );
+  waterBowl.position.set(HOUSE_FOOD_BOWL_POS.x + 1.15, 0.38, HOUSE_FOOD_BOWL_POS.z);
+  houseGroup.add(waterBowl);
+  const waterDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.36, 16),
+    new THREE.MeshStandardMaterial({ color: 0x62d9ff, roughness: 0.12, metalness: 0.1 })
+  );
+  waterDisc.rotation.x = -Math.PI / 2;
+  waterDisc.position.set(HOUSE_FOOD_BOWL_POS.x + 1.15, 0.49, HOUSE_FOOD_BOWL_POS.z);
+  houseGroup.add(waterDisc);
+
+  let foodBowlFull = true;
+  function setFoodBowlFull(full) {
+    foodBowlFull = !!full;
+    foodKibbleMesh.visible = foodBowlFull;
+  }
+
+  // 3) MASTER BEDROOM & YOUR OWN COZY SLEEPING PET BED (NW: x -20..-2, z -16..-2)
+  addFurnitureBox(-14.8, 0.26, -11.2, 5.6, 0.92, 4.4, 0x5c7c9e, true); // King Master Bed
+  addFurnitureBox(-17.4, 1.0, -11.2, 0.55, 1.7, 4.4, 0x6b4528, false); // Headboard
+  addFurnitureBox(-16.4, 1.2, -12.3, 0.9, 0.35, 1.4, 0xf7f4ee, false); // Pillow 1
+  addFurnitureBox(-16.4, 1.2, -10.1, 0.9, 0.35, 1.4, 0xf7f4ee, false); // Pillow 2
+  addFurnitureBox(-17.2, 0.26, -7.8, 1.2, 1.0, 1.2, 0x734c2f, true); // Nightstand
+  addFurnitureBox(-10.2, 0.26, -14.6, 3.8, 1.75, 1.4, 0x734c2f, true); // Dresser
+
+  // YOUR OWN COZY 3D PET BED (Walk in to sleep inside! Press JUMP to get out!)
+  const petBedGroup = new THREE.Group();
+  petBedGroup.position.set(HOUSE_PET_BED_POS.x, 0.28, HOUSE_PET_BED_POS.z);
+  const petBedOuter = new THREE.Mesh(
+    new THREE.TorusGeometry(1.55, 0.36, 14, 28),
+    new THREE.MeshStandardMaterial({ color: 0xc96b4b, roughness: 0.92 })
+  );
+  petBedOuter.rotation.x = Math.PI / 2;
+  petBedOuter.position.y = 0.24;
+  petBedOuter.castShadow = true;
+  const petBedCushion = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.42, 1.48, 0.24, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf7e3c6, roughness: 0.95 })
+  );
+  petBedCushion.position.y = 0.14;
+  const petBedBlanket = new THREE.Mesh(
+    new THREE.BoxGeometry(1.25, 0.14, 0.95),
+    new THREE.MeshStandardMaterial({ color: 0x6ca6c9, roughness: 0.92 })
+  );
+  petBedBlanket.position.set(-0.35, 0.28, -0.35);
+  petBedBlanket.rotation.y = 0.35;
+  const petBedPillow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.92 })
+  );
+  petBedPillow.scale.set(1.2, 0.55, 0.85);
+  petBedPillow.position.set(0.55, 0.34, -0.55);
+  const bedSignTex = createSignTexture('MY PET BED', 'WALK IN TO SLEEP · JUMP TO EXIT', '#783c26', '#fff2cc');
+  const bedSign = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 0.72, 0.12),
+    new THREE.MeshStandardMaterial({ map: bedSignTex, roughness: 0.55 })
+  );
+  bedSign.position.set(0, 1.35, -1.7);
+  const bedSignPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.25, 8), trimMat);
+  bedSignPost.position.set(0, 0.62, -1.7);
+  petBedGroup.add(petBedOuter, petBedCushion, petBedBlanket, petBedPillow, bedSign, bedSignPost);
+  houseGroup.add(petBedGroup);
+
+  // 4) SPA BATHROOM WITH WORKING 3D BATHTUB, FAUCET, RUNNING WATER & SOAP BUBBLES (x: -2..10, z: -16..-2)
+  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7fbfc, roughness: 0.18, metalness: 0.08 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd9e3eb, metalness: 0.88, roughness: 0.16 });
+  const tubGroup = new THREE.Group();
+  tubGroup.position.set(HOUSE_BATHTUB_POS.x, 0.28, HOUSE_BATHTUB_POS.z);
+
+  // Bathtub sculpted basin walls (open hollow top so you sit RIGHT INSIDE the warm bath!)
+  const tubBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 2.3), porcelainMat);
+  tubBase.position.y = 0.12;
+  const tubWallN = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 0.22), porcelainMat);
+  tubWallN.position.set(0, 0.58, -1.04);
+  const tubWallS = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 0.22), porcelainMat);
+  tubWallS.position.set(0, 0.58, 1.04);
+  const tubWallW = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.05, 2.3), porcelainMat);
+  tubWallW.position.set(-1.98, 0.58, 0);
+  const tubWallE = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.05, 2.3), porcelainMat);
+  tubWallE.position.set(1.98, 0.58, 0);
+
+  // Shiny Chrome Faucet, Spout & Hot/Cold Knobs on East rim
+  const faucetPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.72, 10), chromeMat);
+  faucetPipe.position.set(1.85, 1.32, 0);
+  const faucetSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.65, 10), chromeMat);
+  faucetSpout.rotation.z = Math.PI / 2;
+  faucetSpout.position.set(1.58, 1.56, 0);
+  const knobHot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xe64938, metalness: 0.4, roughness: 0.3 }));
+  knobHot.position.set(1.85, 1.16, -0.35);
+  const knobCold = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0x3b96e6, metalness: 0.4, roughness: 0.3 }));
+  knobCold.position.set(1.85, 1.16, 0.35);
+
+  // Cute Yellow Rubber Ducky perched on the bathtub rim!
+  const duckMat = new THREE.MeshStandardMaterial({ color: 0xffd633, roughness: 0.35 });
+  const duckBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), duckMat);
+  duckBody.scale.set(1.2, 0.85, 0.9);
+  duckBody.position.set(-1.55, 1.2, 0.95);
+  const duckHead = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), duckMat);
+  duckHead.position.set(-1.42, 1.34, 0.95);
+
+  // Animated Running Water Stream from Faucet + Rising Soapy Bathwater + 14 Floating Soap Bubbles!
+  const bathStreamMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.09, 1.2, 10),
+    new THREE.MeshStandardMaterial({ color: 0x7ef2ff, emissive: 0x2cb5d4, emissiveIntensity: 0.45, transparent: true, opacity: 0.82 })
+  );
+  bathStreamMesh.position.set(1.28, 0.95, 0);
+  bathStreamMesh.visible = false;
+
+  const bathWaterMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(3.7, 0.12, 1.85),
+    new THREE.MeshStandardMaterial({ color: 0x6ce8ff, emissive: 0x2692b8, emissiveIntensity: 0.25, roughness: 0.12, transparent: true, opacity: 0.78 })
+  );
+  bathWaterMesh.position.set(0, 0.26, 0);
+  bathWaterMesh.visible = false;
+
+  const bathBubbles = [];
+  const bathBubbleMat = new THREE.MeshStandardMaterial({
+    color: 0xeefbff,
+    emissive: 0x99e8ff,
+    emissiveIntensity: 0.35,
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.78,
+  });
+  for (let i = 0; i < 14; i++) {
+    const bm = new THREE.Mesh(new THREE.SphereGeometry(0.11 + (i % 4) * 0.045, 8, 8), bathBubbleMat);
+    bm.visible = false;
+    tubGroup.add(bm);
+    bathBubbles.push({
+      mesh: bm,
+      bx: (Math.sin(i * 2.1) * 1.3),
+      bz: (Math.cos(i * 1.7) * 0.65),
+      phase: i * 0.8,
+    });
+  }
+
+  tubGroup.add(tubBase, tubWallN, tubWallS, tubWallW, tubWallE, faucetPipe, faucetSpout, knobHot, knobCold, duckBody, duckHead, bathStreamMesh, bathWaterMesh);
+  houseGroup.add(tubGroup);
+
+  // Bathmat, Vanity Sink, Mirror & Towel Rack
+  const bathMatMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.05, 1.4), new THREE.MeshStandardMaterial({ color: 0x4ca6a8, roughness: 0.95 }));
+  bathMatMesh.position.set(HOUSE_BATHTUB_POS.x, 0.3, HOUSE_BATHTUB_POS.z + 1.9);
+  houseGroup.add(bathMatMesh);
+  addFurnitureBox(0.2, 0.26, -14.8, 3.2, 1.45, 1.2, 0xeaeff2, true); // Vanity
+  addFurnitureBox(0.2, 2.2, -15.4, 2.4, 1.8, 0.12, 0xc7e6f5, false); // Mirror
+
+  let bathActive = false;
+  let bathFillLevel = 0;
+  function setBathActive(active) {
+    bathActive = !!active;
+    if (!bathActive) {
+      bathStreamMesh.visible = false;
+    }
+  }
+
+  // 5) SUNROOM / GARDEN MUDROOM (Far-NE: x 10..20, z -16..-2)
+  addFurnitureBox(18.2, 0.26, -9.2, 2.0, 1.0, 3.2, 0x8d6341, true); // Bench
+  for (const [px, pz] of [[11.6, -14.2], [18.4, -3.5], [11.8, -3.5]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.36, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0xb85d3d, roughness: 0.85 }));
+    pot.position.set(px, 0.62, pz);
+    const fern = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3f8a3b, roughness: 0.85 }));
+    fern.position.set(px, 1.48, pz);
     houseGroup.add(pot, fern);
   }
 
-  // 5. BACKYARD WOODEN FENCE (with wide front & back openings so you can run, jump, fly, or burrow!)
+  // 5. BACKYARD WOODEN FENCE (expanded cleanly around the bigger 40x26 house!)
   const fenceMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.82 });
   function addFenceRun(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1);
@@ -696,13 +1189,13 @@ export function createWorld(scene, skyScene = scene) {
       'fence'
     );
   }
-  // Backyard fence with open North gate (x: 4..10) and Front opening (z: +16)
-  addFenceRun(-24, -22, 4, -22);
-  addFenceRun(10, -22, 24, -22);
-  addFenceRun(-24, -22, -24, 14);
-  addFenceRun(24, -22, 24, 14);
-  addFenceRun(-24, 14, -5, 14);
-  addFenceRun(5, 14, 24, 14);
+  // Expanded yard fence (x: -25..25, z: -24..16) with wide open North gate & Front driveway gap
+  addFenceRun(-25, -24, 10, -24);
+  addFenceRun(18, -24, 25, -24);
+  addFenceRun(-25, -24, -25, 16);
+  addFenceRun(25, -24, 25, 16);
+  addFenceRun(-25, 16, -6, 16);
+  addFenceRun(6, 16, 25, 16);
 
   // 6. LITTLE STREETS & NEIGHBORHOOD
   const asphaltTex = createEnvTexture('asphalt');
@@ -804,6 +1297,13 @@ export function createWorld(scene, skyScene = scene) {
     { x: 114, z: 40, w: 12, d: 9.5, color: 0xf5e9d6, roof: 0x874e38, faceZ: -1 },
   ];
 
+  const cottageSidingTex = createEnvTexture('siding').clone();
+  cottageSidingTex.needsUpdate = true;
+  cottageSidingTex.repeat.set(3, 2);
+  const cottageShingleTex = createEnvTexture('shingles').clone();
+  cottageShingleTex.needsUpdate = true;
+  cottageShingleTex.repeat.set(4, 3);
+
   for (const c of cottages) {
     const g = new THREE.Group();
     g.position.set(c.x, 0, c.z);
@@ -813,23 +1313,65 @@ export function createWorld(scene, skyScene = scene) {
     found.position.y = 0.27;
     found.receiveShadow = true;
 
-    // Main House Siding Walls
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(c.w, 5.4, c.d),
-      new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.84 })
-    );
+    // Main House Clapboard Siding Walls
+    const cottageWallMat = new THREE.MeshStandardMaterial({
+      map: cottageSidingTex,
+      bumpMap: cottageSidingTex,
+      bumpScale: 0.04,
+      color: c.color,
+      roughness: 0.82,
+    });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(c.w, 5.4, c.d), cottageWallMat);
     body.position.y = 3.2;
     body.castShadow = true;
     body.receiveShadow = true;
 
-    // Overhanging Pitched Gable/Hipped Shingle Roof + Brick Chimney
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.78, 4.1, 4),
-      new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.82 })
-    );
-    roof.position.y = 7.9;
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
+    // Normal Pitched Gable Shingle Roof (2 clean slopes + ridge cap + closed triangular gable walls + white eave fascia!)
+    const cEaveY = 5.9;
+    const cRise = 3.2;
+    const cHalfZ = c.d / 2 + 0.72;
+    const cSlopeLen = Math.hypot(cHalfZ, cRise);
+    const cAngle = Math.atan2(cRise, cHalfZ);
+    const cRoofMat = new THREE.MeshStandardMaterial({
+      map: cottageShingleTex,
+      bumpMap: cottageShingleTex,
+      bumpScale: 0.1,
+      color: c.roof,
+      roughness: 0.86,
+    });
+    const roofGroup = new THREE.Group();
+    const slopeN = new THREE.Mesh(new THREE.BoxGeometry(c.w + 1.3, 0.26, cSlopeLen + 0.22), cRoofMat);
+    slopeN.position.set(0, cEaveY + cRise / 2, -cHalfZ / 2);
+    slopeN.rotation.x = -cAngle;
+    slopeN.castShadow = true;
+    slopeN.receiveShadow = true;
+    const slopeS = new THREE.Mesh(new THREE.BoxGeometry(c.w + 1.3, 0.26, cSlopeLen + 0.22), cRoofMat);
+    slopeS.position.set(0, cEaveY + cRise / 2, cHalfZ / 2);
+    slopeS.rotation.x = cAngle;
+    slopeS.castShadow = true;
+    slopeS.receiveShadow = true;
+    const cRidge = new THREE.Mesh(new THREE.BoxGeometry(c.w + 1.35, 0.24, 0.42), cRoofMat);
+    cRidge.position.set(0, cEaveY + cRise + 0.08, 0);
+    roofGroup.add(slopeN, slopeS, cRidge);
+
+    for (const ez of [-cHalfZ, cHalfZ]) {
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(c.w + 1.35, 0.22, 0.18), whiteTrimMat);
+      eave.position.set(0, cEaveY - 0.02, ez);
+      roofGroup.add(eave);
+    }
+    const cGableShape = new THREE.Shape();
+    cGableShape.moveTo(-c.d / 2, 0);
+    cGableShape.lineTo(c.d / 2, 0);
+    cGableShape.lineTo(0, cRise + 0.04);
+    cGableShape.closePath();
+    const cGableGeo = new THREE.ExtrudeGeometry(cGableShape, { depth: 0.34, bevelEnabled: false });
+    cGableGeo.rotateY(Math.PI / 2);
+    for (const gx of [-c.w / 2, c.w / 2 - 0.34]) {
+      const gm = new THREE.Mesh(cGableGeo, cottageWallMat);
+      gm.position.set(gx, cEaveY - 0.04, 0);
+      gm.castShadow = true;
+      roofGroup.add(gm);
+    }
 
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 1.3), new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 }));
     chimney.position.set(c.w * 0.24, 8.2, -c.d * 0.16);
@@ -838,8 +1380,9 @@ export function createWorld(scene, skyScene = scene) {
     const fz = c.faceZ * (c.d / 2);
     const porch = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.45, 2.0), stoneStepMat);
     porch.position.set(0, 0.25, fz + c.faceZ * 1.0);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.25, 2.2), new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.8 }));
-    awning.position.set(0, 3.55, fz + c.faceZ * 1.05);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 2.3), cRoofMat);
+    awning.position.set(0, 3.58, fz + c.faceZ * 1.05);
+    awning.rotation.x = c.faceZ * 0.16;
     for (const px of [-1.9, 1.9]) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 3.1, 6), whiteTrimMat);
       col.position.set(px, 1.95, fz + c.faceZ * 1.85);
@@ -864,77 +1407,79 @@ export function createWorld(scene, skyScene = scene) {
       g.add(wf, wg, bush);
     }
 
-    g.add(found, body, roof, chimney, porch, awning, doorFrame, door, knob);
+    g.add(found, body, roofGroup, chimney, porch, awning, doorFrame, door, knob);
     scene.add(g);
     addBoxCollider(colliders, c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, 6.2, 'cottage');
   }
 
-  // === MASSIVE, ULTRA-REALISTIC CONNECTED MAIN-WORLD 3D PET ADOPTION CENTER (x: -116..-60, z: 42..90) ===
-  // 3.2x Bigger multi-room campus: Grand Portico, Parking Lot, Reception Lobby, 5 Glass/Steel Kennels,
-  // Vet & Grooming Clinic, Indoor/Outdoor Agility Play Yard, 2 Escape Exits, and 4 lifelike Adopters!
+  // === MASSIVE, HYPER-REALISTIC CONNECTED MAIN-WORLD 3D PET ADOPTION CENTER (80m x 64m: x: -140..-60, z: 42..106) ===
+  // Way bigger & life-like: Striped Parking Lot, Grand Portico, Atrium Lobby, Pet Supply Boutique,
+  // 10 Glass/Steel Adoption Suites with 10 LIVING ANIMATED 3D ANIMALS UP FOR ADOPTION, Vet & Spa Clinic,
+  // Huge Grassy Agility Play Park, 2 Escape Exits, and 6 Lifelike Roaming Adopters!
   const mainAdoptionRoof = new THREE.Group();
   scene.add(mainAdoptionRoof);
+  const adoptablePets = [];
 
-  // Exterior Concrete Sidewalk Apron & Paved Visitor Parking Lot (North side, z: 32..42)
+  // Exterior Concrete Sidewalk Apron & Paved Visitor Parking Lot (North side, z: 31..42)
   const adoptApron = new THREE.Mesh(
-    new THREE.BoxGeometry(62, 0.16, 56),
+    new THREE.BoxGeometry(88, 0.16, 72),
     new THREE.MeshStandardMaterial({ color: 0xc2c5ca, roughness: 0.86 })
   );
-  adoptApron.position.set(-88, 0.08, 66);
+  adoptApron.position.set(-100, 0.08, 74);
   adoptApron.receiveShadow = true;
   scene.add(adoptApron);
 
   const parkingLot = new THREE.Mesh(
-    new THREE.BoxGeometry(56, 0.08, 11),
+    new THREE.BoxGeometry(80, 0.08, 12),
     new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.9 })
   );
-  parkingLot.position.set(-88, 0.05, 36.2);
+  parkingLot.position.set(-100, 0.05, 35.8);
   parkingLot.receiveShadow = true;
   scene.add(parkingLot);
   const parkStripeMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.65 });
-  for (let px = -112; px <= -64; px += 6) {
-    if (px > -94 && px < -82) continue; // Keep front walkway clear
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 6.2), parkStripeMat);
-    st.position.set(px, 0.11, 36.2);
+  for (let px = -136; px <= -64; px += 6) {
+    if (px > -101 && px < -87) continue; // Keep grand walkway clear
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 6.4), parkStripeMat);
+    st.position.set(px, 0.11, 35.8);
     scene.add(st);
   }
 
-  // Polished Warm Oak & Tile Interior Floor (56 x 48)
+  // Polished Warm Oak & Tile Interior Floor (80 x 64)
   const adoptionFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(56.4, 0.24, 48.4),
-    new THREE.MeshStandardMaterial({ map: floorTex, color: 0xefe7da, roughness: 0.58 })
+    new THREE.BoxGeometry(80.4, 0.24, 64.4),
+    new THREE.MeshStandardMaterial({ map: floorTex, color: 0xf0e8dc, roughness: 0.56 })
   );
-  adoptionFloor.position.set(-88, 0.16, 66);
+  adoptionFloor.position.set(-100, 0.16, 74);
   adoptionFloor.receiveShadow = true;
   scene.add(adoptionFloor);
 
-  // Indoor/Outdoor Grassy Agility Play Yard Pad (South Wing: x -98..-62, z 74..89)
+  // Huge Grassy Meet-and-Greet Agility Play Park (South Wing: x -116..-62, z 74..104)
   const playYardPad = new THREE.Mesh(
-    new THREE.BoxGeometry(34, 0.26, 14.5),
-    new THREE.MeshStandardMaterial({ color: 0x5ba346, roughness: 0.92 })
+    new THREE.BoxGeometry(52, 0.26, 29),
+    new THREE.MeshStandardMaterial({ color: 0x57a343, roughness: 0.92 })
   );
-  playYardPad.position.set(-80, 0.19, 81.5);
+  playYardPad.position.set(-89, 0.19, 89);
   playYardPad.receiveShadow = true;
   scene.add(playYardPad);
 
-  // Vet Clinic Clean Blue-White Tile Floor (East Wing: x -76..-61, z 43..72)
+  // Vet Clinic & Spa Clean Blue-White Tile Floor (East Wing: x -78..-61, z 43..73)
   const vetTileFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(15.2, 0.26, 29),
-    new THREE.MeshStandardMaterial({ color: 0xd9eef5, roughness: 0.42 })
+    new THREE.BoxGeometry(17.2, 0.26, 30),
+    new THREE.MeshStandardMaterial({ color: 0xd9eef5, roughness: 0.4 })
   );
-  vetTileFloor.position.set(-68.5, 0.19, 57.5);
+  vetTileFloor.position.set(-69.5, 0.19, 58);
   vetTileFloor.receiveShadow = true;
   scene.add(vetTileFloor);
 
   const adoptionWallMat = new THREE.MeshStandardMaterial({ color: 0xf7f2ea, roughness: 0.78 });
   const adoptionBrickBaseMat = new THREE.MeshStandardMaterial({ color: 0xa6624b, roughness: 0.86 });
   const adoptionTrimMat = new THREE.MeshStandardMaterial({ color: 0x1d6c99, roughness: 0.52 });
-  const adoptionGlassMat = new THREE.MeshStandardMaterial({ color: 0xcff2ff, roughness: 0.08, metalness: 0.22, transparent: true, opacity: 0.36 });
+  const adoptionGlassMat = new THREE.MeshStandardMaterial({ color: 0xcff2ff, roughness: 0.08, metalness: 0.22, transparent: true, opacity: 0.34 });
   const adoptionCageMat = new THREE.MeshStandardMaterial({ color: 0x3b444f, metalness: 0.75, roughness: 0.32 });
   const adoptionWoodMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8f5e36, roughness: 0.68 });
   const steelTableMat = new THREE.MeshStandardMaterial({ color: 0xc8d2dc, metalness: 0.75, roughness: 0.24 });
 
-  function addAdoptionWall(x1, z1, x2, z2, height = 6.2, mat = adoptionWallMat, tag = 'wall', hasGlass = false) {
+  function addAdoptionWall(x1, z1, x2, z2, height = 6.6, mat = adoptionWallMat, tag = 'wall', hasGlass = false) {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const cx = (x1 + x2) / 2;
     const cz = (z1 + z2) / 2;
@@ -962,116 +1507,119 @@ export function createWorld(scene, skyScene = scene) {
     addBoxCollider(colliders, Math.min(x1, x2) - 0.38, Math.max(x1, x2) + 0.38, Math.min(z1, z2) - 0.38, Math.max(z1, z2) + 0.38, height, tag);
   }
 
-  // Exterior Architectural Walls with Panoramic Front Storefront Glass & TWO Escape Doors!
-  // North Grand Entrance open at x: -92..-84, z = 42
-  addAdoptionWall(-116, 42, -92, 42, 6.2, adoptionWallMat, 'wall', true);
-  addAdoptionWall(-84, 42, -60, 42, 6.2, adoptionWallMat, 'wall', true);
-  // South Back Play-Yard Exit open at x: -77..-71, z = 90
-  addAdoptionWall(-116, 90, -77, 90, 6.2, adoptionWallMat, 'wall');
-  addAdoptionWall(-71, 90, -60, 90, 6.2, adoptionWallMat, 'wall');
-  addAdoptionWall(-116, 42, -116, 90, 6.2, adoptionWallMat, 'wall');
-  addAdoptionWall(-60, 42, -60, 90, 6.2, adoptionWallMat, 'wall', true);
+  // Exterior Architectural Walls with Panoramic Storefront Glass & TWO Wide Escape Doors!
+  // North Grand Entrance open at x: -99..-89, z = 42
+  addAdoptionWall(-140, 42, -99, 42, 6.6, adoptionWallMat, 'wall', true);
+  addAdoptionWall(-89, 42, -60, 42, 6.6, adoptionWallMat, 'wall', true);
+  // South Play-Yard Exit open at x: -84..-76, z = 106
+  addAdoptionWall(-140, 106, -84, 106, 6.6, adoptionWallMat, 'wall');
+  addAdoptionWall(-76, 106, -60, 106, 6.6, adoptionWallMat, 'wall');
+  addAdoptionWall(-140, 42, -140, 106, 6.6, adoptionWallMat, 'wall');
+  addAdoptionWall(-60, 42, -60, 106, 6.6, adoptionWallMat, 'wall', true);
 
-  // Grand Entrance Portico Canopy, 4 Stone Pillars, Flower Planters & Illuminated Storefront Signboard!
-  const porticoRoof = new THREE.Mesh(new THREE.BoxGeometry(16, 0.55, 5.2), adoptionTrimMat);
-  porticoRoof.position.set(-88, 5.8, 39.6);
+  // Grand Entrance Portico Canopy, 4 Stone Pillars, Flower Planters & Giant Illuminated Storefront Sign!
+  const porticoRoof = new THREE.Mesh(new THREE.BoxGeometry(20, 0.55, 5.8), adoptionTrimMat);
+  porticoRoof.position.set(-94, 6.1, 39.2);
   porticoRoof.castShadow = true;
   scene.add(porticoRoof);
-  for (const px of [-94.8, -91.4, -84.6, -81.2]) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.5, 10), adoptionWallMat);
-    col.position.set(px, 2.9, 37.5);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.75), adoptionBrickBaseMat);
-    base.position.set(px, 0.6, 37.5);
+  for (const px of [-102.5, -98.2, -89.8, -85.5]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 5.8, 10), adoptionWallMat);
+    col.position.set(px, 3.05, 36.8);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.1, 0.82), adoptionBrickBaseMat);
+    base.position.set(px, 0.65, 36.8);
     scene.add(col, base);
   }
   const adoptBannerMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(16.5, 2.1),
+    new THREE.PlaneGeometry(24, 2.6),
     new THREE.MeshStandardMaterial({
-      map: createSignTexture('PAWS & HAVEN PET ADOPTION CENTER', 'ADOPT A FRIEND · VET CLINIC & PLAY YARD', '#195478', '#ffe885'),
+      map: createSignTexture('PAWS & HAVEN GRAND PET ADOPTION CENTER', 'ADOPT A NEW BEST FRIEND · 10 PET SUITES · VET CLINIC & PLAY PARK', '#195478', '#ffe885'),
       side: THREE.DoubleSide,
     })
   );
-  adoptBannerMesh.position.set(-88, 7.1, 41.55);
+  adoptBannerMesh.position.set(-94, 7.6, 41.55);
   adoptBannerMesh.rotation.y = Math.PI;
-  const adoptSignBacking = new THREE.Mesh(new THREE.BoxGeometry(17.2, 2.4, 0.45), adoptionTrimMat);
-  adoptSignBacking.position.set(-88, 7.1, 41.85);
+  const adoptSignBacking = new THREE.Mesh(new THREE.BoxGeometry(24.8, 2.9, 0.45), adoptionTrimMat);
+  adoptSignBacking.position.set(-94, 7.6, 41.85);
   scene.add(adoptBannerMesh, adoptSignBacking);
 
-  // Front Landscaped Flower Planters flanking the entrance
-  for (const bx of [-98, -78]) {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.75, 1.5), adoptionBrickBaseMat);
-    box.position.set(bx, 0.5, 40.8);
-    const hedge = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.65, 1.15), shrubMat);
-    hedge.position.set(bx, 1.1, 40.8);
+  // Front Landscaped Flower Planters flanking the grand portico
+  for (const bx of [-108, -80]) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.78, 1.6), adoptionBrickBaseMat);
+    box.position.set(bx, 0.5, 40.6);
+    const hedge = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.7, 1.25), shrubMat);
+    hedge.position.set(bx, 1.15, 40.6);
     scene.add(box, hedge);
   }
 
-  // Smart Architectural Roof (cuts away cleanly when player steps inside!)
+  // Smart Architectural Roof with Dual Glass Skylights (cuts away cleanly when player steps inside!)
   const adoptionRoofMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(58.4, 0.65, 50.4),
+    new THREE.BoxGeometry(82.4, 0.65, 66.4),
     new THREE.MeshStandardMaterial({ color: 0x246b94, roughness: 0.72 })
   );
-  adoptionRoofMesh.position.set(-88, 6.55, 66);
-  const roofSkylight = new THREE.Mesh(new THREE.BoxGeometry(18, 0.35, 14), adoptionGlassMat);
-  roofSkylight.position.set(-88, 6.95, 60);
-  mainAdoptionRoof.add(adoptionRoofMesh, roofSkylight);
+  adoptionRoofMesh.position.set(-100, 6.95, 74);
+  const roofSkylight1 = new THREE.Mesh(new THREE.BoxGeometry(24, 0.35, 16), adoptionGlassMat);
+  roofSkylight1.position.set(-94, 7.35, 58);
+  const roofSkylight2 = new THREE.Mesh(new THREE.BoxGeometry(30, 0.35, 18), adoptionGlassMat);
+  roofSkylight2.position.set(-90, 7.35, 88);
+  mainAdoptionRoof.add(adoptionRoofMesh, roofSkylight1, roofSkylight2);
 
-  // --- INTERIOR ZONE 1: GRAND RECEPTION LOBBY (Desk, Dual Monitors, Waiting Benches, Pet Supply Wall) ---
-  const recDesk = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.35, 2.0), adoptionWoodMat);
-  recDesk.position.set(-86, 0.9, 52);
+  // --- INTERIOR ZONE 1: GRAND ATRIUM RECEPTION LOBBY & PET BOUTIQUE ---
+  const recDesk = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.35, 2.2), adoptionWoodMat);
+  recDesk.position.set(-94, 0.9, 53);
   recDesk.castShadow = true;
-  const recCounterTop = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.16, 2.3), new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.32 }));
-  recCounterTop.position.set(-86, 1.62, 52);
+  const recCounterTop = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.16, 2.5), new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.32 }));
+  recCounterTop.position.set(-94, 1.62, 53);
   scene.add(recDesk, recCounterTop);
-  addBoxCollider(colliders, -90.5, -81.5, 50.8, 53.2, 1.8, 'furniture');
-  for (const mx of [-88, -84]) {
+  addBoxCollider(colliders, -99.5, -88.5, 51.8, 54.2, 1.8, 'furniture');
+  for (const mx of [-96.5, -91.5]) {
     const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.1), new THREE.MeshStandardMaterial({ color: 0x1c2630, emissive: 0x3596d4, emissiveIntensity: 0.55 }));
-    mon.position.set(mx, 2.15, 51.8);
+    mon.position.set(mx, 2.15, 52.8);
     const stand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.14), steelTableMat);
-    stand.position.set(mx, 1.82, 51.8);
+    stand.position.set(mx, 1.82, 52.8);
     scene.add(mon, stand);
   }
   const deskSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.8, 1.1),
-    new THREE.MeshStandardMaterial({ map: createSignTexture('ADOPTION DESK & CHECK-IN', 'WELCOME NEW PET PARENTS!', '#1d5d82', '#ffffff'), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(8.5, 1.25),
+    new THREE.MeshStandardMaterial({ map: createSignTexture('ADOPTION DESK & CHECK-IN', 'MEET YOUR NEW BEST FRIEND TODAY!', '#1d5d82', '#ffffff'), side: THREE.DoubleSide })
   );
-  deskSign.position.set(-86, 3.6, 52.8);
+  deskSign.position.set(-94, 3.8, 53.9);
   deskSign.rotation.y = Math.PI;
   scene.add(deskSign);
 
-  // Waiting Room Benches + Pet Food & Supplies Display Shelf
-  for (const [bx, bz] of [[-95, 46.5], [-79, 46.5]]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.58, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a6e8c, roughness: 0.72 }));
-    bench.position.set(bx, 0.55, bz);
-    scene.add(bench);
+  // Comfy Waiting Lounge Sofas + Pet Food & Boutique Shelves
+  for (const [bx, bz] of [[-107, 47], [-82, 47]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.65, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a6e8c, roughness: 0.72 }));
+    bench.position.set(bx, 0.58, bz);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.85, 0.28), new THREE.MeshStandardMaterial({ color: 0x2f5b75, roughness: 0.78 }));
+    back.position.set(bx, 1.05, bz + 0.55);
+    scene.add(bench, back);
   }
-  const supplyShelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 7.5), adoptionWoodMat);
-  supplyShelf.position.set(-76.8, 1.9, 50);
+  const supplyShelf = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.6, 10.5), adoptionWoodMat);
+  supplyShelf.position.set(-80, 2.0, 56);
   scene.add(supplyShelf);
-  const bagColors = [0xe85a4f, 0x3da35d, 0xf2b838, 0x4585c4];
-  for (let i = 0; i < 8; i++) {
+  const bagColors = [0xe85a4f, 0x3da35d, 0xf2b838, 0x4585c4, 0x9b5de5];
+  for (let i = 0; i < 12; i++) {
     const bag = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.78, 0.65),
+      new THREE.BoxGeometry(0.68, 0.82, 0.68),
       new THREE.MeshStandardMaterial({ color: bagColors[i % bagColors.length], roughness: 0.78 })
     );
-    bag.position.set(-76.5, 0.8 + Math.floor(i / 4) * 1.1, 47.5 + (i % 4) * 1.6);
+    bag.position.set(-79.6, 0.85 + Math.floor(i / 6) * 1.2, 51.8 + (i % 6) * 1.65);
     scene.add(bag);
   }
 
-  // --- INTERIOR ZONE 2: WEST WING — 5 REALISTIC GLASS & STEEL ADOPTION KENNELS (x: -115..-100, z: 45..86) ---
-  // Player's Breakable Holding Kennel is Kennel #2 (x: -115..-100, z: 54..66) — Break East Steel Bar Latch (x: -100, z: 60)!
-  addAdoptionWall(-115, 54, -100, 54, 3.0, adoptionCageMat, 'fence');
-  addAdoptionWall(-115, 66, -100, 66, 3.0, adoptionCageMat, 'fence');
-  addAdoptionWall(-100, 54, -100, 57.6, 3.0, adoptionCageMat, 'fence');
-  addAdoptionWall(-100, 62.4, -100, 66, 3.0, adoptionCageMat, 'fence');
+  // --- INTERIOR ZONE 2: WEST ADOPTION GALLERY — YOUR BREAKABLE KENNEL + 10 LIVING ANIMATED 3D ADOPT-ME PET SUITES! ---
+  // Player's Breakable Holding Kennel (x: -138..-120, z: 54..66) — Break East Steel Bar Latch (x: -120, z: 60)!
+  addAdoptionWall(-138, 54, -120, 54, 3.2, adoptionCageMat, 'fence');
+  addAdoptionWall(-138, 66, -120, 66, 3.2, adoptionCageMat, 'fence');
+  addAdoptionWall(-120, 54, -120, 57.6, 3.2, adoptionCageMat, 'fence');
+  addAdoptionWall(-120, 62.4, -120, 66, 3.2, adoptionCageMat, 'fence');
 
-  // Breakable Steel-Bar Kennel Latch Gate (x: -100, z: 57.6..62.4) with readable sign!
   const mainKennelDoor = new THREE.Group();
-  mainKennelDoor.position.set(-100, 0.25, 60);
+  mainKennelDoor.position.set(ADOPTION_BOUNDS.kennelGateX, 0.25, ADOPTION_BOUNDS.kennelGateZ);
   const kBarMat = new THREE.MeshStandardMaterial({ color: 0x8ea0b0, metalness: 0.84, roughness: 0.24 });
   for (let kz = -2.0; kz <= 2.01; kz += 0.5) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.8, 8), kBarMat);
-    bar.position.set(0, 1.4, kz);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.0, 8), kBarMat);
+    bar.position.set(0, 1.5, kz);
     mainKennelDoor.add(bar);
   }
   const kLatch = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 4.4), new THREE.MeshStandardMaterial({ color: 0xe6a632, roughness: 0.45 }));
@@ -1080,81 +1628,129 @@ export function createWorld(scene, skyScene = scene) {
     new THREE.PlaneGeometry(3.4, 0.65),
     new THREE.MeshStandardMaterial({ map: createSignTexture('HIT LATCH (F)', 'BREAK OUT TO ESCAPE!', '#8a2323', '#ffe878'), side: THREE.DoubleSide })
   );
-  kSign.position.set(-0.2, 2.2, 0);
+  kSign.position.set(-0.2, 2.3, 0);
   kSign.rotation.y = -Math.PI / 2;
   mainKennelDoor.add(kLatch, kSign);
   scene.add(mainKennelDoor);
 
-  const mainKennelCollider = { minX: -100.5, maxX: -99.5, minZ: 57.5, maxZ: 62.5, height: 3.1, tag: 'fence' };
+  const mainKennelCollider = { minX: -120.5, maxX: -119.5, minZ: 57.5, maxZ: 62.5, height: 3.2, tag: 'fence' };
   colliders.push(mainKennelCollider);
 
   let mainAdoptionKennelOpen = false;
   function setMainAdoptionKennelOpen(open) {
     mainAdoptionKennelOpen = open;
     mainKennelDoor.visible = !open;
-    mainKennelCollider.height = open ? -10 : 3.1;
+    mainKennelCollider.height = open ? -10 : 3.2;
   }
 
-  // Cozy Pet Beds, Stainless Food/Water Bowls & Toys inside ALL 5 Adoption Kennels (including Player's!)
-  const bedColors = [0xd95f6a, 0x3f8ec4, 0x4ca66b, 0xe8a23a, 0x8f5fd9];
+  // Cozy Bed & Bowls inside YOUR Holding Suite
   const bowlMat = new THREE.MeshStandardMaterial({ color: 0xd0d7de, metalness: 0.8, roughness: 0.22 });
-  for (let ki = 0; ki < 5; ki++) {
-    const kz = 48 + ki * 9.5;
-    if (ki !== 1) {
-      // Partition dividers for the neighboring 4 adoption suites
-      const part = new THREE.Mesh(new THREE.BoxGeometry(12, 2.4, 0.2), adoptionGlassMat);
-      part.position.set(-108, 1.4, kz + 4.4);
-      scene.add(part);
-    }
-    const bed = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.3, 14), new THREE.MeshStandardMaterial({ color: bedColors[ki], roughness: 0.88 }));
-    bed.position.set(-111.5, 0.4, kz);
-    const waterBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 10), bowlMat);
-    waterBowl.position.set(-105.5, 0.36, kz - 1.4);
-    const foodBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 10), bowlMat);
-    foodBowl.position.set(-105.5, 0.36, kz + 1.4);
-    const toy = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffd230, roughness: 0.5 }));
-    toy.position.set(-108.5, 0.48, kz + 1.8);
-    scene.add(bed, waterBowl, foodBowl, toy);
+  const mySuiteBed = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.3, 14), new THREE.MeshStandardMaterial({ color: 0x3f8ec4, roughness: 0.88 }));
+  mySuiteBed.position.set(-134, 0.4, 60);
+  scene.add(mySuiteBed);
+
+  // 10 REALISTIC GLASS ADOPTION SUITES WITH 10 LIVING ANIMATED 3D ANIMALS UP FOR ADOPTION!!
+  const adoptSuiteSpecs = [
+    { id: 'dog', label: 'BUDDY · GOLDEN RETRIEVER', x: -129, z: 48, bedCol: 0xd95f6a },
+    { id: 'cat', label: 'LUNA · TABBY CAT', x: -129, z: 72, bedCol: 0x4ca66b },
+    { id: 'rabbit', label: 'SNOWBALL · ARCTIC RABBIT', x: -129, z: 83, bedCol: 0xe8a23a },
+    { id: 'dwarf_hamster', label: 'PEANUT · DWARF HAMSTER', x: -129, z: 94, bedCol: 0x8f5fd9 },
+    { id: 'guinea_pig', label: 'MOCHI · GUINEA PIG', x: -129, z: 101.5, bedCol: 0xe67e22 },
+    { id: 'fennec_fox', label: 'SUNNY · FENNEC FOX', x: -112, z: 62, bedCol: 0xf0b838 },
+    { id: 'red_panda', label: 'MAPLE · RED PANDA', x: -112, z: 72, bedCol: 0xd94b34 },
+    { id: 'parrot', label: 'RIO · MACAW PARROT', x: -102, z: 64, bedCol: 0x24a89e },
+    { id: 'ferret', label: 'NOODLE · FERRET', x: -112, z: 82, bedCol: 0x5c80bc },
+    { id: 'quokka', label: 'SMILEY · QUOKKA', x: -112, z: 92, bedCol: 0x7cb556 },
+  ];
+  adoptSuiteSpecs.forEach((su, idx) => {
+    const sg = new THREE.Group();
+    sg.position.set(su.x, 0.28, su.z);
+    // Glass boutique suite surround (6.8 x 6.4)
+    const gN = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.4, 0.14), adoptionGlassMat);
+    gN.position.set(0, 1.2, -3.1);
+    const gS = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.4, 0.14), adoptionGlassMat);
+    gS.position.set(0, 1.2, 3.1);
+    const gE = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 6.2), adoptionGlassMat);
+    gE.position.set(3.4, 1.2, 0);
+    const gW = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 6.2), adoptionGlassMat);
+    gW.position.set(-3.4, 1.2, 0);
+    const bed = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.24, 12), new THREE.MeshStandardMaterial({ color: su.bedCol, roughness: 0.9 }));
+    bed.position.set(-1.6, 0.16, -1.4);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.18, 10), bowlMat);
+    bowl.position.set(1.6, 0.14, 1.4);
+    const plaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 0.65),
+      new THREE.MeshStandardMaterial({ map: createSignTexture('ADOPT ME!', su.label, '#1d5d82', '#ffe885'), side: THREE.DoubleSide })
+    );
+    plaque.position.set(3.52, 2.2, 0);
+    plaque.rotation.y = Math.PI / 2;
+    sg.add(gN, gS, gE, gW, bed, bowl, plaque);
+    scene.add(sg);
+
+    const rig = buildAnimalModel(su.id);
+    rig.root.position.set(su.x, 0.32, su.z);
+    scene.add(rig.root);
+    adoptablePets.push({ id: su.id, rig, cx: su.x, cz: su.z, phase: idx * 1.1 });
+  });
+
+  // --- INTERIOR ZONE 3: EXPANDED VET EXAM & GROOMING SPA CLINIC (East Wing: x -77..-61, z 44..72) ---
+  for (const vz of [51, 60]) {
+    const vetTable = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.9), steelTableMat);
+    vetTable.position.set(-67.5, 0.85, vz);
+    scene.add(vetTable);
+  }
+  const vetCabinet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.8, 14), new THREE.MeshStandardMaterial({ color: 0xf0f5f7, roughness: 0.55 }));
+  vetCabinet.position.set(-61.2, 1.6, 58);
+  const groomTub = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.15, 2.0), new THREE.MeshStandardMaterial({ color: 0x62b4d9, roughness: 0.28 }));
+  groomTub.position.set(-67.5, 0.82, 68);
+  const vetSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 1.2),
+    new THREE.MeshStandardMaterial({ map: createSignTexture('🩺 VET CLINIC & PET SPA', 'EXAMS, VACCINES & GROOMING CARE', '#1f7a68', '#ffffff'), side: THREE.DoubleSide })
+  );
+  vetSign.position.set(-61.2, 4.4, 58);
+  vetSign.rotation.y = -Math.PI / 2;
+  scene.add(vetCabinet, groomTub, vetSign);
+  addBoxCollider(colliders, -69.5, -65.5, 50.0, 52.0, 1.6, 'furniture');
+
+  // --- INTERIOR ZONE 4: HUGE GRASSY AGILITY & MEET-AND-GREET PLAY PARK (z: 74..104) ---
+  for (const [tx, tz] of [[-95, 84], [-76, 94]]) {
+    const agTunnel = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.2, 1.2, 5.8, 12, 1, true),
+      new THREE.MeshStandardMaterial({ color: tx < -85 ? 0xe6493e : 0x3894d9, roughness: 0.65, side: THREE.DoubleSide })
+    );
+    agTunnel.rotation.z = Math.PI / 2;
+    agTunnel.position.set(tx, 1.4, tz);
+    scene.add(agTunnel);
+  }
+  // Wooden Agility A-Frame Ramp + Hoop Jump + 2 Tall Cat Climbing Towers!
+  const rampL = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.6), adoptionWoodMat);
+  rampL.position.set(-86, 1.45, 96);
+  rampL.rotation.z = 0.42;
+  const rampR = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.6), adoptionWoodMat);
+  rampR.position.set(-82, 1.45, 96);
+  rampR.rotation.z = -0.42;
+  const jumpHoop = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.14, 8, 18), new THREE.MeshStandardMaterial({ color: 0xffc830, roughness: 0.4 }));
+  jumpHoop.position.set(-72, 1.9, 82);
+  scene.add(rampL, rampR, jumpHoop);
+  for (const [cx, cz] of [[-68, 86], [-100, 96]]) {
+    const catBase = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.2, 2.0), adoptionWoodMat);
+    catBase.position.set(cx, 0.4, cz);
+    const catPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0xd4b68c, roughness: 0.95 }));
+    catPost.position.set(cx, 2.0, cz);
+    const catPerch = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0x8f6b4a, roughness: 0.88 }));
+    catPerch.position.set(cx, 3.65, cz);
+    scene.add(catBase, catPost, catPerch);
   }
 
-  // --- INTERIOR ZONE 3: VET EXAM & GROOMING CLINIC (East Wing: x -74..-62, z 45..70) ---
-  const vetTable = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 1.8), steelTableMat);
-  vetTable.position.set(-67, 0.85, 56);
-  const vetCabinet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 8.5), new THREE.MeshStandardMaterial({ color: 0xf0f5f7, roughness: 0.55 }));
-  vetCabinet.position.set(-61.2, 1.5, 58);
-  const groomTub = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 1.8), new THREE.MeshStandardMaterial({ color: 0x62b4d9, roughness: 0.28 }));
-  groomTub.position.set(-67, 0.8, 65);
-  const vetSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 1.05),
-    new THREE.MeshStandardMaterial({ map: createSignTexture('🩺 VET CLINIC & GROOMING', 'HEALTH CHECKS & SPA CARE', '#1f7a68', '#ffffff'), side: THREE.DoubleSide })
-  );
-  vetSign.position.set(-61.2, 4.1, 58);
-  vetSign.rotation.y = -Math.PI / 2;
-  scene.add(vetTable, vetCabinet, groomTub, vetSign);
-  addBoxCollider(colliders, -68.8, -65.2, 55.0, 57.0, 1.6, 'furniture');
-
-  // --- INTERIOR ZONE 4: AGILITY PLAY YARD (Tunnel, Ramp, Cat Tree Tower!) ---
-  const agTunnel = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.15, 1.15, 5.2, 12, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xe6493e, roughness: 0.65, side: THREE.DoubleSide })
-  );
-  agTunnel.rotation.z = Math.PI / 2;
-  agTunnel.position.set(-85, 1.35, 81.5);
-  const catBase = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), adoptionWoodMat);
-  catBase.position.set(-72, 0.4, 82);
-  const catPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0xd4b68c, roughness: 0.95 }));
-  catPost.position.set(-72, 1.8, 82);
-  const catPerch = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0x8f6b4a, roughness: 0.88 }));
-  catPerch.position.set(-72, 3.25, 82);
-  scene.add(agTunnel, catBase, catPost, catPerch);
-
-  // --- 4 LIFELIKE SCULPTED 3D ADOPTERS & SHELTER STAFF ROAMING THE BIG ADOPTION CENTER! ---
+  // --- 6 LIFELIKE SCULPTED 3D ADOPTERS & SHELTER STAFF ROAMING THE GRAND ADOPTION CENTER! ---
   const mainAdoptionAdopters = [];
   const adopterSpecs = [
-    { name: 'Pet Adopter (Sarah)', shirt: 0xd95f8a, pants: 0x2e4359, hair: 0x3b2416, x: -86, z: 58, wps: [[-95, 56], [-78, 56], [-78, 72], [-95, 72]] },
-    { name: 'Pet Adopter (David)', shirt: 0x3b8c6e, pants: 0x3d434a, hair: 0x1f1a16, x: -92, z: 48, wps: [[-98, 47], [-78, 47], [-82, 62], [-96, 64]] },
-    { name: 'Family Adopter (Maya)', shirt: 0x6e59c4, pants: 0x26384d, hair: 0x4a2e18, x: -80, z: 78, wps: [[-94, 78], [-68, 78], [-68, 85], [-92, 85]] },
-    { name: 'Shelter Vet (Dr. Alex)', shirt: 0x2a88a8, pants: 0x2c3e50, hair: 0x5c3c20, x: -70, z: 52, wps: [[-72, 48], [-64, 52], [-64, 68], [-74, 64]] },
+    { name: 'Pet Adopter (Sarah)', shirt: 0xd95f8a, pants: 0x2e4359, hair: 0x3b2416, x: -94, z: 58, wps: [[-105, 56], [-84, 56], [-84, 72], [-105, 72]] },
+    { name: 'Pet Adopter (David)', shirt: 0x3b8c6e, pants: 0x3d434a, hair: 0x1f1a16, x: -98, z: 48, wps: [[-116, 47], [-84, 47], [-88, 62], [-116, 62]] },
+    { name: 'Family Adopter (Maya)', shirt: 0x6e59c4, pants: 0x26384d, hair: 0x4a2e18, x: -86, z: 82, wps: [[-102, 80], [-68, 80], [-68, 98], [-102, 98]] },
+    { name: 'Shelter Vet (Dr. Alex)', shirt: 0x2a88a8, pants: 0x2c3e50, hair: 0x5c3c20, x: -70, z: 52, wps: [[-74, 48], [-64, 52], [-64, 70], [-74, 66]] },
+    { name: 'Pet Lover (Chloe)', shirt: 0xe68838, pants: 0x384b61, hair: 0x6e4726, x: -118, z: 78, wps: [[-120, 68], [-118, 96], [-105, 94], [-105, 70]] },
+    { name: 'Volunteer (Noah)', shirt: 0x469658, pants: 0x2c333b, hair: 0x241c16, x: -76, z: 90, wps: [[-94, 88], [-66, 88], [-66, 102], [-94, 102]] },
   ];
   for (const ad of adopterSpecs) {
     const ag = new THREE.Group();
@@ -2385,7 +2981,498 @@ export function createWorld(scene, skyScene = scene) {
     { id: 'savanna', label: 'Savanna Sun Relic', biome: 'Golden Savanna', x: -390, z: 340, underwater: false },
     { id: 'sakura', label: 'Sakura Blossom Charm', biome: 'Cherry Blossom Valley', x: -50, z: 438, underwater: false },
     { id: 'crystal', label: 'Crystal Peak Prism', biome: 'Crystal Cavern Peaks', x: 85, z: -390, underwater: false },
+    { id: 'island_palm', label: 'Emerald Island Coconut Idol', biome: 'Emerald Palm Island', x: 312, z: -32, underwater: false },
+    { id: 'island_lighthouse', label: 'Lighthouse Beacon Crystal', biome: 'Lighthouse Rock Island', x: 368, z: 162, underwater: false },
+    { id: 'island_pirate', label: 'Pirate Gold Doubloon', biome: 'Pirate Treasure Island', x: 518, z: 54, underwater: false },
   ];
+
+  // =========================================================================
+  // 10B. 5 REALISTIC SCULPTED 3D OCEAN ISLANDS (Walkable Beaches, Palms,
+  //      Rotating 3D Lighthouse, Pirate Treasure Chest, Volcanic Crater & Arctic Igloo!)
+  // =========================================================================
+  const lighthouseBeams = [];
+  const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x8a623c, roughness: 0.9 });
+  const palmFrondMat = new THREE.MeshStandardMaterial({ color: 0x3b8e3d, roughness: 0.78, side: THREE.DoubleSide });
+  const islandRockMat = new THREE.MeshStandardMaterial({ color: 0x6b7075, roughness: 0.92 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd53b, emissive: 0x996500, emissiveIntensity: 0.4, metalness: 0.85, roughness: 0.22 });
+
+  function addIslandPalmTree(px, pz, scale = 1.0) {
+    const py = getTerrainHeight(px, pz);
+    if (py < WATER_LEVEL + 0.18) return;
+    const pg = new THREE.Group();
+    pg.position.set(px, py - 0.1, pz);
+    const lean = ((px * 13 + pz * 7) % 10 - 5) * 0.04;
+    const h = 6.2 * scale;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.34 * scale, h, 8), palmTrunkMat);
+    trunk.position.y = h / 2;
+    trunk.rotation.z = lean;
+    trunk.castShadow = true;
+    pg.add(trunk);
+    const topX = -Math.sin(lean) * h * 0.9;
+    const topY = Math.cos(lean) * h;
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2 + px * 0.1;
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.85 * scale, 3.8 * scale, 4), palmFrondMat);
+      frond.scale.set(0.9, 1.0, 0.16);
+      frond.position.set(topX + Math.cos(ang) * 1.55 * scale, topY - 0.2, Math.sin(ang) * 1.55 * scale);
+      frond.rotation.z = -Math.PI / 2.4;
+      frond.rotation.y = -ang;
+      pg.add(frond);
+    }
+    scene.add(pg);
+    addBoxCollider(colliders, px - 0.45, px + 0.45, pz - 0.45, pz + 0.45, h, 'tree');
+  }
+
+  for (const isl of OCEAN_ISLANDS) {
+    // High-resolution local terrain mesh (28x28) so every island has silky-smooth beaches & slopes!
+    const sz = isl.radius * 2.75;
+    const iGeo = new THREE.PlaneGeometry(sz, sz, 28, 28);
+    iGeo.rotateX(-Math.PI / 2);
+    const pAttr = iGeo.attributes.position;
+    const cols = new Float32Array(pAttr.count * 3);
+    const colTmp = new THREE.Color();
+    for (let i = 0; i < pAttr.count; i++) {
+      const lx = pAttr.getX(i);
+      const lz = pAttr.getZ(i);
+      const wx = isl.x + lx;
+      const wz = isl.z + lz;
+      const wy = getTerrainHeight(wx, wz);
+      pAttr.setY(i, wy + 0.04);
+      const distC = Math.hypot(lx, lz);
+      if (isl.kind === 'glacier') {
+        colTmp.setHex(wy < 0.8 ? 0x99d6f0 : 0xeef7fc);
+      } else if (isl.kind === 'volcano') {
+        if (distC < 12) colTmp.setHex(0xff5a1f);
+        else if (wy < 1.2) colTmp.setHex(0xdcc288);
+        else colTmp.setHex(0x3a3234);
+      } else if (isl.kind === 'lighthouse') {
+        if (wy < 1.1) colTmp.setHex(0xe2ca8e);
+        else if (wy < 4.5) colTmp.setHex(0x4e8c45);
+        else colTmp.setHex(0x6d757a);
+      } else {
+        // Palm & Pirate islands: golden beach -> lush tropical green interior!
+        if (wy < 1.45) colTmp.setHex(0xebd294);
+        else colTmp.setHex(0x3d8f40);
+      }
+      cols[i * 3] = colTmp.r;
+      cols[i * 3 + 1] = colTmp.g;
+      cols[i * 3 + 2] = colTmp.b;
+    }
+    iGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    iGeo.computeVertexNormals();
+    const islMesh = new THREE.Mesh(
+      iGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02 })
+    );
+    islMesh.position.set(isl.x, 0, isl.z);
+    islMesh.receiveShadow = true;
+    scene.add(islMesh);
+
+    // Sculpted coastal boulders around island shores
+    for (let r = 0; r < 7; r++) {
+      const a = r * 0.92 + isl.x * 0.1;
+      const rx = isl.x + Math.cos(a) * (isl.radius * 0.82);
+      const rz = isl.z + Math.sin(a) * (isl.radius * 0.82);
+      const ry = getTerrainHeight(rx, rz);
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.4 + (r % 3) * 0.7, 1),
+        isl.kind === 'glacier'
+          ? new THREE.MeshStandardMaterial({ color: 0xbde8ff, roughness: 0.25 })
+          : islandRockMat
+      );
+      rock.scale.set(1.25, 0.72, 1.1);
+      rock.position.set(rx, ry + 0.35, rz);
+      rock.castShadow = true;
+      scene.add(rock);
+    }
+
+    // Island-Specific Realistic 3D Landmarks!
+    if (isl.kind === 'palm') {
+      for (let p = 0; p < 12; p++) {
+        const a = (p / 12) * Math.PI * 2;
+        const rad = 12 + (p % 3) * 10;
+        addIslandPalmTree(isl.x + Math.cos(a) * rad, isl.z + Math.sin(a) * rad, 0.9 + (p % 3) * 0.2);
+      }
+      // Cozy Tropical Tiki Hut + Campfire on Emerald Palm Island
+      const hy = getTerrainHeight(isl.x - 6, isl.z + 4);
+      const hutGroup = new THREE.Group();
+      hutGroup.position.set(isl.x - 6, hy, isl.z + 4);
+      for (const [px, pz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.6, 8), palmTrunkMat);
+        post.position.set(px, 1.8, pz);
+        hutGroup.add(post);
+      }
+      const thatch = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0xc29b48, roughness: 0.95 }));
+      thatch.position.y = 4.6;
+      thatch.castShadow = true;
+      hutGroup.add(thatch);
+      scene.add(hutGroup);
+      // Warm beach campfire
+      const fy = getTerrainHeight(isl.x + 12, isl.z - 8);
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.55, 1.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0xff9b2b, emissive: 0xff4d0a, emissiveIntensity: 1.8 })
+      );
+      flame.position.set(isl.x + 12, fy + 0.65, isl.z - 8);
+      scene.add(flame);
+    } else if (isl.kind === 'lighthouse') {
+      // Towering Red-and-White Striped 3D Lighthouse with Rotating Beam + Wooden Dock!
+      const ly = getTerrainHeight(isl.x, isl.z);
+      const lh = new THREE.Group();
+      lh.position.set(isl.x, ly - 0.3, isl.z);
+      for (let s = 0; s < 5; s++) {
+        const seg = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.6 - s * 0.28, 2.9 - s * 0.28, 3.4, 16),
+          new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? 0xf5f5f2 : 0xc9362b, roughness: 0.65 })
+        );
+        seg.position.y = 1.7 + s * 3.4;
+        seg.castShadow = true;
+        lh.add(seg);
+      }
+      const lanternRoom = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.45, 2.4, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfff5c2, emissive: 0xffe270, emissiveIntensity: 1.4, roughness: 0.15 })
+      );
+      lanternRoom.position.y = 18.2;
+      const lhCap = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.0, 14), new THREE.MeshStandardMaterial({ color: 0xc9362b, roughness: 0.55 }));
+      lhCap.position.y = 20.4;
+      const beamPivot = new THREE.Group();
+      beamPivot.position.y = 18.2;
+      const beamCone = new THREE.Mesh(
+        new THREE.ConeGeometry(3.2, 34, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfff3a8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beamCone.rotation.z = Math.PI / 2;
+      beamCone.position.x = 17;
+      beamPivot.add(beamCone);
+      lighthouseBeams.push(beamPivot);
+      lh.add(lanternRoom, lhCap, beamPivot);
+      scene.add(lh);
+      addBoxCollider(colliders, isl.x - 3.0, isl.x + 3.0, isl.z - 3.0, isl.z + 3.0, 20, 'wall');
+      // Wooden island pier extending west toward the mainland
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(16, 0.35, 3.6), porchMat);
+      dock.position.set(isl.x - isl.radius - 4, WATER_LEVEL + 0.55, isl.z);
+      scene.add(dock);
+      for (let p = 0; p < 5; p++) {
+        addIslandPalmTree(isl.x + Math.cos(p * 1.2) * 24, isl.z + Math.sin(p * 1.2) * 24, 0.9);
+      }
+    } else if (isl.kind === 'pirate') {
+      for (let p = 0; p < 10; p++) {
+        const a = (p / 10) * Math.PI * 2;
+        addIslandPalmTree(isl.x + Math.cos(a) * (16 + (p % 3) * 11), isl.z + Math.sin(a) * (16 + (p % 3) * 11), 1.0);
+      }
+      // Open Golden Pirate Treasure Chest spilling treasure!
+      const cy = getTerrainHeight(isl.x + 4, isl.z + 2);
+      const chest = new THREE.Group();
+      chest.position.set(isl.x + 4, cy, isl.z + 2);
+      const cBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 1.5), new THREE.MeshStandardMaterial({ color: 0x6b3f1e, roughness: 0.78 }));
+      cBase.position.y = 0.65;
+      const cGold = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), goldMat);
+      cGold.scale.set(1.15, 0.45, 0.7);
+      cGold.position.y = 1.25;
+      const cLid = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 1.5), new THREE.MeshStandardMaterial({ color: 0x5c3418, roughness: 0.75 }));
+      cLid.position.set(0, 1.65, -0.7);
+      cLid.rotation.x = -0.85;
+      chest.add(cBase, cGold, cLid);
+      scene.add(chest);
+      // Beached wooden pirate rowboat on the western cove
+      const by = getTerrainHeight(isl.x - 32, isl.z - 6);
+      const boatHull = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.9, 2.2), new THREE.MeshStandardMaterial({ color: 0x734a26, roughness: 0.85 }));
+      boatHull.position.set(isl.x - 32, by + 0.42, isl.z - 6);
+      boatHull.rotation.y = 0.45;
+      scene.add(boatHull);
+    } else if (isl.kind === 'volcano') {
+      // Glowing molten summit lava pool inside Volcanic Atoll Island!
+      const vy = getTerrainHeight(isl.x, isl.z);
+      const lavaPool = new THREE.Mesh(
+        new THREE.CircleGeometry(10.5, 20),
+        new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff3b08, emissiveIntensity: 1.5, roughness: 0.35 })
+      );
+      lavaPool.rotation.x = -Math.PI / 2;
+      lavaPool.position.set(isl.x, vy + 0.55, isl.z);
+      scene.add(lavaPool);
+      for (let p = 0; p < 7; p++) {
+        const a = (p / 7) * Math.PI * 2;
+        addIslandPalmTree(isl.x + Math.cos(a) * 34, isl.z + Math.sin(a) * 34, 0.85);
+      }
+    } else if (isl.kind === 'glacier') {
+      // Cozy Arctic Igloo + Crystal Ice Arch on Glacier Iceberg Island!
+      const gy = getTerrainHeight(isl.x, isl.z);
+      const iglooMat = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.35 });
+      const iglooDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), iglooMat);
+      iglooDome.position.set(isl.x, gy - 0.1, isl.z);
+      const iglooTunnel = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3.2, 12, 1, false, 0, Math.PI), iglooMat);
+      iglooTunnel.rotation.x = Math.PI / 2;
+      iglooTunnel.rotation.z = Math.PI / 2;
+      iglooTunnel.position.set(isl.x, gy + 0.1, isl.z + 4.0);
+      const iceArch = new THREE.Mesh(
+        new THREE.TorusGeometry(6.5, 1.25, 10, 20, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0x8adfff, emissive: 0x246b94, emissiveIntensity: 0.35, roughness: 0.18 })
+      );
+      iceArch.position.set(isl.x - 16, getTerrainHeight(isl.x - 16, isl.z + 8), isl.z + 8);
+      scene.add(iglooDome, iglooTunnel, iceArch);
+    }
+  }
+
+  // =========================================================================
+  // 10C. BIG REALISTIC 3D CITY ANIMAL POUND (56m x 46m Facility + 6 Living 3D
+  //      Animals Inside Neighboring Kennels + Your Locked Cell + 1-Hit Breakable
+  //      Metal Air Vent Grate + Crawl-Through Air Duct Straight to the Big Forest!)
+  // =========================================================================
+  const poundGroup = new THREE.Group();
+  const poundRoof = new THREE.Group();
+  scene.add(poundGroup, poundRoof);
+
+  const poundConcMat = new THREE.MeshStandardMaterial({ color: 0xb5b8bc, roughness: 0.88 });
+  const poundWallMat = new THREE.MeshStandardMaterial({ color: 0xced2d6, roughness: 0.82 });
+  const poundBrickMat = new THREE.MeshStandardMaterial({ map: brickTex, color: 0x7d6558, roughness: 0.86 });
+  const poundBarMat = new THREE.MeshStandardMaterial({ color: 0x353c45, metalness: 0.82, roughness: 0.28 });
+  const poundDuctMat = new THREE.MeshStandardMaterial({ color: 0x8e9aa6, metalness: 0.72, roughness: 0.34, side: THREE.DoubleSide });
+  const poundTrimMat = new THREE.MeshStandardMaterial({ color: 0x264463, roughness: 0.55 });
+
+  // Asphalt Police & Animal-Control Loading Driveway on East side (-112..-94)
+  const poundLot = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 0.14, 46),
+    new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.9 })
+  );
+  poundLot.position.set(-102, 0.08, -85);
+  poundLot.receiveShadow = true;
+  poundGroup.add(poundLot);
+
+  // Big Concrete Pound Slab Floor (x: -168..-112, z: -108..-62)
+  const poundFloor = new THREE.Mesh(new THREE.BoxGeometry(56.4, 0.28, 46.4), poundConcMat);
+  poundFloor.position.set(-140, 0.14, -85);
+  poundFloor.receiveShadow = true;
+  poundGroup.add(poundFloor);
+
+  // Center Concrete Kennel Corridor Strip + Drain Grates
+  const corridorFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 0.04, 42),
+    new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.75 })
+  );
+  corridorFloor.position.set(-145, 0.29, -85);
+  poundGroup.add(corridorFloor);
+
+  function addPoundWall(x1, z1, x2, z2, height = 6.0, mat = poundWallMat, tag = 'pound_wall', colliderH = 14) {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.55), mat);
+    mesh.position.set((x1 + x2) / 2, height / 2 + 0.24, (z1 + z2) / 2);
+    mesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    poundGroup.add(mesh);
+    addBoxCollider(
+      colliders,
+      Math.min(x1, x2) - 0.35,
+      Math.max(x1, x2) + 0.35,
+      Math.min(z1, z2) - 0.35,
+      Math.max(z1, z2) + 0.35,
+      colliderH,
+      tag
+    );
+  }
+
+  function addPoundBars(x1, z1, x2, z2, height = 4.6, tag = 'pound_wall', colliderH = 14) {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const bars = Math.max(4, Math.floor(len / 0.72));
+    for (let i = 0; i <= bars; i++) {
+      const t = i / bars;
+      const bx = x1 + (x2 - x1) * t;
+      const bz = z1 + (z2 - z1) * t;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, height, 8), poundBarMat);
+      bar.position.set(bx, height / 2 + 0.24, bz);
+      poundGroup.add(bar);
+    }
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.24), poundBarMat);
+    topRail.position.set((x1 + x2) / 2, height + 0.24, (z1 + z2) / 2);
+    topRail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    poundGroup.add(topRail);
+    addBoxCollider(
+      colliders,
+      Math.min(x1, x2) - 0.3,
+      Math.max(x1, x2) + 0.3,
+      Math.min(z1, z2) - 0.3,
+      Math.max(z1, z2) + 0.3,
+      colliderH,
+      tag
+    );
+  }
+
+  // Exterior Municipal Walls (East entrance door gap at z = -88..-81; West vent opening at z = -99.8..-96.2!)
+  addPoundWall(-168, -108, -112, -108, 6.2, poundBrickMat);
+  addPoundWall(-168, -62, -112, -62, 6.2, poundBrickMat);
+  addPoundWall(-112, -108, -112, -88, 6.2, poundBrickMat);
+  addPoundWall(-112, -81, -112, -62, 6.2, poundBrickMat);
+  // West Exterior Wall with Vent Tunnel Portal at z = -99.8 .. -96.2!
+  addPoundWall(-168, -108, -168, -99.8, 6.2, poundBrickMat);
+  addPoundWall(-168, -96.2, -168, -62, 6.2, poundBrickMat);
+  const westVentHeader = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.6, 4.0), poundBrickMat);
+  westVentHeader.position.set(-168, 4.6, -98);
+  poundGroup.add(westVentHeader);
+
+  // Readable "CITY ANIMAL POUND & CONTROL" Roof Banner facing East Driveway!
+  const poundSignTex = createSignTexture(
+    'CITY ANIMAL POUND & CONTROL',
+    'MUNICIPAL HOLDING FACILITY · POLICE INTAKE',
+    '#1f3a56',
+    '#ffe478'
+  );
+  const poundBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 2.8, 22),
+    new THREE.MeshStandardMaterial({ map: poundSignTex, roughness: 0.42 })
+  );
+  poundBanner.position.set(-111.5, 7.2, -85);
+  poundGroup.add(poundBanner);
+
+  // Smart Pound Cutaway Roof (hides cleanly when inside the Pound!)
+  const pRoofSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(57.4, 0.55, 47.4),
+    new THREE.MeshStandardMaterial({ color: 0x454f59, roughness: 0.84 })
+  );
+  pRoofSlab.position.set(-140, 6.5, -85);
+  poundRoof.add(pRoofSlab);
+
+  // Reception Desk, Intake Monitors & Medical Bench on East Lobby (-128..-114)
+  const poundDesk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 11.5), poundTrimMat);
+  poundDesk.position.set(-121, 0.92, -93);
+  poundGroup.add(poundDesk);
+  const poundMonitor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.72, 1.25),
+    new THREE.MeshStandardMaterial({ color: 0x1a2836, emissive: 0x55c4ff, emissiveIntensity: 0.55 })
+  );
+  poundMonitor.position.set(-121.6, 1.98, -93);
+  poundGroup.add(poundMonitor);
+  const vetExamTable = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 1.05, 1.9),
+    new THREE.MeshStandardMaterial({ color: 0xd9e3eb, metalness: 0.65, roughness: 0.25 })
+  );
+  vetExamTable.position.set(-122, 0.78, -70);
+  poundGroup.add(vetExamTable);
+
+  // YOUR LOCKED POUND HOLDING CELL (x: -165..-153, z: -104..-92)
+  // Solid concrete North/South walls + Unbreakable Steel Bars on East corridor wall!
+  addPoundWall(-165, -104, -153, -104, 4.8, poundWallMat);
+  addPoundWall(-165, -92, -153, -92, 4.8, poundWallMat);
+  addPoundBars(-153, -104, -153, -92, 4.8); // Locked steel front cell bars!
+  // West cell wall leaves exact gap for the 1-Hit Breakable Air Vent at z = -99.8..-96.2
+  addPoundWall(-165, -104, -165, -99.8, 4.8, poundWallMat);
+  addPoundWall(-165, -96.2, -165, -92, 4.8, poundWallMat);
+
+  // Metal water bowl & grey mat inside your Pound cell
+  const cellMat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.9), new THREE.MeshStandardMaterial({ color: 0x6c757d, roughness: 0.95 }));
+  cellMat.position.set(-158, 0.31, -95.5);
+  poundGroup.add(cellMat);
+
+  // 1-HIT BREAKABLE METAL AIR VENT GRATE (The ONLY way to escape the Pound!)
+  const ventGrateGroup = new THREE.Group();
+  ventGrateGroup.position.set(POUND_BOUNDS.ventX, 1.32, POUND_BOUNDS.ventZ);
+  const ventFrame = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.1, 3.6), poundBarMat);
+  ventGrateGroup.add(ventFrame);
+  for (let s = -4; s <= 4; s++) {
+    const slat = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.12, 3.3),
+      new THREE.MeshStandardMaterial({ color: 0xc2ccd6, metalness: 0.78, roughness: 0.28 })
+    );
+    slat.position.y = s * 0.2;
+    slat.rotation.z = 0.25;
+    ventGrateGroup.add(slat);
+  }
+  const ventSignTex = createSignTexture('AIR VENT', 'HIT ONCE (F) TO BREAK & CRAWL TO FOREST!', '#8a2d1b', '#fff0a6');
+  const ventSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.95, 3.2),
+    new THREE.MeshStandardMaterial({ map: ventSignTex, roughness: 0.45 })
+  );
+  ventSign.position.set(0.32, 1.65, 0);
+  ventGrateGroup.add(ventSign);
+  poundGroup.add(ventGrateGroup);
+
+  const poundVentCollider = {
+    minX: POUND_BOUNDS.ventX - 0.45,
+    maxX: POUND_BOUNDS.ventX + 0.45,
+    minZ: POUND_BOUNDS.ventZ - 1.9,
+    maxZ: POUND_BOUNDS.ventZ + 1.9,
+    height: 14,
+    tag: 'pound_wall',
+  };
+  colliders.push(poundVentCollider);
+
+  let poundVentBroken = false;
+  function setPoundVentBroken(broken) {
+    poundVentBroken = !!broken;
+    ventGrateGroup.visible = !poundVentBroken;
+    poundVentCollider.height = poundVentBroken ? -10 : 14;
+  }
+
+  // GALVANIZED METAL CRAWL-THROUGH AIR DUCT TUNNEL (x: -165..-183, z: -99.8..-96.2) -> STRAIGHT TO BIG FOREST!
+  const ductFloor = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.16, 3.6), poundDuctMat);
+  ductFloor.position.set(-174.2, 0.26, -98);
+  const ductTop = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.16, 3.6), poundDuctMat);
+  ductTop.position.set(-174.2, 2.55, -98);
+  const ductWallN = new THREE.Mesh(new THREE.BoxGeometry(18.5, 2.35, 0.18), poundDuctMat);
+  ductWallN.position.set(-174.2, 1.4, -99.85);
+  const ductWallS = new THREE.Mesh(new THREE.BoxGeometry(18.5, 2.35, 0.18), poundDuctMat);
+  ductWallS.position.set(-174.2, 1.4, -96.15);
+  poundGroup.add(ductFloor, ductTop, ductWallN, ductWallS);
+  addBoxCollider(colliders, -183, -165, -100.1, -99.6, 3.2, 'pound_wall');
+  addBoxCollider(colliders, -183, -165, -96.4, -95.9, 3.2, 'pound_wall');
+  // Glowing green guide strips inside the vent duct leading straight into the Big Forest!
+  for (let vx = -167; vx >= -181; vx -= 3.5) {
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.06, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x6bff9e, emissive: 0x26d96a, emissiveIntensity: 1.1 })
+    );
+    strip.position.set(vx, 0.36, -98);
+    poundGroup.add(strip);
+  }
+
+  // 6 NEIGHBORING STEEL-BAR POUND KENNELS WITH LIVING ANIMATED 3D ANIMALS INSIDE!
+  const poundAnimals = [];
+  const poundOccupants = [
+    { id: 'dog', name: 'Golden Retriever', minX: -165, maxX: -153, minZ: -91, maxZ: -80, barX: -153 },
+    { id: 'cat', name: 'Tabby Cat', minX: -165, maxX: -153, minZ: -79, maxZ: -68, barX: -153 },
+    { id: 'fox', name: 'Red Fox', minX: -138, maxX: -126, minZ: -104, maxZ: -93, barX: -138 },
+    { id: 'raccoon', name: 'Bandit Raccoon', minX: -138, maxX: -126, minZ: -92, maxZ: -81, barX: -138 },
+    { id: 'rabbit', name: 'Arctic Rabbit', minX: -138, maxX: -126, minZ: -80, maxZ: -69, barX: -138 },
+    { id: 'wolf', name: 'Timber Wolf', minX: -152, maxX: -140, minZ: -74, maxZ: -63, barZ: -74 },
+  ];
+  poundOccupants.forEach((occ, idx) => {
+    addPoundWall(occ.minX, occ.minZ, occ.maxX, occ.minZ, 4.4, poundWallMat, 'pound_wall', 5);
+    addPoundWall(occ.minX, occ.maxZ, occ.maxX, occ.maxZ, 4.4, poundWallMat, 'pound_wall', 5);
+    if (occ.barX === occ.maxX) {
+      addPoundBars(occ.maxX, occ.minZ, occ.maxX, occ.maxZ, 4.4, 'pound_wall', 5);
+    } else if (occ.barX === occ.minX) {
+      addPoundBars(occ.minX, occ.minZ, occ.minX, occ.maxZ, 4.4, 'pound_wall', 5);
+      addPoundWall(occ.maxX, occ.minZ, occ.maxX, occ.maxZ, 4.4, poundWallMat, 'pound_wall', 5);
+    } else {
+      addPoundBars(occ.minX, occ.minZ, occ.maxX, occ.minZ, 4.4, 'pound_wall', 5);
+    }
+    const cx = (occ.minX + occ.maxX) / 2;
+    const cz = (occ.minZ + occ.maxZ) / 2;
+    const pBed = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.05, 0.16, 14),
+      new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x5c7f99 : 0xa3684c, roughness: 0.92 })
+    );
+    pBed.position.set(cx, 0.34, cz - 1.5);
+    const pBowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.34, 0.14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xc2ccd6, metalness: 0.7, roughness: 0.25 })
+    );
+    pBowl.position.set(cx + 1.8, 0.34, cz + 1.6);
+    poundGroup.add(pBed, pBowl);
+
+    const rig = buildAnimalModel(occ.id);
+    rig.root.position.set(cx, 0.3, cz);
+    poundGroup.add(rig.root);
+    poundAnimals.push({
+      id: occ.id,
+      rig,
+      cx,
+      cz,
+      rx: (occ.maxX - occ.minX) * 0.26,
+      rz: (occ.maxZ - occ.minZ) * 0.26,
+      phase: idx * 1.35,
+    });
+  });
 
   const tokenMat = new THREE.MeshStandardMaterial({
     color: 0xffd645,
@@ -2511,10 +3598,156 @@ export function createWorld(scene, skyScene = scene) {
   snowPoints.visible = false;
   scene.add(snowPoints);
 
-  // Per-frame world updates (water ripples, fish, tokens, roof cutaway, snow, sanctuary)
-  function update(dt, elapsed, playerPos, isBurrowed, unlocked) {
-    waterTex.offset.x = elapsed * 0.035;
-    waterTex.offset.y = Math.sin(elapsed * 0.35) * 0.08;
+  // =========================================================================
+  // REAL-LIFE LIVING NATURE LAYER (Instanced 3D Grass Blades, Soaring Sky Birds,
+  // Fluttering Garden Butterflies, Fireflies & Biome-Adaptive Atmospheric Motes!)
+  // =========================================================================
+
+  // 1) 1,800 Instanced 3D Grass Blades around House Yard, Meadows, Forest Edge, Adoption Park & Islands (1 draw call!)
+  const grassBladeGeo = new THREE.ConeGeometry(0.11, 0.58, 3);
+  grassBladeGeo.translate(0, 0.29, 0);
+  const grassBladeMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  const grassPlacements = [];
+  const grassColorPalette = [0x4c8f38, 0x5da342, 0x3e7d2f, 0x6ab349, 0x7cb853, 0x458034];
+  for (let i = 0; i < 2400; i++) {
+    const ang = i * 2.3999632;
+    const rad = 18 + Math.sqrt(i / 2400) * 195;
+    const gx = Math.cos(ang) * rad + Math.sin(i * 1.7) * 6;
+    const gz = Math.sin(ang) * rad + Math.cos(i * 1.3) * 6;
+    if (isInsideHouse(gx, gz)) continue;
+    if (gx > -26 && gx < 26 && gz > -20 && gz < 28 && Math.abs(gx) < 22 && gz > 14) continue; // front road/driveway
+    if (gx > -15 && gx < 60 && gz > 50 && gz < 156) continue; // zoo courtyard
+    if (gx > -142 && gx < -58 && gz > 40 && gz < 108) continue; // adoption building
+    if (gx > -172 && gx < -108 && gz > -112 && gz < -58) continue; // pound building
+    if (gx > getCoastlineX(gz) - 10) continue; // stay off ocean beach
+    const b = getBiomeAt(gx, gz);
+    if (b === 'snow' || b === 'desert' || b === 'volcano' || b === 'crystal' || b.startsWith('ocean')) continue;
+    const gy = getTerrainHeight(gx, gz);
+    if (gy < WATER_LEVEL + 0.15) continue;
+    grassPlacements.push({
+      x: gx,
+      y: gy,
+      z: gz,
+      rotY: (i * 1.618) % (Math.PI * 2),
+      sx: 0.75 + (i % 5) * 0.14,
+      sy: 0.65 + (i % 7) * 0.15,
+      color: grassColorPalette[i % grassColorPalette.length],
+    });
+    if (grassPlacements.length >= 1800) break;
+  }
+  const grassInstanced = new THREE.InstancedMesh(grassBladeGeo, grassBladeMat, grassPlacements.length);
+  grassInstanced.receiveShadow = true;
+  const gDummy = new THREE.Object3D();
+  const gCol = new THREE.Color();
+  for (let i = 0; i < grassPlacements.length; i++) {
+    const gp = grassPlacements[i];
+    gDummy.position.set(gp.x, gp.y, gp.z);
+    gDummy.rotation.set((i % 3 - 1) * 0.14, gp.rotY, ((i * 7) % 3 - 1) * 0.12);
+    gDummy.scale.set(gp.sx, gp.sy, gp.sx);
+    gDummy.updateMatrix();
+    grassInstanced.setMatrixAt(i, gDummy.matrix);
+    gCol.setHex(gp.color);
+    grassInstanced.setColorAt(i, gCol);
+  }
+  grassInstanced.instanceMatrix.needsUpdate = true;
+  if (grassInstanced.instanceColor) grassInstanced.instanceColor.needsUpdate = true;
+  scene.add(grassInstanced);
+
+  // 2) 14 Soaring Wild Sky Birds gliding in natural thermal circles overhead
+  const skyBirds = [];
+  const birdBodyMat = new THREE.MeshStandardMaterial({ color: 0x383d42, roughness: 0.78 });
+  const birdWingMat = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: 0.82, side: THREE.DoubleSide });
+  const birdBodyGeo = new THREE.SphereGeometry(0.24, 6, 5);
+  birdBodyGeo.scale(0.8, 0.7, 2.2);
+  const birdWingGeo = new THREE.BoxGeometry(1.15, 0.05, 0.42);
+  birdWingGeo.translate(0.56, 0, 0);
+  for (let i = 0; i < 14; i++) {
+    const bg = new THREE.Group();
+    const body = new THREE.Mesh(birdBodyGeo, birdBodyMat);
+    const wingL = new THREE.Mesh(birdWingGeo, birdWingMat);
+    wingL.scale.x = -1;
+    const wingR = new THREE.Mesh(birdWingGeo, birdWingMat);
+    bg.add(body, wingL, wingR);
+    scene.add(bg);
+    skyBirds.push({
+      group: bg,
+      wingL,
+      wingR,
+      cx: (i % 5 - 2) * 85,
+      cz: (Math.floor(i / 5) - 1) * 90,
+      radius: 28 + (i % 4) * 18,
+      altitude: 28 + (i % 5) * 7.5,
+      speed: 0.22 + (i % 4) * 0.05,
+      phase: i * 1.15,
+    });
+  }
+
+  // 3) 24 Fluttering Real-Life 3D Butterflies around the House Yard, Flowers & Meadows
+  const butterflies = [];
+  const bfColors = [0xffa62b, 0xffe066, 0x70d6ff, 0xff70a6, 0xf7f7ff, 0xc77dff];
+  const bfWingGeo = new THREE.PlaneGeometry(0.26, 0.22);
+  bfWingGeo.translate(0.13, 0, 0);
+  for (let i = 0; i < 24; i++) {
+    const bfg = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: bfColors[i % bfColors.length], side: THREE.DoubleSide });
+    const wL = new THREE.Mesh(bfWingGeo, mat);
+    wL.scale.x = -1;
+    const wR = new THREE.Mesh(bfWingGeo, mat);
+    bfg.add(wL, wR);
+    const ang = (i / 24) * Math.PI * 2;
+    const rad = 16 + (i % 6) * 11;
+    const cx = Math.cos(ang) * rad;
+    const cz = Math.sin(ang) * rad;
+    scene.add(bfg);
+    butterflies.push({
+      group: bfg,
+      wL,
+      wR,
+      cx,
+      cz,
+      radius: 3.5 + (i % 4) * 1.8,
+      baseY: Math.max(0.8, getTerrainHeight(cx, cz) + 1.15 + (i % 3) * 0.45),
+      phase: i * 0.9,
+      speed: 0.8 + (i % 4) * 0.22,
+    });
+  }
+
+  // 4) Real-Life Biome Atmospheric Motes (Golden Sun Pollen by Day, Glowing Fireflies at Night, Sakura Petals, Desert Dust, Volcano Embers, Underwater Plankton!)
+  const moteCount = 120;
+  const motePos = new Float32Array(moteCount * 3);
+  for (let i = 0; i < moteCount; i++) {
+    motePos[i * 3] = (Math.random() - 0.5) * 48;
+    motePos[i * 3 + 1] = 0.4 + Math.random() * 11;
+    motePos[i * 3 + 2] = (Math.random() - 0.5) * 48;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({
+    color: 0xfff2b2,
+    size: 0.22,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+  });
+  const ambientMotes = new THREE.Points(moteGeo, moteMat);
+  scene.add(ambientMotes);
+
+  // Per-frame world updates (water ripples, surf waves, grass/birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
+  function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0) {
+    waterTex.offset.x = elapsed * 0.036;
+    waterTex.offset.y = Math.sin(elapsed * 0.42) * 0.09;
+
+    // Rhythmic real-life coastal surf waves rolling gently onto the sandy shore
+    for (let i = 0; i < shoreFoams.length; i++) {
+      const sf = shoreFoams[i];
+      const wave = Math.sin(elapsed * 1.45 + sf.phase);
+      sf.mesh.position.x = sf.baseX - wave * 1.85;
+      sf.mesh.scale.x = 0.8 + (wave + 1) * 0.22;
+    }
 
     // Keep sky dome centered on player across the massive 10x world!
     skyDome.position.set(playerPos.x, 0, playerPos.z);
@@ -2522,17 +3755,117 @@ export function createWorld(scene, skyScene = scene) {
     // Gentle cloud drift
     cloudGroup.rotation.y = elapsed * 0.004;
 
-    // Smart house & Main-World Pet Adoption Center roof cutaways!
-    const insideHouse =
-      playerPos.x >= -14.8 &&
-      playerPos.x <= 14.8 &&
-      playerPos.z >= -10.8 &&
-      playerPos.z <= 8.8 &&
-      playerPos.y < 5.6;
+    // Soaring Wild Sky Birds gliding overhead
+    for (const b of skyBirds) {
+      const a = elapsed * b.speed + b.phase;
+      const nx = b.cx + Math.cos(a) * b.radius;
+      const nz = b.cz + Math.sin(a) * b.radius;
+      b.group.position.set(nx, b.altitude + Math.sin(elapsed * 0.7 + b.phase) * 2.2, nz);
+      b.group.rotation.y = -a;
+      const glideFlap = Math.sin(elapsed * 4.8 + b.phase) * (Math.sin(elapsed * 0.6 + b.phase) > 0.2 ? 0.55 : 0.08);
+      b.wingL.rotation.z = -glideFlap;
+      b.wingR.rotation.z = glideFlap;
+    }
+
+    // Fluttering 3D Butterflies (active during daylight, resting at night!)
+    const showButterflies = nightFactor < 0.55;
+    for (const bf of butterflies) {
+      bf.group.visible = showButterflies;
+      if (!showButterflies) continue;
+      const a = elapsed * bf.speed + bf.phase;
+      const bx = bf.cx + Math.cos(a) * bf.radius;
+      const bz = bf.cz + Math.sin(a * 1.3) * bf.radius;
+      const by = bf.baseY + Math.sin(elapsed * 3.8 + bf.phase) * 0.55;
+      bf.group.position.set(bx, by, bz);
+      bf.group.rotation.y = -a + Math.PI / 2;
+      const flap = Math.sin(elapsed * 18 + bf.phase) * 0.95;
+      bf.wL.rotation.z = -flap;
+      bf.wR.rotation.z = flap;
+    }
+
+    // Rotating Lighthouse Rock Island Beacon!
+    for (const lb of lighthouseBeams) {
+      lb.rotation.y = elapsed * 0.85;
+    }
+
+    // Working 3D Bathtub Faucet Stream, Rising Bathwater & Floating Soap Bubbles!
+    if (bathActive) {
+      bathFillLevel = Math.min(1, bathFillLevel + dt * 0.55);
+      bathStreamMesh.visible = true;
+      bathStreamMesh.scale.set(1 + Math.sin(elapsed * 24) * 0.12, 1, 1 + Math.cos(elapsed * 24) * 0.12);
+    } else {
+      bathFillLevel = Math.max(0, bathFillLevel - dt * 0.32);
+      bathStreamMesh.visible = false;
+    }
+    bathWaterMesh.visible = bathFillLevel > 0.02;
+    if (bathWaterMesh.visible) {
+      bathWaterMesh.position.y = 0.25 + bathFillLevel * 0.58;
+    }
+    for (const bb of bathBubbles) {
+      bb.mesh.visible = bathFillLevel > 0.12;
+      if (bb.mesh.visible) {
+        const lift = ((elapsed * 0.9 + bb.phase) % 1.45);
+        bb.mesh.position.set(
+          bb.bx + Math.sin(elapsed * 2.6 + bb.phase) * 0.16,
+          0.35 + bathFillLevel * 0.5 + lift * (bathActive ? 1.1 : 0.35),
+          bb.bz + Math.cos(elapsed * 2.1 + bb.phase) * 0.14
+        );
+      }
+    }
+
+    // Smart house (normal pitched gable roof) & Main-World Pet Adoption Center roof cutaways!
+    const insideHouse = isInsideHouse(playerPos.x, playerPos.z) && playerPos.y < 6.0;
     houseRoofGroup.visible = !insideHouse;
 
     const insideAdopt = isInsideMainAdoption(playerPos.x, playerPos.z) && playerPos.y < 5.6;
     mainAdoptionRoof.visible = !insideAdopt;
+
+    const insidePound = isInsidePound(playerPos.x, playerPos.z) && playerPos.y < 6.4;
+    poundRoof.visible = !insidePound;
+
+    // Animate the 10 living 3D animals up for adoption inside the Grand Pet Adoption Center!
+    for (const ap of adoptablePets) {
+      const t = elapsed * 0.85 + ap.phase;
+      const nx = ap.cx + Math.cos(t) * 1.35;
+      const nz = ap.cz + Math.sin(t) * 1.25;
+      ap.rig.root.position.set(nx, 0.32, nz);
+      ap.rig.root.rotation.y = -t;
+      animateAnimal(ap.rig, {
+        time: elapsed + ap.phase,
+        speedRatio: 0.42,
+        isGrounded: true,
+        isFlying: false,
+        isUnderwater: false,
+        isBurrowed: false,
+        isCrouching: false,
+        attackTimer: 0,
+        specialTimer: 0,
+        ragdollTimer: 0,
+        animalId: ap.id,
+      });
+    }
+
+    // Animate the 6 living 3D animals inside the Big City Animal Pound kennels!
+    for (const pa of poundAnimals) {
+      const t = elapsed * 0.75 + pa.phase;
+      const nx = pa.cx + Math.cos(t) * pa.rx;
+      const nz = pa.cz + Math.sin(t) * pa.rz;
+      pa.rig.root.position.set(nx, 0.3, nz);
+      pa.rig.root.rotation.y = -t;
+      animateAnimal(pa.rig, {
+        time: elapsed + pa.phase,
+        speedRatio: 0.45,
+        isGrounded: true,
+        isFlying: false,
+        isUnderwater: false,
+        isBurrowed: false,
+        isCrouching: false,
+        attackTimer: 0,
+        specialTimer: 0,
+        ragdollTimer: 0,
+        animalId: pa.id,
+      });
+    }
 
     // Underwater fish swimming circles
     for (const f of dynamicFish) {
@@ -2612,6 +3945,56 @@ export function createWorld(scene, skyScene = scene) {
         if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 26;
       }
       snowGeo.attributes.position.needsUpdate = true;
+    }
+
+    // Real-life biome-adaptive ambient particles (Fireflies at night, Sakura Petals, Desert Dust, Volcano Embers, Underwater Plankton, Golden Sun Pollen)
+    const underwaterMotes = playerPos.y < WATER_LEVEL - 0.25 && !isBurrowed;
+    ambientMotes.visible = !isBurrowed && !insideHouse && !inSnow;
+    if (ambientMotes.visible) {
+      ambientMotes.position.set(playerPos.x, Math.max(-5, playerPos.y - 3), playerPos.z);
+      let driftY = 0.25;
+      if (underwaterMotes) {
+        moteMat.color.setHex(0xa8f5ff);
+        moteMat.size = 0.18;
+        moteMat.opacity = 0.48;
+        driftY = 0.55;
+      } else if (curBiome === 'sakura') {
+        moteMat.color.setHex(0xffb5d1);
+        moteMat.size = 0.26;
+        moteMat.opacity = 0.78;
+        driftY = -1.15;
+      } else if (curBiome === 'volcano') {
+        moteMat.color.setHex(0xff6b2b);
+        moteMat.size = 0.25;
+        moteMat.opacity = 0.85;
+        driftY = 1.65;
+      } else if (curBiome === 'desert' || curBiome === 'savanna') {
+        moteMat.color.setHex(0xf2d39b);
+        moteMat.size = 0.19;
+        moteMat.opacity = 0.42;
+        driftY = 0.12;
+      } else if (nightFactor > 0.4) {
+        // Warm flickering golden fireflies at dusk & night!
+        moteMat.color.setHex(0xffe966);
+        moteMat.size = 0.28 + Math.sin(elapsed * 5.2) * 0.06;
+        moteMat.opacity = 0.55 + Math.sin(elapsed * 3.8) * 0.25;
+        driftY = 0.18;
+      } else {
+        // Subtle sunlit pollen / golden dust motes in daylight meadows & forest
+        moteMat.color.setHex(0xfff7cf);
+        moteMat.size = 0.16;
+        moteMat.opacity = 0.34;
+        driftY = 0.15;
+      }
+      const mArr = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        mArr[i * 3] += Math.sin(elapsed * 0.9 + i * 1.7) * dt * 0.85;
+        mArr[i * 3 + 1] += (driftY + Math.cos(elapsed * 1.2 + i) * 0.25) * dt;
+        mArr[i * 3 + 2] += Math.cos(elapsed * 0.8 + i * 1.3) * dt * 0.75;
+        if (mArr[i * 3 + 1] > 11.5) mArr[i * 3 + 1] = 0.5;
+        if (mArr[i * 3 + 1] < 0.2) mArr[i * 3 + 1] = 11.2;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
     }
 
     // Clear underground cutaway: make terrain translucent while burrowed so you can see exactly where you are going!
@@ -2708,6 +4091,11 @@ export function createWorld(scene, skyScene = scene) {
     mainAdoptionAdopters,
     setMainAdoptionKennelOpen,
     isMainAdoptionKennelOpen: () => mainAdoptionKennelOpen,
+    setBathActive,
+    setFoodBowlFull,
+    isFoodBowlFull: () => foodBowlFull,
+    setPoundVentBroken,
+    isPoundVentBroken: () => poundVentBroken,
     updateMainAdoptionAdopters,
     spawnBurrowMound,
     resolveCollisions,

@@ -57,6 +57,8 @@ function updateDetailPanel(spec) {
   }
   if (spec.canBurrow) traits.push('<span class="pill earth">🕳️ Can Burrow Underground</span>');
   else traits.push('<span class="pill muted">🚫 No Burrowing</span>');
+  if (spec.canPounce) traits.push('<span class="pill gold">🐾 Can Pounce (Q)</span>');
+  else traits.push('<span class="pill muted">🚫 No Pounce (Water Creature)</span>');
   if (spec.canFly) traits.push('<span class="pill sky">🪽 Can Fly</span>');
   if (spec.canFreezeTime) traits.push('<span class="pill aqua">⏱️ Only Animal That Freezes Time (T)</span>');
   $('sel-traits').innerHTML = traits.join('');
@@ -75,9 +77,9 @@ const game = new WildEscapeGame(canvas, {
     $('btn-attack-label').textContent = spec.attackName;
     $('btn-special-label').textContent = spec.specialName;
 
-    // Show/hide Flight, Hamster-only Freeze Time, Underwater & Cosmic Hamster Super-Power Bar dynamically
+    // Show/hide Flight, Pounce, Hamster-only Freeze Time, Burrow & Cosmic Hamster Super-Power Bar dynamically
     $('btn-freeze-time').classList.toggle('locked', !spec.canFreezeTime);
-    $('btn-dive').classList.toggle('locked', !spec.canDiveUnderwater);
+    $('btn-pounce').classList.toggle('locked', !spec.canPounce);
     $('btn-burrow').classList.toggle('locked', !spec.canBurrow);
     $('fly-controls').classList.toggle('hidden', !spec.canFly);
     $('hamster-power-bar').classList.toggle('hidden', !spec.isCosmicHamster);
@@ -197,17 +199,40 @@ const game = new WildEscapeGame(canvas, {
       $('btn-nest-label').textContent = 'Move Nest';
     }
 
-    const showUpDownPad = (s.spec.canFly && s.flyPadOpen) || (s.isUnderwater && s.divePadOpen);
-    $('touch-jump-icon').textContent = s.spec.canFly ? '🪽' : '⬆️';
-    $('touch-jump-label').textContent = momGrabbed ? 'Jump Out!' : s.spec.canFly ? (s.flyPadOpen ? 'Flying' : 'Fly') : 'Jump';
+    // Touching water automatically reveals the Up & Down buttons (NO "Dive Underwater" sign!)
+    const inWaterControls = !!(s.spec.canDiveUnderwater && (s.nearWater || s.isUnderwater));
+    const showUpDownPad = (s.spec.canFly && s.flyPadOpen) || inWaterControls;
+    $('touch-jump-icon').textContent = s.isSleepingInBed ? '🛏️' : s.momBathMode ? '🛁' : s.spec.canFly ? '🪽' : '⬆️';
+    $('touch-jump-label').textContent =
+      s.isSleepingInBed ? 'Get Out!' :
+      s.momBathMode ? 'Hop Out!' :
+      momGrabbed ? 'Jump Out!' :
+      s.spec.canFly ? (s.flyPadOpen ? 'Flying' : 'Fly') : 'Jump';
     $('btn-touch-jump').classList.toggle('active-toggle', !!(s.spec.canFly && s.flyPadOpen));
     $('touch-fly-ud').classList.toggle('hidden', !showUpDownPad);
-    $('touch-fly-ud').classList.toggle('underwater-mode', !!(s.isUnderwater && s.divePadOpen));
+    $('touch-fly-ud').classList.toggle('underwater-mode', inWaterControls);
     $('btn-touch-hide').classList.toggle('active-toggle', !!s.isCrouching);
     $('touch-hide-label').textContent = s.isCrouching ? 'Hiding!' : 'Hide';
 
     const statusEl = $('hud-status-pill');
-    if (momGrabbed) {
+    if (s.policeCaptureStage) {
+      statusEl.textContent =
+        s.policeCaptureStage === 'driving'
+          ? '🚓 RIDING IN POLICE VAN CAGE → CITY ANIMAL POUND!'
+          : s.policeCaptureStage === 'escorting'
+          ? '🚓 POLICE ESCORTING YOU INTO ANIMAL POUND CELL!'
+          : '🚓 POLICE CAUGHT YOU — Carrying you to the Police Van!';
+      statusEl.className = 'status-pill danger';
+    } else if (s.momBathMode) {
+      statusEl.textContent =
+        s.momBathMode === 'washing'
+          ? '🛁 BATH TIME! Mom turned on the bath & is washing you! (Jump to hop out)'
+          : '🛁 BATH TIME! Mom is carrying you to the Bathtub! (Jump to hop out)';
+      statusEl.className = 'status-pill aqua';
+    } else if (s.isSleepingInBed) {
+      statusEl.textContent = '😴 SLEEPING IN YOUR BED — Press JUMP (Space / Jump) to get out!';
+      statusEl.className = 'status-pill stealth';
+    } else if (momGrabbed) {
       statusEl.textContent = '👩 GRABBED BY MOM — Press JUMP (Space) to Break Out!';
       statusEl.className = 'status-pill danger';
     } else if (s.isRagdoll) {
@@ -217,10 +242,10 @@ const game = new WildEscapeGame(canvas, {
       statusEl.textContent = `⏱️ TIME FROZEN (${s.timeStopTimer.toFixed(1)}s)`;
       statusEl.className = 'status-pill aqua';
     } else if (s.isBurrowed) {
-      statusEl.textContent = '🕳️ UNDERGROUND (Stay as long as you want)';
+      statusEl.textContent = '🕳️ UNDERGROUND (Clear X-Ray View — Stay as long as you want)';
       statusEl.className = 'status-pill earth';
     } else if (s.isUnderwater) {
-      statusEl.textContent = '🌊 UNDERWATER (Breathing Underwater)';
+      statusEl.textContent = '🌊 UNDERWATER (Press Up/Down to swim depth or jump out!)';
       statusEl.className = 'status-pill aqua';
     } else if (s.isCrouching) {
       statusEl.textContent = '🤫 CROUCHING (Hidden — Won\'t Be Seen or Captured!)';
@@ -237,6 +262,7 @@ const game = new WildEscapeGame(canvas, {
     }
 
     $('btn-attack-cd').textContent = s.attackCd > 0 ? `${s.attackCd.toFixed(1)}s` : 'F';
+    $('btn-pounce-cd').textContent = s.pounceCd > 0 ? `${s.pounceCd.toFixed(1)}s` : 'Q';
     $('btn-special-cd').textContent = s.specialCd > 0 ? `${s.specialCd.toFixed(1)}s` : 'E';
     $('btn-freeze-time-cd').textContent = s.timeFreezeCd > 0 ? `${s.timeFreezeCd.toFixed(1)}s` : 'T';
     $('btn-freeze-time').classList.toggle('active-toggle', stopped);
@@ -244,16 +270,10 @@ const game = new WildEscapeGame(canvas, {
     $('btn-crouch').classList.toggle('active-toggle', !!s.isCrouching);
     $('btn-burrow-label').textContent = s.isBurrowed ? 'Surface Up' : 'Burrow';
     $('btn-burrow').classList.toggle('active-toggle', s.isBurrowed);
-    $('btn-dive-label').textContent = !s.isUnderwater
-      ? 'Dive'
-      : s.divePadOpen
-      ? (s.spec.diesOnLand ? 'Hide Dive' : 'Surface')
-      : 'Dive';
-    $('btn-dive').classList.toggle('active-toggle', !!(s.isUnderwater && s.divePadOpen));
   },
 });
 
-// Populate all 87 3D Animal Selection Cards + Pack Recruitment Grid + Live Search Filter!
+// Populate all 137 3D Animal Selection Cards + Pack Recruitment Grid + Live Search Filter!
 const grid = $('animal-grid');
 const recruitGrid = $('pack-recruit-grid');
 const cardEntries = [];
@@ -297,13 +317,13 @@ if (searchInput) {
 $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
 $('btn-attack').addEventListener('click', () => game.triggerAttack());
+$('btn-pounce').addEventListener('click', () => game.triggerPounce());
 $('btn-special').addEventListener('click', () => game.triggerSpecial());
 $('btn-freeze-time').addEventListener('click', () => game.triggerTimeStop());
 $('btn-mom-jump').addEventListener('click', () => game.triggerJump());
 $('btn-mom-restart').addEventListener('click', () => game.startGame());
 $('btn-crouch').addEventListener('click', () => game.toggleCrouch());
 $('btn-burrow').addEventListener('click', () => game.toggleBurrow());
-$('btn-dive').addEventListener('click', () => game.toggleUnderwaterDive());
 $('btn-nest').addEventListener('click', () => game.buildOrHatchNest());
 $('btn-pack').addEventListener('click', () => game.togglePackModal(true));
 $('btn-close-pack').addEventListener('click', () => game.togglePackModal(false));

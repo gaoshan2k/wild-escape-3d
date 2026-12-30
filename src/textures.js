@@ -509,6 +509,102 @@ export function createEnvTexture(kind) {
         ctx.fillRect(col * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
       }
     }
+  } else if (kind === 'shingles') {
+    // Realistic overlapping architectural asphalt roof shingles with mineral grit & shadow seams
+    ctx.fillStyle = '#3d3938';
+    ctx.fillRect(0, 0, size, size);
+    const rows = 12;
+    const cols = 6;
+    const rh = size / rows;
+    const cw = size / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols + 1; col++) {
+        const tone = 68 + Math.floor((rand() - 0.5) * 24);
+        const warm = Math.floor((rand() - 0.4) * 10);
+        const x = col * cw + off;
+        const y = r * rh;
+        const g = ctx.createLinearGradient(x, y, x, y + rh);
+        g.addColorStop(0, `rgb(${tone - 12 + warm},${tone - 14 + warm},${tone - 12})`);
+        g.addColorStop(0.75, `rgb(${tone + 8 + warm},${tone + 5 + warm},${tone + 4})`);
+        g.addColorStop(1, `rgb(${tone - 22},${tone - 24},${tone - 22})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(x + 1, y + 1, cw - 2, rh - 1.5);
+        // Dark overlap shadow line beneath each shingle course
+        ctx.fillStyle = 'rgba(12,11,11,0.62)';
+        ctx.fillRect(x, y + rh - 2.2, cw, 2.2);
+        // Vertical tab notch
+        ctx.fillStyle = 'rgba(15,14,14,0.52)';
+        ctx.fillRect(x, y, 2, rh);
+      }
+    }
+    // Fine roof mineral granules
+    for (let i = 0; i < 2400; i++) {
+      const v = 42 + Math.floor(rand() * 68);
+      ctx.fillStyle = `rgba(${v},${v},${v + 2},0.25)`;
+      ctx.fillRect(rand() * size, rand() * size, 1.5, 1.5);
+    }
+  } else if (kind === 'siding') {
+    // Realistic horizontal clapboard residential house siding with shadow reveals
+    ctx.fillStyle = '#ece6da';
+    ctx.fillRect(0, 0, size, size);
+    const boards = 14;
+    const bh = size / boards;
+    for (let r = 0; r < boards; r++) {
+      const y = r * bh;
+      const g = ctx.createLinearGradient(0, y, 0, y + bh);
+      g.addColorStop(0, '#f4efe6');
+      g.addColorStop(0.84, '#dfd7c8');
+      g.addColorStop(1, '#9f9687');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y, size, bh);
+      ctx.fillStyle = 'rgba(42,36,28,0.28)';
+      ctx.fillRect(0, y + bh - 1.6, size, 1.6);
+    }
+    // Subtle wood-paint grain
+    for (let i = 0; i < 500; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(90,78,64,0.06)';
+      ctx.fillRect(rand() * size, rand() * size, 16 + rand() * 34, 1.2);
+    }
+  } else if (kind === 'terrain_detail') {
+    // Neutral-luminance organic micro-ground texture (grass blades, soil grain, pebbles) multiplied over biome vertex colors
+    ctx.fillStyle = '#dcdcdc';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 450; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 6 + rand() * 20;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const bright = rand() > 0.48;
+      g.addColorStop(0, bright ? 'rgba(255,255,255,0.16)' : 'rgba(85,82,76,0.18)');
+      g.addColorStop(1, 'rgba(200,200,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Crisp organic blades & natural surface granules
+    for (let i = 0; i < 3200; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const len = 2 + rand() * 6;
+      const ang = rand() * Math.PI * 2;
+      const shade = 155 + Math.floor(rand() * 98);
+      ctx.strokeStyle = `rgba(${shade},${shade + 4},${shade - 4},0.34)`;
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    // Tiny scattered natural pebbles
+    for (let i = 0; i < 180; i++) {
+      const shade = 135 + Math.floor(rand() * 90);
+      ctx.fillStyle = `rgba(${shade},${shade},${shade - 6},0.28)`;
+      ctx.beginPath();
+      ctx.ellipse(rand() * size, rand() * size, 1.5 + rand() * 2.5, 1 + rand() * 1.8, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     ctx.fillStyle = '#888888';
     ctx.fillRect(0, 0, size, size);
@@ -517,7 +613,67 @@ export function createEnvTexture(kind) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates a realistic outdoor equirectangular sky + sunlight + ground bounce map for PBR reflections (scene.environment).
+ */
+export function createSkyEnvTexture() {
+  const key = 'sky_env_ibl';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 512;
+  const h = 256;
+  const c = makeCanvas(w, h);
+  const ctx = c.getContext('2d');
+
+  // Zenith -> Sky -> Bright Horizon -> Ground Bounce
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.0, '#1e5fb8');
+  grad.addColorStop(0.28, '#4e9be6');
+  grad.addColorStop(0.47, '#d8effc');
+  grad.addColorStop(0.50, '#eef7fb');
+  grad.addColorStop(0.54, '#7a8a68');
+  grad.addColorStop(0.76, '#4c5b3e');
+  grad.addColorStop(1.0, '#2a3322');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft sunlit cloud bands for realistic reflections on water, glass & animal eyes
+  const rand = seededRandom(777);
+  for (let i = 0; i < 42; i++) {
+    const cx = rand() * w;
+    const cy = h * (0.14 + rand() * 0.31);
+    const rx = 24 + rand() * 58;
+    const ry = 6 + rand() * 14;
+    const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+    cg.addColorStop(0, 'rgba(255,255,252,0.52)');
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Intense solar reflection disc for realistic water & eye specular highlights
+  const sunX = w * 0.34;
+  const sunY = h * 0.25;
+  const sunG = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 54);
+  sunG.addColorStop(0.0, 'rgba(255,252,235,1.0)');
+  sunG.addColorStop(0.18, 'rgba(255,244,205,0.92)');
+  sunG.addColorStop(0.52, 'rgba(255,226,170,0.34)');
+  sunG.addColorStop(1.0, 'rgba(255,210,145,0)');
+  ctx.fillStyle = sunG;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
   textureCache.set(key, tex);
   return tex;
 }

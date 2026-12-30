@@ -88,6 +88,43 @@ class SoundEngine {
     this.tone(260, 105, 0.28, 'sawtooth', 0.15);
   }
 
+  playStep(surface = 'grass') {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (surface === 'water') {
+      this.tone(240 + Math.random() * 90, 110, 0.11, 'sine', 0.045);
+      return;
+    }
+    if (surface === 'snow') {
+      // Crisp crunchy snow pawstep
+      this.tone(560 + Math.random() * 140, 290, 0.075, 'triangle', 0.032);
+      return;
+    }
+    if (surface === 'wood') {
+      // Soft indoor hardwood floor pad
+      this.tone(190 + Math.random() * 45, 92, 0.06, 'sine', 0.035);
+      return;
+    }
+    // Soft natural grass / soil pawstep
+    this.tone(145 + Math.random() * 40, 75, 0.065, 'triangle', 0.028);
+  }
+
+  playNatureChirp(isNight = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (isNight) {
+      // Gentle evening cricket trill
+      const f = 2750 + Math.random() * 350;
+      this.tone(f, f * 1.03, 0.08, 'sine', 0.016);
+      setTimeout(() => this.tone(f, f * 1.02, 0.08, 'sine', 0.014), 110);
+    } else {
+      // Realistic distant songbird two-note chirp
+      const f = 1850 + Math.random() * 750;
+      this.tone(f, f * 1.24, 0.1, 'sine', 0.022);
+      setTimeout(() => this.tone(f * 1.15, f * 0.94, 0.12, 'sine', 0.018), 130);
+    }
+  }
+
   playVictory() {
     [523, 659, 784, 1046].forEach((f, i) => {
       setTimeout(() => this.tone(f, f * 1.02, 0.36, 'triangle', 0.15), i * 130);
