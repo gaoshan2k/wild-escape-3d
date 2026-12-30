@@ -161,6 +161,7 @@ export class WildEscapeGame {
     this.holdFlyUp = false;
     this.holdFlyDown = false;
     this.flyPadOpen = false;
+    this.divePadOpen = false;
     this.mapOpen = false;
     this.mapMode = 'world';
 
@@ -191,6 +192,9 @@ export class WildEscapeGame {
     // Enforce new animal's ecological rules if switching mid-game
     if (!this.spec.canDiveUnderwater && this.isUnderwater) {
       this.exitUnderwater();
+    }
+    if (!this.spec.canDiveUnderwater) {
+      this.divePadOpen = false;
     }
     if (!this.spec.canBurrow && this.isBurrowed) {
       this.toggleBurrow(true);
@@ -233,6 +237,7 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.flyPadOpen = false;
+    this.divePadOpen = false;
     this.holdFlyUp = false;
     this.holdFlyDown = false;
     this.ragdollTimer = 0;
@@ -294,8 +299,8 @@ export class WildEscapeGame {
     if (this.spec.spawnsInOcean) {
       this.ui.onToast(
         this.spec.diesOnLand
-          ? `🌊 Spawned in the Ocean as ${this.spec.name}! Explore all 5 Ocean Biomes — stay in water because going on land will kill you!`
-          : `🌊 Spawned in the Ocean as ${this.spec.name}! Swim underwater or slide safely onto beaches!`,
+          ? `🌊 Spawned in the Ocean as ${this.spec.name}! Press Dive to open Down/Up depth controls — stay in water!`
+          : `🌊 Spawned in the Ocean as ${this.spec.name}! Press Dive for Down/Up depth controls, or slide safely onto beaches!`,
         'info'
       );
     } else {
@@ -322,6 +327,7 @@ export class WildEscapeGame {
     this.isUnderwater = false;
     this.isFlying = false;
     this.flyPadOpen = false;
+    this.divePadOpen = false;
     this.holdFlyUp = false;
     this.holdFlyDown = false;
     this.isCrouching = false;
@@ -517,10 +523,13 @@ export class WildEscapeGame {
           );
         }
       }
-      if (!this.world.isMainAdoptionKennelOpen() && Math.hypot(this.playerPos.x + 94, this.playerPos.z - 53) < 5.5) {
+      if (
+        !this.world.isMainAdoptionKennelOpen() &&
+        Math.hypot(this.playerPos.x - ADOPTION_BOUNDS.kennelGateX, this.playerPos.z - ADOPTION_BOUNDS.kennelGateZ) < 6.5
+      ) {
         this.world.setMainAdoptionKennelOpen(true);
-        this.spawnParticles(new THREE.Vector3(-94, 1.4, 53), 0xd99b38, 20, 6);
-        this.ui.onToast('🔓 Smashed open the Pet Adoption Kennel! Sprint right out the North door into the Main World!', 'success');
+        this.spawnParticles(new THREE.Vector3(ADOPTION_BOUNDS.kennelGateX, 1.4, ADOPTION_BOUNDS.kennelGateZ), 0xd99b38, 24, 6);
+        this.ui.onToast('🔓 Smashed open the Pet Adoption Kennel! Sprint out the North Main Doors or South Play Yard Exit into the Main World!', 'success');
       }
     }
     if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
@@ -1074,6 +1083,18 @@ export class WildEscapeGame {
     const activeWorld = this.getActiveWorld();
     const depth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
     if (this.isUnderwater) {
+      if (!this.divePadOpen) {
+        this.divePadOpen = true;
+        this.ui.onToast('🌊 Dive controls active! Press Down to dive deeper and Up to swim up in the water!', 'info');
+        return;
+      }
+      if (this.spec.diesOnLand) {
+        // Pure sea animals toggle the dive depth pad cleanly without launching out onto dry land
+        this.divePadOpen = false;
+        this.holdFlyUp = false;
+        this.holdFlyDown = false;
+        return;
+      }
       this.exitUnderwater();
       return;
     }
@@ -1084,16 +1105,20 @@ export class WildEscapeGame {
     }
 
     this.isUnderwater = true;
+    this.divePadOpen = true;
     this.isCrouching = false;
     this.beachedTimer = 0;
     this.playerPos.y = Math.max(activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) + 0.4, WATER_LEVEL - 2.2);
     this.spawnParticles(this.playerPos, 0x7af4ff, 22, 5);
     sound.playSplash();
-    this.ui.onToast(`🌊 Breathing underwater as ${this.spec.name}! Explore 5 Ocean Biomes: Arctic Sea, Coral Reef, Kelp Forest, Shipwreck Lagoon & Bioluminescent Abyss!`, 'success');
+    this.ui.onToast(`🌊 Diving underwater as ${this.spec.name}! Use the Down & Up buttons to swim deeper or rise up in the water!`, 'success');
   }
 
   exitUnderwater() {
     this.isUnderwater = false;
+    this.divePadOpen = false;
+    this.holdFlyUp = false;
+    this.holdFlyDown = false;
     this.playerPos.y = (this.activeServer === 'city' ? 0.6 : WATER_LEVEL) + 0.35;
     this.playerVel.y = 6.5;
     sound.playSplash();
@@ -1139,7 +1164,13 @@ export class WildEscapeGame {
   }
 
   flyUpStep() {
-    if (this.mode !== 'playing' || !this.spec.canFly || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.isUnderwater) {
+      const gy = this.getActiveWorld().getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      this.playerPos.y = THREE.MathUtils.clamp(this.playerPos.y + 0.65, gy + 0.55, WATER_LEVEL - 0.45);
+      return;
+    }
+    if (!this.spec.canFly) return;
     this.flyPadOpen = true;
     this.isFlying = true;
     this.isGrounded = false;
@@ -1148,7 +1179,13 @@ export class WildEscapeGame {
   }
 
   flyDownStep() {
-    if (this.mode !== 'playing' || !this.spec.canFly || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.mode !== 'playing' || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
+    if (this.isUnderwater) {
+      const gy = this.getActiveWorld().getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      this.playerPos.y = THREE.MathUtils.clamp(this.playerPos.y - 0.65, gy + 0.55, WATER_LEVEL - 0.45);
+      return;
+    }
+    if (!this.spec.canFly) return;
     this.isFlying = true;
     this.playerVel.y = Math.min(this.playerVel.y, -10.5);
   }
@@ -1770,7 +1807,8 @@ export class WildEscapeGame {
         timeFrozen,
         playerHiddenFromAdopters,
         (adopter) => this.triggerAdoptedByHuman(adopter),
-        (msg) => this.ui.onSpeech(msg)
+        (msg) => this.ui.onSpeech(msg),
+        this.isBurrowed
       );
     }
 
@@ -1794,8 +1832,9 @@ export class WildEscapeGame {
         this.scene.fog.density = 0.026;
       }
     } else if (this.isBurrowed) {
-      this.scene.fog.color.setHex(0x362214);
-      this.scene.fog.density = 0.065;
+      // Clear x-ray underground tint so you can see where you're going through the translucent ground!
+      this.scene.fog.color.setHex(0x8a7558);
+      this.scene.fog.density = 0.0022;
     } else if (timeFrozen) {
       this.scene.fog.color.setHex(0x4a7ea8);
       this.scene.fog.density = 0.0055;
@@ -1888,6 +1927,7 @@ export class WildEscapeGame {
         dayPhase: envState.phaseLabel,
         isBurrowed: this.isBurrowed,
         isUnderwater: this.isUnderwater,
+        divePadOpen: this.divePadOpen,
         isFlying: this.isFlying,
         flyPadOpen: this.flyPadOpen,
         isCrouching: this.isCrouching,
@@ -2459,10 +2499,10 @@ export class WildEscapeGame {
       animalId: this.spec.id,
     });
 
-    const targetDist = this.isBurrowed ? 4.3 : this.isUnderwater ? 6.2 : this.camDist;
-    const targetPitch = this.isBurrowed ? 0.25 : this.camPitch;
+    const targetDist = this.isBurrowed ? 9.6 : this.isUnderwater ? 6.2 : this.camDist;
+    const targetPitch = this.isBurrowed ? 0.56 : this.camPitch;
     const camX = this.playerPos.x + Math.sin(this.camYaw) * Math.cos(targetPitch) * targetDist;
-    const camY = this.playerPos.y + 1.15 + Math.sin(targetPitch) * targetDist;
+    const camY = this.playerPos.y + (this.isBurrowed ? 2.45 : 1.15) + Math.sin(targetPitch) * targetDist;
     const camZ = this.playerPos.z + Math.cos(this.camYaw) * Math.cos(targetPitch) * targetDist;
 
     let finalCamY = camY;
@@ -2472,7 +2512,7 @@ export class WildEscapeGame {
     }
 
     this.camera.position.lerp(new THREE.Vector3(camX, finalCamY, camZ), Math.min(1, 10 * dt));
-    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 0.72, this.playerPos.z);
+    this.camera.lookAt(this.playerPos.x, this.playerPos.y + (this.isBurrowed ? 1.35 : 0.72), this.playerPos.z);
   }
 
   updateFX(dt) {

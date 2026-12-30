@@ -831,9 +831,54 @@ html, body {
   right: 24px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
   touch-action: none;
+}
+
+.touch-bottom-cluster {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.touch-jump-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.touch-fullscreen-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2px solid rgba(168, 232, 210, 0.72);
+  background: rgba(16, 46, 54, 0.8);
+  backdrop-filter: blur(10px);
+  color: #e8fff7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  touch-action: none;
+  margin-bottom: 8px;
+}
+
+.touch-fullscreen-btn.active-toggle {
+  background: rgba(24, 134, 110, 0.92);
+  border-color: #a4ffe2;
+  box-shadow: 0 0 20px rgba(96, 240, 196, 0.65);
+}
+
+.touch-fullscreen-btn:active {
+  transform: scale(0.93);
 }
 
 .touch-hide-btn {
@@ -896,6 +941,16 @@ html, body {
 .touch-fly-ud-btn.down {
   border-color: #ffd180;
   background: rgba(92, 54, 18, 0.88);
+}
+
+.touch-fly-ud.underwater-mode .touch-fly-ud-btn.up {
+  border-color: #6ff7ff;
+  background: rgba(12, 108, 134, 0.92);
+}
+
+.touch-fly-ud.underwater-mode .touch-fly-ud-btn.down {
+  border-color: #5cc2ff;
+  background: rgba(10, 52, 104, 0.92);
 }
 
 .touch-fly-ud-btn:active {

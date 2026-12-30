@@ -49,9 +49,10 @@ export function createCityServer(scene) {
   glassTex.repeat.set(2, 4);
 
   // 1. Flat Urban Ground Plaza & Road Grid (zero forest anywhere!)
+  const cityGroundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x3b4048, roughness: 0.88 });
   const cityGround = new THREE.Mesh(
     new THREE.PlaneGeometry(CITY_RADIUS * 2.4, CITY_RADIUS * 2.4),
-    new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x3b4048, roughness: 0.88 })
+    cityGroundMat
   );
   cityGround.rotation.x = -Math.PI / 2;
   cityGround.receiveShadow = true;
@@ -145,9 +146,18 @@ export function createCityServer(scene) {
   addShelterWall(-16, -14, -16, 12);
   addShelterWall(16, -14, 16, 12);
 
-  // Pet Shelter Signboard above front doors
-  const signMesh = new THREE.Mesh(new THREE.BoxGeometry(11, 1.8, 0.6), shelterTrimMat);
-  signMesh.position.set(0, 6.2, 12.2);
+  // Pet Shelter Signboard above front doors (readable textured banner!)
+  const cityShelterSignTex = createSignTexture(
+    'BIG CITY PET ADOPTION CENTER',
+    'ADOPT A PET · SHELTER & VET CLINIC',
+    '#1b587d',
+    '#ffe885'
+  );
+  const signMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(12.5, 2.2, 0.55),
+    new THREE.MeshStandardMaterial({ map: cityShelterSignTex, roughness: 0.42 })
+  );
+  signMesh.position.set(0, 6.2, 12.25);
   root.add(signMesh);
 
   // Shelter Smart Roof (hides when player is inside the Pet Shelter!)
@@ -165,6 +175,20 @@ export function createCityServer(scene) {
   addShelterWall(-3, -11, -3, -1, 2.5, cageMat, 'fence');
   addShelterWall(-13, -1, -9.8, -1, 2.5, cageMat, 'fence');
   addShelterWall(-6.2, -1, -3, -1, 2.5, cageMat, 'fence');
+
+  // Cozy Pet Bed & Steel Bowls inside the Big City Shelter Kennel
+  const shelterBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.3, 0.24, 16),
+    new THREE.MeshStandardMaterial({ color: 0xc9624c, roughness: 0.9 })
+  );
+  shelterBed.position.set(-10.8, 0.34, -8.5);
+  root.add(shelterBed);
+  const shelterBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.38, 0.16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc8d2db, metalness: 0.7, roughness: 0.25 })
+  );
+  shelterBowl.position.set(-5.2, 0.3, -8.6);
+  root.add(shelterBowl);
 
   // Breakable Kennel Latch Door (x: -9.8..-6.2, z: -1)
   const kennelDoorMesh = new THREE.Mesh(
@@ -191,7 +215,7 @@ export function createCityServer(scene) {
     kennelCollider.height = open ? -10 : 2.5;
   }
 
-  // Reception Desk & Adoption Bench inside Shelter Lobby
+  // Reception Desk, Dual Monitors & Adoption Bench inside Shelter Lobby
   const desk = new THREE.Mesh(
     new THREE.BoxGeometry(6.5, 1.3, 1.6),
     new THREE.MeshStandardMaterial({ color: 0x8a5f3b, roughness: 0.72 })
@@ -199,6 +223,12 @@ export function createCityServer(scene) {
   desk.position.set(8.5, 0.9, 5.5);
   desk.castShadow = true;
   root.add(desk);
+  const deskScreen = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.65, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x1e2c3a, emissive: 0x4db8ff, emissiveIntensity: 0.45, roughness: 0.2 })
+  );
+  deskScreen.position.set(8.5, 1.9, 5.3);
+  root.add(deskScreen);
   colliders.push({ minX: 5.1, maxX: 11.9, minZ: 4.5, maxZ: 6.5, height: 1.4, tag: 'furniture' });
 
   // 3. MASSIVE 110+ PHOTOREALISTIC SKYSCRAPERS & DOWNTOWN TOWERS ACROSS ±420 METROPOLIS!
@@ -592,8 +622,14 @@ export function createCityServer(scene) {
     }
   }
 
-  function update(dt, elapsed, playerPos, nightFactor, timeFrozen, hidden, onAdopted, onSpeech) {
+  function update(dt, elapsed, playerPos, nightFactor, timeFrozen, hidden, onAdopted, onSpeech, isBurrowed = false) {
     if (!root.visible) return;
+
+    if (cityGroundMat.transparent !== isBurrowed) {
+      cityGroundMat.transparent = isBurrowed;
+      cityGroundMat.opacity = isBurrowed ? 0.34 : 1.0;
+      cityGroundMat.needsUpdate = true;
+    }
 
     shelterRoofGroup.visible = !(isInsideShelter(playerPos.x, playerPos.z) && playerPos.y < 5.8);
 

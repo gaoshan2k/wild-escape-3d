@@ -1,4 +1,4 @@
-import { WORLD_RADIUS, getCoastlineX } from './world.js';
+import { WORLD_RADIUS, getCoastlineX, ADOPTION_BOUNDS } from './world.js';
 import { ZOO_BOUNDS } from './zoo_and_prey.js';
 import { CITY_RADIUS, SHELTER_BOUNDS } from './city_server.js';
 
@@ -167,12 +167,17 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
   ctx.fillRect(toX(39.6), toY(-46), Math.max(2.2, 8.8 * scale), 96 * scale);
   ctx.fillRect(toX(91.7), toY(-50), Math.max(2.2, 8.6 * scale), 108 * scale);
 
-  // Connected Main-World Pet Adoption Center (blue building at -102..-70, 42..68)
-  ctx.fillStyle = '#2e8bc0';
-  ctx.fillRect(toX(-102), toY(42), 32 * scale, 26 * scale);
+  // Expanded Realistic Main-World Pet Adoption Center (56 x 48 campus + grassy agility play yard)
+  const adW = ADOPTION_BOUNDS.maxX - ADOPTION_BOUNDS.minX;
+  const adD = ADOPTION_BOUNDS.maxZ - ADOPTION_BOUNDS.minZ;
+  ctx.fillStyle = '#257bb0';
+  ctx.fillRect(toX(ADOPTION_BOUNDS.minX), toY(ADOPTION_BOUNDS.minZ), adW * scale, adD * scale);
+  // Grassy South Agility Play Yard (x: -94..-62, z: 72..88)
+  ctx.fillStyle = '#53a653';
+  ctx.fillRect(toX(-94), toY(72), 32 * scale, 16 * scale);
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(toX(-102), toY(42), 32 * scale, 26 * scale);
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(toX(ADOPTION_BOUNDS.minX), toY(ADOPTION_BOUNDS.minZ), adW * scale, adD * scale);
 
   // 16 Realistic Neighbor Houses
   ctx.fillStyle = '#d4b48c';
@@ -381,6 +386,7 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     ctx.textAlign = 'center';
     const labels = [
       { text: '🏠 HOUSE & TOWN', x: 0, z: -20, col: '#fff5e0' },
+      { text: '🏥 PET ADOPTION', x: -88, z: 66, col: '#9ce6ff' },
       { text: '🦁 CITY ZOO PARK', x: 25, z: 195, col: '#ffe878' },
       { text: '🌲 BIG FOREST', x: -175, z: -120, col: '#eefbe8' },
       { text: '❄️ SNOW PLACES', x: 95, z: -165, col: '#eef8ff' },

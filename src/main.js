@@ -197,10 +197,12 @@ const game = new WildEscapeGame(canvas, {
       $('btn-nest-label').textContent = 'Move Nest';
     }
 
+    const showUpDownPad = (s.spec.canFly && s.flyPadOpen) || (s.isUnderwater && s.divePadOpen);
     $('touch-jump-icon').textContent = s.spec.canFly ? '🪽' : '⬆️';
     $('touch-jump-label').textContent = momGrabbed ? 'Jump Out!' : s.spec.canFly ? (s.flyPadOpen ? 'Flying' : 'Fly') : 'Jump';
     $('btn-touch-jump').classList.toggle('active-toggle', !!(s.spec.canFly && s.flyPadOpen));
-    $('touch-fly-ud').classList.toggle('hidden', !(s.spec.canFly && s.flyPadOpen));
+    $('touch-fly-ud').classList.toggle('hidden', !showUpDownPad);
+    $('touch-fly-ud').classList.toggle('underwater-mode', !!(s.isUnderwater && s.divePadOpen));
     $('btn-touch-hide').classList.toggle('active-toggle', !!s.isCrouching);
     $('touch-hide-label').textContent = s.isCrouching ? 'Hiding!' : 'Hide';
 
@@ -242,8 +244,12 @@ const game = new WildEscapeGame(canvas, {
     $('btn-crouch').classList.toggle('active-toggle', !!s.isCrouching);
     $('btn-burrow-label').textContent = s.isBurrowed ? 'Surface Up' : 'Burrow';
     $('btn-burrow').classList.toggle('active-toggle', s.isBurrowed);
-    $('btn-dive-label').textContent = s.isUnderwater ? 'Surface' : 'Dive Underwater';
-    $('btn-dive').classList.toggle('active-toggle', s.isUnderwater);
+    $('btn-dive-label').textContent = !s.isUnderwater
+      ? 'Dive'
+      : s.divePadOpen
+      ? (s.spec.diesOnLand ? 'Hide Dive' : 'Surface')
+      : 'Dive';
+    $('btn-dive').classList.toggle('active-toggle', !!(s.isUnderwater && s.divePadOpen));
   },
 });
 
@@ -364,6 +370,44 @@ $('btn-touch-jump').addEventListener('click', (e) => {
   } else {
     game.triggerJump();
   }
+});
+
+// Full Screen toggle button right next to Jump!
+function syncFullscreenButton() {
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const btn = $('btn-touch-fullscreen');
+  if (!btn) return;
+  btn.classList.toggle('active-toggle', isFs);
+  $('touch-fullscreen-label').textContent = isFs ? 'Exit' : 'Full';
+  $('touch-fullscreen-icon').textContent = isFs ? '🗗' : '⛶';
+}
+
+$('btn-touch-fullscreen').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  try {
+    if (isFs) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } else {
+      const rootEl = document.documentElement;
+      if (rootEl.requestFullscreen) await rootEl.requestFullscreen();
+      else if (rootEl.webkitRequestFullscreen) rootEl.webkitRequestFullscreen();
+      else showToast('⛶ Full Screen is not supported by this browser.', 'info');
+    }
+  } catch (_) {
+    showToast('⛶ Full Screen could not be entered on this device/browser.', 'info');
+  }
+  syncFullscreenButton();
+  window.dispatchEvent(new Event('resize'));
+});
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenButton();
+  window.dispatchEvent(new Event('resize'));
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  syncFullscreenButton();
+  window.dispatchEvent(new Event('resize'));
 });
 
 // Virtual Touchscreen Joystick (supports touch, stylus, AND mouse pointer!)
