@@ -2964,21 +2964,44 @@ export class WildEscapeGame {
       this.keys[e.code] = false;
     });
 
+    const canvasTouches = new Map();
+    let lastPinchDist = null;
+
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'playing') return;
+      if (e.target !== this.canvas) return;
       if (e.button === 2) {
         this.triggerSpecial();
         return;
       }
-      if (this.touchCamId === null) {
+      if (e.pointerType !== 'mouse') {
+        e.preventDefault();
+      }
+      canvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (canvasTouches.size === 1) {
         this.touchCamId = e.pointerId;
         this.isDraggingCam = true;
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
+        lastPinchDist = null;
+      } else if (canvasTouches.size === 2) {
+        const pts = Array.from(canvasTouches.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       }
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (!canvasTouches.has(e.pointerId)) return;
+      canvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (canvasTouches.size >= 2) {
+        const pts = Array.from(canvasTouches.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist !== null) {
+          this.camDist = THREE.MathUtils.clamp(this.camDist - (dist - lastPinchDist) * 0.025, 3.8, 14);
+        }
+        lastPinchDist = dist;
+        return;
+      }
       if (!this.isDraggingCam || e.pointerId !== this.touchCamId) return;
       const dx = e.clientX - this.lastMouseX;
       const dy = e.clientY - this.lastMouseY;
@@ -2989,13 +3012,31 @@ export class WildEscapeGame {
     });
 
     const endCamDrag = (e) => {
+      canvasTouches.delete(e.pointerId);
+      if (canvasTouches.size < 2) lastPinchDist = null;
       if (e.pointerId === this.touchCamId) {
-        this.touchCamId = null;
-        this.isDraggingCam = false;
+        if (canvasTouches.size === 1) {
+          const [[nextId, pt]] = canvasTouches.entries();
+          this.touchCamId = nextId;
+          this.isDraggingCam = true;
+          this.lastMouseX = pt.x;
+          this.lastMouseY = pt.y;
+        } else {
+          this.touchCamId = null;
+          this.isDraggingCam = false;
+        }
       }
     };
     window.addEventListener('pointerup', endCamDrag);
     window.addEventListener('pointercancel', endCamDrag);
+    window.addEventListener('blur', () => {
+      canvasTouches.clear();
+      lastPinchDist = null;
+      this.touchCamId = null;
+      this.isDraggingCam = false;
+      this.holdFlyUp = false;
+      this.holdFlyDown = false;
+    });
 
     this.canvas.addEventListener('wheel', (e) => {
       this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.005, 3.8, 14);

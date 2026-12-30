@@ -313,25 +313,50 @@ if (searchInput) {
   });
 }
 
-// Wire buttons
+// Instant Multi-Touch Tap Helper: fires immediately on touch/pen pointerdown (never cancelled while holding joystick!)
+// while still supporting mouse clicks & keyboard Enter/Space without ever double-firing!
+function bindTap(el, handler) {
+  if (!el) return;
+  let lastTouchTs = 0;
+  el.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    el.classList.add('pressed');
+    if (e.pointerType !== 'mouse') {
+      e.preventDefault();
+      lastTouchTs = performance.now();
+      handler(e);
+    }
+  });
+  const clearPressed = () => el.classList.remove('pressed');
+  el.addEventListener('pointerup', clearPressed);
+  el.addEventListener('pointercancel', clearPressed);
+  el.addEventListener('pointerleave', clearPressed);
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() - lastTouchTs < 450) return;
+    handler(e);
+  });
+}
+
+// Wire buttons (instant responsive touch + mouse!)
 $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
-$('btn-attack').addEventListener('click', () => game.triggerAttack());
-$('btn-pounce').addEventListener('click', () => game.triggerPounce());
-$('btn-special').addEventListener('click', () => game.triggerSpecial());
-$('btn-freeze-time').addEventListener('click', () => game.triggerTimeStop());
-$('btn-mom-jump').addEventListener('click', () => game.triggerJump());
+bindTap($('btn-attack'), () => game.triggerAttack());
+bindTap($('btn-pounce'), () => game.triggerPounce());
+bindTap($('btn-special'), () => game.triggerSpecial());
+bindTap($('btn-freeze-time'), () => game.triggerTimeStop());
+bindTap($('btn-mom-jump'), () => game.triggerJump());
 $('btn-mom-restart').addEventListener('click', () => game.startGame());
-$('btn-crouch').addEventListener('click', () => game.toggleCrouch());
-$('btn-burrow').addEventListener('click', () => game.toggleBurrow());
-$('btn-nest').addEventListener('click', () => game.buildOrHatchNest());
-$('btn-pack').addEventListener('click', () => game.togglePackModal(true));
+bindTap($('btn-crouch'), () => game.toggleCrouch());
+bindTap($('btn-burrow'), () => game.toggleBurrow());
+bindTap($('btn-nest'), () => game.buildOrHatchNest());
+bindTap($('btn-pack'), () => game.togglePackModal(true));
 $('btn-close-pack').addEventListener('click', () => game.togglePackModal(false));
 $('btn-start-pack').addEventListener('click', () => game.startPack($('pack-name-input').value));
 $('btn-invite-nearby').addEventListener('click', () => game.inviteNearbyToPack());
 $('btn-conquer-zone').addEventListener('click', () => game.conquerCurrentZone());
-$('btn-map').addEventListener('click', () => game.toggleMap(true, 'world'));
-$('minimap-wrap').addEventListener('click', () => game.toggleMap(true, 'world'));
+bindTap($('btn-map'), () => game.toggleMap(true, 'world'));
+bindTap($('minimap-wrap'), () => game.toggleMap(true, 'world'));
 $('btn-close-map').addEventListener('click', () => game.toggleMap(false));
 $('tab-world-map').addEventListener('click', () => game.toggleMap(true, 'world'));
 $('tab-house-map').addEventListener('click', () => game.toggleMap(true, 'house'));
@@ -343,10 +368,10 @@ $('btn-server-switch').addEventListener('click', () => {
 });
 
 // Cosmic Hamster Super-Power Buttons!
-$('btn-ham-time').addEventListener('click', () => game.triggerTimeStop());
-$('btn-ham-fire').addEventListener('click', () => game.triggerHamsterFire());
-$('btn-ham-water').addEventListener('click', () => game.triggerHamsterWater());
-$('btn-ham-freeze').addEventListener('click', () => game.triggerHamsterFreeze());
+bindTap($('btn-ham-time'), () => game.triggerTimeStop());
+bindTap($('btn-ham-fire'), () => game.triggerHamsterFire());
+bindTap($('btn-ham-water'), () => game.triggerHamsterWater());
+bindTap($('btn-ham-freeze'), () => game.triggerHamsterFreeze());
 
 $('btn-time-toggle').addEventListener('click', () => {
   game.toggleTimeOfDay();
@@ -366,33 +391,49 @@ $('btn-mute').addEventListener('click', () => {
   $('btn-mute').textContent = muted ? '🔇' : '🔊';
 });
 
-// Bird flight & Touchscreen Hide / Jump / Fly (Up & Down) buttons
+// Multi-Touch Hold Helper (tracks pointerId + captures pointer + window release guard so Up/Down never drop or stick!)
 const bindHold = (el, onDown, onUp) => {
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
-  el.addEventListener('pointerleave', onUp);
+  if (!el) return;
+  let activePid = null;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    activePid = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.classList.add('pressed');
+    onDown();
+  });
+  const release = (e) => {
+    if (activePid === null) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== activePid) return;
+    activePid = null;
+    el.classList.remove('pressed');
+    onUp();
+  };
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', () => release());
 };
 bindHold($('btn-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
 bindHold($('btn-fly-down'), () => { game.holdFlyDown = true; game.flyDownStep(); }, () => { game.holdFlyDown = false; });
 bindHold($('btn-touch-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
 bindHold($('btn-touch-fly-down'), () => { game.holdFlyDown = true; game.flyDownStep(); }, () => { game.holdFlyDown = false; });
 
-$('btn-touch-hide').addEventListener('click', (e) => {
-  e.preventDefault();
+bindTap($('btn-touch-hide'), () => {
   game.toggleCrouch();
 });
 
-$('btn-touch-jump').addEventListener('click', (e) => {
-  e.preventDefault();
-  if (game.spec.canFly && !game.momGrabbed) {
+bindTap($('btn-touch-jump'), () => {
+  if (game.spec.canFly && !game.momGrabbed && !game.isSleepingInBed && !game.momBathMode) {
     game.toggleFlyControls();
   } else {
     game.triggerJump();
   }
 });
 
-// Full Screen toggle button right next to Jump!
+// Full Screen toggle button right next to Jump! (Uses click so browser Fullscreen API user-gesture requirement always succeeds!)
 function syncFullscreenButton() {
   const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
   const btn = $('btn-touch-fullscreen');
@@ -402,8 +443,12 @@ function syncFullscreenButton() {
   $('touch-fullscreen-icon').textContent = isFs ? '🗗' : '⛶';
 }
 
+$('btn-touch-fullscreen').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+});
 $('btn-touch-fullscreen').addEventListener('click', async (e) => {
   e.preventDefault();
+  e.stopPropagation();
   const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
   try {
     if (isFs) {
@@ -430,14 +475,15 @@ document.addEventListener('webkitfullscreenchange', () => {
   window.dispatchEvent(new Event('resize'));
 });
 
-// Virtual Touchscreen Joystick (supports touch, stylus, AND mouse pointer!)
+// Rock-Solid Multi-Touch Virtual Joystick (dynamic radius, deadzone, touch/stylus/mouse, NEVER sticks or leaks to camera!)
+const joyWrap = $('touch-joystick-wrap');
 const joyBase = $('touch-joystick-base');
 const joyKnob = $('touch-joystick-knob');
 let joyPointerId = null;
-const maxJoyRadius = 42;
 
 function updateJoystickFromClient(clientX, clientY) {
   const rect = joyBase.getBoundingClientRect();
+  const maxJoyRadius = Math.max(24, (rect.width - (joyKnob.offsetWidth || 44)) * 0.56);
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
   let dx = clientX - cx;
@@ -447,34 +493,50 @@ function updateJoystickFromClient(clientX, clientY) {
     dx = (dx / dist) * maxJoyRadius;
     dy = (dy / dist) * maxJoyRadius;
   }
-  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  game.joyX = dx / maxJoyRadius;
-  game.joyY = dy / maxJoyRadius;
+  joyKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  const nx = dx / maxJoyRadius;
+  const ny = dy / maxJoyRadius;
+  const mag = Math.hypot(nx, ny);
+  if (mag < 0.08) {
+    game.joyX = 0;
+    game.joyY = 0;
+  } else {
+    game.joyX = nx;
+    game.joyY = ny;
+  }
 }
 
 function resetJoystick() {
   joyPointerId = null;
-  joyKnob.style.transform = 'translate(0px, 0px)';
+  joyBase.classList.remove('active');
+  joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
   game.joyX = 0;
   game.joyY = 0;
 }
 
-joyBase.addEventListener('pointerdown', (e) => {
+joyWrap.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  e.stopPropagation();
+  if (joyPointerId !== null) return;
   joyPointerId = e.pointerId;
-  joyBase.setPointerCapture(e.pointerId);
+  joyBase.classList.add('active');
+  try { joyWrap.setPointerCapture(e.pointerId); } catch (_) {}
   updateJoystickFromClient(e.clientX, e.clientY);
 });
-joyBase.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== joyPointerId) return;
+window.addEventListener('pointermove', (e) => {
+  if (joyPointerId === null || e.pointerId !== joyPointerId) return;
   e.preventDefault();
   updateJoystickFromClient(e.clientX, e.clientY);
-});
-joyBase.addEventListener('pointerup', (e) => {
-  if (e.pointerId !== joyPointerId) return;
+}, { passive: false });
+window.addEventListener('pointerup', (e) => {
+  if (joyPointerId === null || e.pointerId !== joyPointerId) return;
   resetJoystick();
 });
-joyBase.addEventListener('pointercancel', resetJoystick);
+window.addEventListener('pointercancel', (e) => {
+  if (joyPointerId === null || e.pointerId !== joyPointerId) return;
+  resetJoystick();
+});
+window.addEventListener('blur', resetJoystick);
 
 // Win / Lose modal buttons
 $('btn-freeroam').addEventListener('click', () => game.continueFreeRoam());
