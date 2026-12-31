@@ -60,6 +60,26 @@ html, body {
   padding-right: 6px;
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mini-btn.fs-btn {
+  background: rgba(24, 128, 108, 0.34);
+  border-color: rgba(126, 255, 212, 0.62);
+  color: #dcfff3;
+  font-weight: 800;
+}
+
+.mini-btn.fs-btn.active-toggle {
+  background: rgba(28, 160, 128, 0.88);
+  border-color: #a8ffe4;
+  color: #04221a;
+}
+
 .brand-badge {
   display: inline-block;
   align-self: flex-start;

@@ -1650,8 +1650,9 @@ function addRealisticEyes(head, { x = 0.14, y = 0.06, z = 0.24, radius = 0.055, 
   const eyeTex = createEyeTexture(iris, slit);
   const eyeMat = new THREE.MeshStandardMaterial({
     map: eyeTex,
-    roughness: 0.08,
-    metalness: 0.18,
+    roughness: 0.03,
+    metalness: 0.14,
+    envMapIntensity: 2.2,
   });
   const rimMat = makeSimpleMat(0x181210, 0.68);
   const geo = new THREE.SphereGeometry(radius, 20, 18);

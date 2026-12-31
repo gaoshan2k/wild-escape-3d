@@ -454,31 +454,39 @@ bindTap($('btn-touch-jump'), () => {
   }
 });
 
-// Full Screen toggle button right next to Jump! (Uses click so browser Fullscreen API user-gesture requirement always succeeds!)
+// Full Screen toggle synced across ALL 3 Full Screen buttons (Top HUD, Animal Select screen & Touch Pad next to Jump!)
 function syncFullscreenButton() {
-  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-  const btn = $('btn-touch-fullscreen');
-  if (!btn) return;
-  btn.classList.toggle('active-toggle', isFs);
-  $('touch-fullscreen-label').textContent = isFs ? 'Exit' : 'Full';
-  $('touch-fullscreen-icon').textContent = isFs ? '🗗' : '⛶';
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+  const touchBtn = $('btn-touch-fullscreen');
+  if (touchBtn) {
+    touchBtn.classList.toggle('active-toggle', isFs);
+    $('touch-fullscreen-label').textContent = isFs ? 'Exit' : 'Full';
+    $('touch-fullscreen-icon').textContent = isFs ? '🗗' : '⛶';
+  }
+  for (const id of ['btn-top-fullscreen', 'btn-select-fullscreen']) {
+    const b = $(id);
+    if (!b) continue;
+    b.classList.toggle('active-toggle', isFs);
+    b.textContent = isFs ? '🗗 Exit Full' : '⛶ Full Screen';
+  }
 }
 
-$('btn-touch-fullscreen').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-});
-$('btn-touch-fullscreen').addEventListener('click', async (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+async function toggleFullScreen(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
   try {
     if (isFs) {
       if (document.exitFullscreen) await document.exitFullscreen();
       else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (document.mozCancelFullScreen) document.mozCancelFullScreen();
     } else {
       const rootEl = document.documentElement;
-      if (rootEl.requestFullscreen) await rootEl.requestFullscreen();
+      if (rootEl.requestFullscreen) await rootEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => rootEl.requestFullscreen());
       else if (rootEl.webkitRequestFullscreen) rootEl.webkitRequestFullscreen();
+      else if (rootEl.mozRequestFullScreen) rootEl.mozRequestFullScreen();
       else showToast('⛶ Full Screen is not supported by this browser.', 'info');
     }
   } catch (_) {
@@ -486,7 +494,14 @@ $('btn-touch-fullscreen').addEventListener('click', async (e) => {
   }
   syncFullscreenButton();
   window.dispatchEvent(new Event('resize'));
-});
+}
+
+for (const id of ['btn-touch-fullscreen', 'btn-top-fullscreen', 'btn-select-fullscreen']) {
+  const el = $(id);
+  if (!el) continue;
+  el.addEventListener('pointerdown', (e) => e.stopPropagation());
+  el.addEventListener('click', toggleFullScreen);
+}
 document.addEventListener('fullscreenchange', () => {
   syncFullscreenButton();
   window.dispatchEvent(new Event('resize'));

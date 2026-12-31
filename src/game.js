@@ -118,6 +118,26 @@ export class WildEscapeGame {
     this.captureNetMesh.visible = false;
     this.scene.add(this.captureNetMesh);
 
+    // Soft grounded Ambient Occlusion contact shadow directly beneath your animal's paws for real-life grounding!
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const sCtx = shadowCanvas.getContext('2d');
+    const sGrad = sCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    sGrad.addColorStop(0, 'rgba(0,0,0,0.44)');
+    sGrad.addColorStop(0.55, 'rgba(0,0,0,0.18)');
+    sGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    sCtx.fillStyle = sGrad;
+    sCtx.fillRect(0, 0, 128, 128);
+    const contactShadowTex = new THREE.CanvasTexture(shadowCanvas);
+    this.contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.9),
+      new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false, opacity: 0.85 })
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.renderOrder = 0;
+    this.scene.add(this.contactShadow);
+
     // Player physical state (starts inside the Owner's House Living Room by the Pet Bed!)
     this.playerPos = new THREE.Vector3(-5.8, 0.25, 6.2);
     this.playerVel = new THREE.Vector3();
@@ -2066,6 +2086,12 @@ export class WildEscapeGame {
     if (this.mode === 'select') {
       this.playerRig.root.position.set(-5.8, 0.25, 6.2);
       this.playerRig.root.rotation.y = this.elapsed * 0.72;
+      if (this.contactShadow) {
+        this.contactShadow.visible = true;
+        this.contactShadow.position.set(-5.8, 0.27, 6.2);
+        this.contactShadow.scale.set(0.85, 0.85, 1);
+        this.contactShadow.material.opacity = 0.72;
+      }
       animateAnimal(this.playerRig, {
         time: this.elapsed,
         speedRatio: 0.35,
@@ -2900,6 +2926,18 @@ export class WildEscapeGame {
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
     this.playerRig.root.rotation.z = this.ragdollTimer > 0 ? 0 : (this.playerGroggySway || 0);
+    if (this.contactShadow) {
+      const groundAtPlayer = playerInHouse ? 0.28 : activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
+      const lift = Math.max(0, this.playerPos.y - groundAtPlayer);
+      const showShadow = !this.isBurrowed && !this.isUnderwater && lift < 9.0 && !this.policeCaptureStage;
+      this.contactShadow.visible = showShadow;
+      if (showShadow) {
+        this.contactShadow.position.set(this.playerPos.x, groundAtPlayer + 0.03, this.playerPos.z);
+        const s = (0.78 + lift * 0.14);
+        this.contactShadow.scale.set(s, s, 1);
+        this.contactShadow.material.opacity = Math.max(0.06, 0.78 * (1 - lift / 9.0));
+      }
+    }
     animateAnimal(this.playerRig, {
       time: this.elapsed,
       speedRatio,

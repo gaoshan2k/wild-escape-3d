@@ -605,6 +605,48 @@ export function createEnvTexture(kind) {
       ctx.ellipse(rand() * size, rand() * size, 1.5 + rand() * 2.5, 1 + rand() * 1.8, rand() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (kind === 'foliage') {
+    // Rich layered organic oak/maple leaf clusters with sunlit highlights & deep canopy shadow gaps
+    ctx.fillStyle = '#244b1e';
+    ctx.fillRect(0, 0, size, size);
+    const leafColors = ['#1e4219', '#2b5e22', '#3a7a2c', '#4c8e35', '#5da33e', '#26511e'];
+    for (let i = 0; i < 680; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const rx = 5 + rand() * 9;
+      const ry = 3 + rand() * 5.5;
+      const ang = rand() * Math.PI;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillStyle = leafColors[Math.floor(rand() * leafColors.length)];
+      ctx.globalAlpha = 0.72 + rand() * 0.28;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15,32,12,0.38)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  } else if (kind === 'pine_needles') {
+    // Realistic overlapping evergreen spruce/pine bough needles
+    ctx.fillStyle = '#18361f';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 1900; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.1;
+      const len = 6 + rand() * 11;
+      const pick = rand();
+      ctx.strokeStyle = pick < 0.35 ? '#122b18' : pick < 0.75 ? '#244f2c' : '#3a7241';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
   } else {
     ctx.fillStyle = '#888888';
     ctx.fillRect(0, 0, size, size);

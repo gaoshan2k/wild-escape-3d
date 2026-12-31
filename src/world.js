@@ -501,7 +501,7 @@ export function createWorld(scene, skyScene = scene) {
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // 3. HYPER-REALISTIC REFLECTIVE SUN-GLINT 10x OCEAN + COASTAL SURF FOAM + UNDERWATER SUNBEAM SHAFTS
+  // 3. REAL-TIME GLSL ANIMATED OCEAN WATER (Multi-Wave Swells, Fresnel Sky Reflection, Live Sun Glints & Turquoise Shallows!)
   const waterTex = createEnvTexture('water');
   waterTex.repeat.set(175, 225);
   const waterMat = new THREE.MeshStandardMaterial({
@@ -509,9 +509,9 @@ export function createWorld(scene, skyScene = scene) {
     bumpMap: waterTex,
     bumpScale: 0.24,
     color: 0x1384ad,
-    roughness: 0.07,
+    roughness: 0.06,
     metalness: 0.28,
-    envMapIntensity: 1.75,
+    envMapIntensity: 1.8,
     transparent: true,
     opacity: 0.84,
     depthWrite: false,
@@ -520,8 +520,106 @@ export function createWorld(scene, skyScene = scene) {
     polygonOffsetUnits: -1,
     side: THREE.DoubleSide,
   });
+
+  const oceanShaderMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0.45, 0.72, -0.35).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff4d6) },
+      uSkyTop: { value: new THREE.Color(0x1f69bd) },
+      uSkyHor: { value: new THREE.Color(0xcce7f7) },
+      uDaylight: { value: 1.0 },
+    },
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+      varying float vCoastT;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        // Multi-directional real ocean swells
+        float w1 = sin(wp.x * 0.055 + uTime * 1.15) * cos(wp.z * 0.042 + uTime * 0.85) * 0.16;
+        float w2 = sin(wp.x * 0.13 - wp.z * 0.09 + uTime * 1.75) * 0.07;
+        float w3 = cos(wp.z * 0.21 + wp.x * 0.06 - uTime * 2.15) * 0.035;
+        float wave = w1 + w2 + w3;
+        wp.y += wave;
+        vWorldPos = wp.xyz;
+        vWaveH = wave;
+        vCoastT = clamp((wp.x - 160.0) / 140.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyHor;
+      uniform float uDaylight;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+      varying float vCoastT;
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        // High-frequency analytical capillary ripples for sparkling real-life water surface normals
+        float nx =
+          cos(p.x * 0.24 + uTime * 1.55) * 0.065 +
+          cos(p.x * 0.58 - p.y * 0.41 + uTime * 2.35) * 0.042 +
+          sin(p.x * 1.25 + p.y * 0.95 - uTime * 3.1) * 0.022;
+        float nz =
+          sin(p.y * 0.22 + uTime * 1.35) * 0.065 +
+          sin(p.y * 0.52 + p.x * 0.37 - uTime * 2.15) * 0.042 +
+          cos(p.y * 1.18 - p.x * 0.88 + uTime * 2.95) * 0.022;
+        vec3 N = normalize(vec3(nx, 1.0, nz));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        if (!gl_FrontFacing) N = -N;
+
+        // Schlick Fresnel sky reflection
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = 0.06 + 0.94 * pow(1.0 - ndotv, 4.2);
+
+        // Shallow sunlit turquoise -> deep pelagic ocean navy
+        vec3 shallowCol = vec3(0.08, 0.56, 0.64) * (0.32 + 0.68 * uDaylight);
+        vec3 deepCol = vec3(0.02, 0.16, 0.32) * (0.28 + 0.72 * uDaylight);
+        vec3 waterBody = mix(shallowCol, deepCol, smoothstep(0.0, 1.0, vCoastT));
+
+        // Reflected sky gradient along reflection vector
+        vec3 R = reflect(-V, N);
+        vec3 skyRefl = mix(uSkyHor, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.55));
+        vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.78, 0.08, 0.86));
+
+        // Crisp sparkling sun-glint specular path dancing on wave ripples
+        vec3 L = normalize(uSunDir);
+        vec3 H = normalize(L + V);
+        float specSharp = pow(max(dot(N, H), 0.0), 220.0) * 1.85;
+        float specBroad = pow(max(dot(N, H), 0.0), 28.0) * 0.28;
+        col += uSunColor * (specSharp + specBroad) * (0.22 + 0.78 * uDaylight);
+
+        // Subtle foaming wave crests & nearshore shimmer
+        float crestFoam = smoothstep(0.17, 0.26, vWaveH) * 0.32;
+        float shoreFoam = (1.0 - smoothstep(0.0, 0.11, vCoastT)) * (0.22 + 0.18 * sin(p.y * 0.35 + uTime * 2.2));
+        col = mix(col, vec3(0.92, 0.98, 1.0) * (0.4 + 0.6 * uDaylight), clamp(crestFoam + shoreFoam, 0.0, 0.58));
+
+        // Distance atmospheric blend toward horizon
+        float camDist = length(cameraPosition - vWorldPos);
+        float fogT = 1.0 - exp(-camDist * 0.00095);
+        col = mix(col, uSkyHor, clamp(fogT * 0.88, 0.0, 0.92));
+
+        float alpha = mix(0.76, 0.93, clamp(vCoastT * 0.65 + fresnel * 0.45, 0.0, 1.0));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+
   // Contour the ocean mesh cleanly along the winding coastline so it NEVER overlaps land, Aquarium, or Tunnel!
-  const oceanGeo = new THREE.PlaneGeometry(2050, 4200, 48, 96);
+  const oceanGeo = new THREE.PlaneGeometry(2050, 4200, 68, 112);
   oceanGeo.rotateX(-Math.PI / 2);
   const oPos = oceanGeo.attributes.position;
   for (let i = 0; i < oPos.count; i++) {
@@ -534,7 +632,7 @@ export function createWorld(scene, skyScene = scene) {
   oPos.needsUpdate = true;
   oceanGeo.computeBoundingBox();
   oceanGeo.computeBoundingSphere();
-  const oceanMesh = new THREE.Mesh(oceanGeo, waterMat);
+  const oceanMesh = new THREE.Mesh(oceanGeo, oceanShaderMat);
   oceanMesh.position.set(0, WATER_LEVEL, 0);
   oceanMesh.renderOrder = 1;
   scene.add(oceanMesh);
@@ -952,14 +1050,46 @@ export function createWorld(scene, skyScene = scene) {
   addFurnitureBox(-14.2, 1.15, 5.7, 0.65, 0.55, 0.8, 0xc95f49, false);
   // Coffee table + decorative mug & book
   addFurnitureBox(-10.0, 0.26, 4.0, 2.4, 0.68, 3.4, 0x7c5332, true);
-  // Brick Fireplace with glowing warm hearth on North-West living wall
+  // Brick Fireplace with glowing warm hearth & real flickering indoor PointLight on North-West living wall
   addFurnitureBox(-18.6, 0.26, -0.4, 2.2, 3.6, 3.2, 0x9c4c38, true);
   const fireGlow = new THREE.Mesh(
     new THREE.BoxGeometry(0.6, 1.1, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0xff8c2b, emissive: 0xff5a12, emissiveIntensity: 1.6 })
+    new THREE.MeshStandardMaterial({ color: 0xff9a3b, emissive: 0xff5a12, emissiveIntensity: 2.0 })
   );
   fireGlow.position.set(-17.5, 0.95, -0.4);
-  houseGroup.add(fireGlow);
+  const hearthLight = new THREE.PointLight(0xff9b48, 2.4, 22, 1.6);
+  hearthLight.position.set(-16.2, 2.1, -0.4);
+  const kitchenWarmLight = new THREE.PointLight(0xffe8c2, 1.6, 24, 1.5);
+  kitchenWarmLight.position.set(10.0, 4.4, 3.5);
+  houseGroup.add(fireGlow, hearthLight, kitchenWarmLight);
+
+  // Real-life indoor potted houseplants & framed landscape wall paintings!
+  const potMat = new THREE.MeshStandardMaterial({ color: 0xb86644, roughness: 0.85 });
+  const leafPotMat = new THREE.MeshStandardMaterial({ map: createEnvTexture('foliage'), color: 0x3b8a38, roughness: 0.72 });
+  for (const [px, pz] of [[-18.6, 6.4], [-1.2, 8.8], [18.2, 8.6], [13.5, -14.8]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.62, 10), potMat);
+    pot.position.set(px, 0.58, pz);
+    pot.castShadow = true;
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), leafPotMat);
+    crown.scale.set(1.0, 1.25, 1.0);
+    crown.position.set(px, 1.32, pz);
+    crown.castShadow = true;
+    houseGroup.add(pot, crown);
+  }
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.65 });
+  for (const [ax, ay, az, ry, col] of [
+    [-10.5, 3.1, -1.76, 0, 0x4c91b8],
+    [10.5, 3.1, -1.76, 0, 0xd48b4e],
+    [-19.68, 3.1, 3.8, Math.PI / 2, 0x5c9e59],
+  ]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 0.1), frameMat);
+    frame.position.set(ax, ay, az);
+    frame.rotation.y = ry;
+    const canvasArt = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.25, 0.13), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+    canvasArt.position.set(ax, ay, az);
+    canvasArt.rotation.y = ry;
+    houseGroup.add(frame, canvasArt);
+  }
   // Big Flat-Screen TV & Media Console + Bookshelf
   addFurnitureBox(-2.2, 0.26, 4.0, 1.2, 0.95, 4.6, 0x4d3726, true);
   addFurnitureBox(-2.1, 1.22, 4.0, 0.16, 1.8, 3.4, 0x16191f, false);
@@ -1842,14 +1972,17 @@ export function createWorld(scene, skyScene = scene) {
   }
 
   // 7. INSTANCED BIOME PROPS (HUGE FOREST, SNOW PLACES, DESERT, OCEAN UNDERWATER!)
-  const barkMat = new THREE.MeshStandardMaterial({ map: createEnvTexture('bark'), roughness: 0.92 });
-  const pineGreenMat = new THREE.MeshStandardMaterial({ color: 0x265c2b, roughness: 0.88 });
-  const oakGreenMat = new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.88 });
-  const snowPineMat = new THREE.MeshStandardMaterial({ color: 0xdcebf5, roughness: 0.82 });
+  const barkTex = createEnvTexture('bark');
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, bumpMap: barkTex, bumpScale: 0.14, roughness: 0.92 });
+  const pineTex = createEnvTexture('pine_needles');
+  const pineGreenMat = new THREE.MeshStandardMaterial({ map: pineTex, bumpMap: pineTex, bumpScale: 0.16, color: 0x3b7a42, roughness: 0.86 });
+  const foliageTex = createEnvTexture('foliage');
+  const oakGreenMat = new THREE.MeshStandardMaterial({ map: foliageTex, bumpMap: foliageTex, bumpScale: 0.18, color: 0x569a42, roughness: 0.84 });
+  const snowPineMat = new THREE.MeshStandardMaterial({ map: pineTex, color: 0xe6f2fa, roughness: 0.8 });
   const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3c7d42, roughness: 0.84 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x797d7f, roughness: 0.92 });
-  const redRockMat = new THREE.MeshStandardMaterial({ color: 0xb55d3c, roughness: 0.9 });
-  const iceMat = new THREE.MeshPhysicalMaterial({ color: 0x9ce2ff, roughness: 0.14, metalness: 0.08, clearcoat: 0.9 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: terrainDetailTex, bumpMap: terrainDetailTex, bumpScale: 0.14, color: 0x797d7f, roughness: 0.92 });
+  const redRockMat = new THREE.MeshStandardMaterial({ map: terrainDetailTex, bumpMap: terrainDetailTex, bumpScale: 0.14, color: 0xb55d3c, roughness: 0.9 });
+  const iceMat = new THREE.MeshPhysicalMaterial({ color: 0x9ce2ff, roughness: 0.12, metalness: 0.08, clearcoat: 0.95 });
 
   // Deterministic pseudo-random generator for rich repeatable biome placement
   let seed = 1337;
@@ -1860,7 +1993,7 @@ export function createWorld(scene, skyScene = scene) {
 
   const dummy = new THREE.Object3D();
 
-  // --- BIG FOREST TREES (220 towering realistic multi-tier pines & oaks!) ---
+  // --- BIG FOREST TREES (220 towering realistic 3-tier pines & multi-lobe leafy oaks!) ---
   const forestSpots = [];
   for (let i = 0; i < 340 && forestSpots.length < 220; i++) {
     const x = -188 + rand() * 192; // -188..+4
@@ -1875,50 +2008,73 @@ export function createWorld(scene, skyScene = scene) {
   const pineCount = forestSpots.filter((s) => !s.isOak).length;
   const oakCount = forestSpots.filter((s) => s.isOak).length;
 
-  const pineTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.55, 5.4, 8), barkMat, pineCount);
-  const pineCone1Inst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 5.8, 9), pineGreenMat, pineCount);
-  const pineCone2Inst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 4.8, 9), pineGreenMat, pineCount);
-  pineTrunkInst.castShadow = pineCone1Inst.castShadow = pineCone2Inst.castShadow = true;
+  const pineTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.56, 5.8, 8), barkMat, pineCount);
+  const pineCone1Inst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.8, 5.2, 10), pineGreenMat, pineCount);
+  const pineCone2Inst = new THREE.InstancedMesh(new THREE.ConeGeometry(2.15, 4.6, 10), pineGreenMat, pineCount);
+  const pineCone3Inst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.8, 10), pineGreenMat, pineCount);
+  pineTrunkInst.castShadow = pineCone1Inst.castShadow = pineCone2Inst.castShadow = pineCone3Inst.castShadow = true;
+  pineCone1Inst.receiveShadow = pineCone2Inst.receiveShadow = true;
 
-  const oakTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.72, 5.0, 8), barkMat, oakCount);
-  const oakCanopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(3.2, 1), oakGreenMat, oakCount);
-  oakTrunkInst.castShadow = oakCanopyInst.castShadow = true;
+  const oakTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.74, 5.2, 8), barkMat, oakCount);
+  const oakCanopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(3.0, 2), oakGreenMat, oakCount);
+  const oakLobeAInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.2, 1), oakGreenMat, oakCount);
+  const oakLobeBInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.05, 1), oakGreenMat, oakCount);
+  oakTrunkInst.castShadow = oakCanopyInst.castShadow = oakLobeAInst.castShadow = oakLobeBInst.castShadow = true;
+  oakCanopyInst.receiveShadow = oakLobeAInst.receiveShadow = oakLobeBInst.receiveShadow = true;
 
   let pi = 0;
   let oi = 0;
   for (const s of forestSpots) {
     const y = getTerrainHeight(s.x, s.z);
     if (!s.isOak) {
-      dummy.position.set(s.x, y + 2.5 * s.scale, s.z);
+      const rY = rand() * Math.PI * 2;
+      dummy.position.set(s.x, y + 2.7 * s.scale, s.z);
       dummy.scale.setScalar(s.scale);
-      dummy.rotation.set(0, rand() * Math.PI, 0);
+      dummy.rotation.set(0, rY, 0);
       dummy.updateMatrix();
       pineTrunkInst.setMatrixAt(pi, dummy.matrix);
 
-      dummy.position.set(s.x, y + 6.0 * s.scale, s.z);
+      dummy.position.set(s.x, y + 5.5 * s.scale, s.z);
       dummy.updateMatrix();
       pineCone1Inst.setMatrixAt(pi, dummy.matrix);
 
-      dummy.position.set(s.x, y + 9.2 * s.scale, s.z);
+      dummy.position.set(s.x, y + 8.3 * s.scale, s.z);
+      dummy.rotation.set(0, rY + 0.5, 0);
       dummy.updateMatrix();
       pineCone2Inst.setMatrixAt(pi, dummy.matrix);
+
+      dummy.position.set(s.x, y + 10.8 * s.scale, s.z);
+      dummy.rotation.set(0, rY + 1.1, 0);
+      dummy.updateMatrix();
+      pineCone3Inst.setMatrixAt(pi, dummy.matrix);
       pi++;
     } else {
-      dummy.position.set(s.x, y + 2.3 * s.scale, s.z);
+      const rY = rand() * Math.PI * 2;
+      dummy.position.set(s.x, y + 2.4 * s.scale, s.z);
       dummy.scale.setScalar(s.scale);
-      dummy.rotation.set(0, rand() * Math.PI, 0);
+      dummy.rotation.set(0, rY, 0);
       dummy.updateMatrix();
       oakTrunkInst.setMatrixAt(oi, dummy.matrix);
 
-      dummy.position.set(s.x, y + 6.2 * s.scale, s.z);
-      dummy.scale.set(s.scale * 1.15, s.scale * 0.9, s.scale * 1.15);
+      dummy.position.set(s.x, y + 6.5 * s.scale, s.z);
+      dummy.scale.set(s.scale * 1.12, s.scale * 0.92, s.scale * 1.12);
       dummy.updateMatrix();
       oakCanopyInst.setMatrixAt(oi, dummy.matrix);
+
+      dummy.position.set(s.x + Math.cos(rY) * 1.8 * s.scale, y + 5.6 * s.scale, s.z + Math.sin(rY) * 1.8 * s.scale);
+      dummy.scale.set(s.scale * 1.05, s.scale * 0.85, s.scale * 1.0);
+      dummy.updateMatrix();
+      oakLobeAInst.setMatrixAt(oi, dummy.matrix);
+
+      dummy.position.set(s.x - Math.cos(rY + 0.8) * 1.65 * s.scale, y + 5.9 * s.scale, s.z - Math.sin(rY + 0.8) * 1.65 * s.scale);
+      dummy.scale.set(s.scale * 0.98, s.scale * 0.88, s.scale * 1.04);
+      dummy.updateMatrix();
+      oakLobeBInst.setMatrixAt(oi, dummy.matrix);
       oi++;
     }
     addBoxCollider(colliders, s.x - 0.55 * s.scale, s.x + 0.55 * s.scale, s.z - 0.55 * s.scale, s.z + 0.55 * s.scale, 8, 'tree');
   }
-  scene.add(pineTrunkInst, pineCone1Inst, pineCone2Inst, oakTrunkInst, oakCanopyInst);
+  scene.add(pineTrunkInst, pineCone1Inst, pineCone2Inst, pineCone3Inst, oakTrunkInst, oakCanopyInst, oakLobeAInst, oakLobeBInst);
 
   // --- SNOW PLACES (Snowy Spruces, Ice Crystals, Snowman, Alpine Cabin!) ---
   const snowSpots = [];
@@ -3603,19 +3759,35 @@ export function createWorld(scene, skyScene = scene) {
   // Fluttering Garden Butterflies, Fireflies & Biome-Adaptive Atmospheric Motes!)
   // =========================================================================
 
-  // 1) 1,800 Instanced 3D Grass Blades around House Yard, Meadows, Forest Edge, Adoption Park & Islands (1 draw call!)
+  // 1) 2,400 GPU Wind-Swaying Instanced 3D Grass Blades around House Yard, Meadows, Forest Edge & Adoption Park (1 draw call!)
   const grassBladeGeo = new THREE.ConeGeometry(0.11, 0.58, 3);
   grassBladeGeo.translate(0, 0.29, 0);
+  const grassWindUniforms = { uWindTime: { value: 0 } };
   const grassBladeMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.88,
+    roughness: 0.85,
     metalness: 0.0,
   });
+  grassBladeMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = grassWindUniforms.uWindTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+         float bend = smoothstep(0.0, 0.58, position.y);
+         float gust = sin(uWindTime * 2.1 + instWorld.x * 0.16 + instWorld.z * 0.12) * 0.15 +
+                      cos(uWindTime * 3.4 - instWorld.z * 0.24) * 0.06;
+         transformed.x += gust * bend * bend;
+         transformed.z += gust * 0.55 * bend * bend;`
+      );
+  };
   const grassPlacements = [];
   const grassColorPalette = [0x4c8f38, 0x5da342, 0x3e7d2f, 0x6ab349, 0x7cb853, 0x458034];
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 3200; i++) {
     const ang = i * 2.3999632;
-    const rad = 18 + Math.sqrt(i / 2400) * 195;
+    const rad = 18 + Math.sqrt(i / 3200) * 205;
     const gx = Math.cos(ang) * rad + Math.sin(i * 1.7) * 6;
     const gz = Math.sin(ang) * rad + Math.cos(i * 1.3) * 6;
     if (isInsideHouse(gx, gz)) continue;
@@ -3637,7 +3809,7 @@ export function createWorld(scene, skyScene = scene) {
       sy: 0.65 + (i % 7) * 0.15,
       color: grassColorPalette[i % grassColorPalette.length],
     });
-    if (grassPlacements.length >= 1800) break;
+    if (grassPlacements.length >= 2400) break;
   }
   const grassInstanced = new THREE.InstancedMesh(grassBladeGeo, grassBladeMat, grassPlacements.length);
   grassInstanced.receiveShadow = true;
@@ -3736,10 +3908,25 @@ export function createWorld(scene, skyScene = scene) {
   const ambientMotes = new THREE.Points(moteGeo, moteMat);
   scene.add(ambientMotes);
 
-  // Per-frame world updates (water ripples, surf waves, grass/birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
+  // Per-frame world updates (GLSL ocean waves, GPU wind grass, fireplace flicker, surf waves, birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
   function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0) {
     waterTex.offset.x = elapsed * 0.036;
     waterTex.offset.y = Math.sin(elapsed * 0.42) * 0.09;
+
+    // Drive GPU real-time wind waves on all 2,400 grass blades!
+    grassWindUniforms.uWindTime.value = elapsed;
+
+    // Drive GLSL animated ocean water & sync live sun/sky/daylight colors from physical sky dome!
+    oceanShaderMat.uniforms.uTime.value = elapsed;
+    oceanShaderMat.uniforms.uSunDir.value.copy(skyMat.uniforms.sunDir.value);
+    oceanShaderMat.uniforms.uSunColor.value.copy(skyMat.uniforms.sunColor.value);
+    oceanShaderMat.uniforms.uSkyTop.value.copy(skyMat.uniforms.topColor.value);
+    oceanShaderMat.uniforms.uSkyHor.value.copy(skyMat.uniforms.horizonColor.value);
+    oceanShaderMat.uniforms.uDaylight.value = skyMat.uniforms.daylight.value;
+
+    // Warm living fireplace flicker & cozy indoor lighting inside Owner's House
+    hearthLight.intensity = 2.1 + Math.sin(elapsed * 9.5) * 0.35 + Math.cos(elapsed * 15.2) * 0.18;
+    kitchenWarmLight.intensity = 1.2 + nightFactor * 1.4;
 
     // Rhythmic real-life coastal surf waves rolling gently onto the sandy shore
     for (let i = 0; i < shoreFoams.length; i++) {
