@@ -1267,11 +1267,11 @@ export function createNPCManager(scene, world) {
         !policeLock;
 
       // Owners ONLY chase/shoo/grab you if they see you OUTSIDE the house!
-      // Zookeepers NEVER shoot you inside the Zoo, inside your House, or inside the Pound!
+      // Zookeepers NEVER shoot you inside the Zoo or inside the Pound!
       const zooSafeFromZookeeper =
         npc.role === 'zookeeper' &&
         !isGuardSpotlightRush &&
-        (playerInZoo || playerInHouse || playerInPound || (npc.subRole !== 'guard' && !hasEscapedZoo));
+        (playerInZoo || playerInPound || (npc.subRole !== 'guard' && !hasEscapedZoo));
       const houseSafeFromOwners = npc.role === 'owner' && (playerInHouse || playerInPound);
       const hidden =
         playerBurrowed ||
@@ -1442,7 +1442,7 @@ export function createNPCManager(scene, world) {
       }
 
       let consumed = false;
-      const canHitPlayer = !playerBurrowed && !playerUnderwater && !playerCrouching && !ragdollActive && !momHoldingPlayer && !policeLock && !playerInHouse && !playerInPound;
+      const canHitPlayer = !playerBurrowed && !playerUnderwater && !playerCrouching && !ragdollActive && !momHoldingPlayer && !policeLock && !playerInPound;
       if (canHitPlayer) {
         const hitDist = Math.hypot(d.pos.x - playerPos.x, d.pos.z - playerPos.z);
         const dy = Math.abs(d.pos.y - (playerPos.y + 0.55));

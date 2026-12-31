@@ -1645,6 +1645,7 @@ export class WildEscapeGame {
     if (this.tranqOnsetTimer > 0 || this.ragdollTimer > 0 || this.blackoutTimer > 0) return;
     this.tranqOnsetTimer = this.tranqOnsetMax;
     this.tranqWakeupTimer = 0;
+    this.tranqHitInHouse = this.activeServer === 'wildlands' && isInsideHouse(this.playerPos.x, this.playerPos.z);
     this.isFlying = false;
     this.flyPadOpen = false;
     this.speedBoostTimer = 0;
@@ -1655,8 +1656,13 @@ export class WildEscapeGame {
 
   triggerTranquilizedToZoo(reason = 'dart') {
     if (this.blackoutTimer > 0) return;
+    const inHouseTranq =
+      reason === 'dart' &&
+      !this.spec.diesOnLand &&
+      (this.tranqHitInHouse || (this.activeServer === 'wildlands' && isInsideHouse(this.playerPos.x, this.playerPos.z)));
     this.tranqOnsetTimer = 0;
     this.tranqWakeupTimer = 0;
+    this.tranqHitInHouse = false;
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
@@ -1665,12 +1671,22 @@ export class WildEscapeGame {
     this.momRef = null;
     this.drownTimer = 0;
     this.playerVel.set(0, 0, 0);
-    this.blackoutAction = 'zoo';
+    this.blackoutAction = inHouseTranq ? 'house_bed' : 'zoo';
     this.blackoutReason = reason;
     this.spotlightLockout = 5.5;
     this.npcManager.clearDarts();
 
-    if (reason === 'guard_capture' || reason === 'spotlight') {
+    if (inHouseTranq) {
+      this.ragdollTimer = 3.8;
+      this.blackoutTimer = 3.8;
+      sound.playTranquilized();
+      this.ui.onBlackout(
+        true,
+        '💉 TRANQUILIZED INSIDE YOUR HOUSE!',
+        'Your vision slowly fades to black... Waking up tucked inside your own cozy Pet Bed...',
+        true
+      );
+    } else if (reason === 'guard_capture' || reason === 'spotlight') {
       this.ragdollTimer = this.zooRagdollCompleted ? 0 : 2.6;
       this.blackoutTimer = 2.6;
       sound.playAlarm();
@@ -1851,6 +1867,17 @@ export class WildEscapeGame {
         this.tranqWakeupTimer = reason === 'dart' ? this.tranqWakeupMax : 0;
         this.ui.onToast(`🦁 Woke up on your feet in the CITY ZOO! Zookeepers won't shoot inside — Crouch (C) when you walk out!${compNote}`, 'info');
       }
+    } else if (act === 'house_bed') {
+      // Tranquilized inside your own house -> wake up tucked safely inside your own Pet Bed!
+      if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
+      this.playerPos.copy(HOUSE_PET_BED_POS);
+      this.playerVel.set(0, 0, 0);
+      this.isSleepingInBed = true;
+      this.isCrouching = false;
+      this.hearts = this.maxHearts;
+      this.ragdollTimer = 5.0;
+      this.invulnTimer = 2.0;
+      this.ui.onToast('🛏️ You got tranquilized in your house and woke up tucked inside your own Pet Bed! Wait 5s, then press JUMP (Space / Jump) to get out!', 'info');
     } else if (act === 'shelter') {
       // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
@@ -2373,6 +2400,9 @@ export class WildEscapeGame {
         this.zooRagdollCompleted = true;
         this.tranqWakeupTimer = this.tranqWakeupMax;
         this.ui.onToast('😵 Waking up from the tranquilizer! You feel slow & groggy at first, then gradually speed back up!', 'info');
+      } else if (this.ragdollTimer <= 0 && this.isSleepingInBed && this.blackoutTimer <= 0) {
+        this.tranqWakeupTimer = this.tranqWakeupMax;
+        this.ui.onToast('🛏️ You woke up in your bed! Press JUMP (Space / Jump) to get out — you\'ll start slow & groggy before speeding back up!', 'success');
       }
     }
 
