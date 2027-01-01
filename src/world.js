@@ -1090,16 +1090,96 @@ export function createWorld(scene, skyScene = scene) {
     canvasArt.rotation.y = ry;
     houseGroup.add(frame, canvasArt);
   }
-  // Big Flat-Screen TV & Media Console + Bookshelf
+  // Big Flat-Screen TV & Media Console + Bookshelf filled with colorful 3D books + Floor Lamp + Cozy Armchair!
   addFurnitureBox(-2.2, 0.26, 4.0, 1.2, 0.95, 4.6, 0x4d3726, true);
   addFurnitureBox(-2.1, 1.22, 4.0, 0.16, 1.8, 3.4, 0x16191f, false);
   addFurnitureBox(-18.8, 0.26, 8.6, 1.4, 3.4, 2.4, 0x6b4528, true);
+  const bookCols = [0xc94238, 0x2f6fa3, 0x438a4e, 0xd9a12b, 0x7d4c9c, 0xd97434];
+  for (let s = 0; s < 3; s++) {
+    for (let b = 0; b < 6; b++) {
+      const bk = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.44 + (b % 2) * 0.08, 0.28),
+        new THREE.MeshStandardMaterial({ color: bookCols[(s * 2 + b) % bookCols.length], roughness: 0.78 })
+      );
+      bk.position.set(-18.28, 0.92 + s * 0.92, 7.7 + b * 0.34);
+      houseGroup.add(bk);
+    }
+  }
+  // Living Room Standing Floor Lamp with warm glowing linen shade
+  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x3b322b, metalness: 0.6, roughness: 0.35 }));
+  lampPole.position.set(-15.2, 1.56, 8.6);
+  const lampShade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.48, 0.56, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffcc70, emissiveIntensity: 0.75, side: THREE.DoubleSide })
+  );
+  lampShade.position.set(-15.2, 2.86, 8.6);
+  houseGroup.add(lampPole, lampShade);
+  // Welcome Doormat, Glowing Front Porch Lanterns, Concrete Driveway & Front Yard Flower Beds!
+  const doormat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 1.3), new THREE.MeshStandardMaterial({ color: 0x8f6239, roughness: 0.98 }));
+  doormat.position.set(0, 0.45, 11.1);
+  houseGroup.add(doormat);
+  for (const lx of [-3.4, 3.4]) {
+    const lant = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.48, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0xfff0b8, emissive: 0xffc65c, emissiveIntensity: 1.4, roughness: 0.2 })
+    );
+    lant.position.set(lx, 3.7, 10.35);
+    houseGroup.add(lant);
+  }
+  const driveway = new THREE.Mesh(
+    new THREE.BoxGeometry(8.2, 0.12, 16.5),
+    new THREE.MeshStandardMaterial({ color: 0xbcbab2, roughness: 0.9 })
+  );
+  driveway.position.set(13.5, 0.07, 18.2);
+  driveway.receiveShadow = true;
+  scene.add(driveway);
+  for (const bx of [-13.5, -9.2, 9.2, 13.5]) {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 1.4), new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.95 }));
+    bed.position.set(bx, 0.16, 11.2);
+    scene.add(bed);
+    for (let f = -1; f <= 1; f++) {
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshStandardMaterial({ color: 0x2e7535, roughness: 0.88 }));
+      bush.position.set(bx + f * 0.95, 0.52, 11.2);
+      const flw = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 6, 5),
+        new THREE.MeshStandardMaterial({ color: f === 0 ? 0xff6b8b : f < 0 ? 0xffd94a : 0xa675ff, roughness: 0.6 })
+      );
+      flw.position.set(bx + f * 0.95, 0.86, 11.25);
+      scene.add(bush, flw);
+    }
+  }
 
   // 2) KITCHEN & DINING ROOM (SE: x 0..20, z -2..10)
   addFurnitureBox(18.6, 0.26, 4.0, 1.8, 1.45, 10.6, 0xe5eaee, true); // Wrap Counter
   addFurnitureBox(18.4, 0.26, -0.2, 2.0, 3.6, 2.1, 0xc7cfd6, true); // Double-Door Stainless Fridge
+  // Realistic 4-Burner Stove/Oven + Stainless Sink & Chrome Faucet + Upper Cabinets!
+  const stoveTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 2.1), new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.45, metalness: 0.55 }));
+  stoveTop.position.set(18.5, 1.74, 3.4);
+  houseGroup.add(stoveTop);
+  for (const [bx, bz] of [[18.2, 2.9], [18.8, 2.9], [18.2, 3.9], [18.8, 3.9]]) {
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x111317, metalness: 0.7 }));
+    burner.position.set(bx, 1.79, bz);
+    houseGroup.add(burner);
+  }
+  const sinkBasin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.8), new THREE.MeshStandardMaterial({ color: 0x9aa6b0, metalness: 0.85, roughness: 0.2 }));
+  sinkBasin.position.set(18.5, 1.73, 6.6);
+  const sinkFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xd9e3eb, metalness: 0.9, roughness: 0.16 }));
+  sinkFaucet.position.set(19.1, 2.05, 6.6);
+  const upperCab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 7.6), new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.72 }));
+  upperCab.position.set(19.1, 3.85, 5.2);
+  houseGroup.add(sinkBasin, sinkFaucet, upperCab);
+
   addFurnitureBox(13.2, 0.26, 4.2, 2.2, 1.38, 5.4, 0xdbe0e5, true); // Marble Kitchen Island
   addFurnitureBox(7.2, 0.26, 2.8, 4.4, 1.18, 2.6, 0x8f623d, true); // Family Dining Table
+  // Plates & Fruit Bowl centerpiece on the Dining Table
+  const fruitBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.28, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0xf0e9dc, roughness: 0.3 }));
+  fruitBowl.position.set(7.2, 1.56, 2.8);
+  houseGroup.add(fruitBowl);
+  for (const [fx, fz, fc] of [[7.1, 2.75, 0xd93829], [7.32, 2.85, 0xf2b705], [7.22, 2.68, 0x52a832]]) {
+    const fr = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: fc, roughness: 0.4 }));
+    fr.position.set(fx, 1.72, fz);
+    houseGroup.add(fr);
+  }
   for (const cx of [5.8, 8.6]) {
     for (const cz of [1.1, 4.5]) {
       addFurnitureBox(cx, 0.26, cz, 0.9, 0.72, 0.9, 0x6b4528, false);
@@ -1157,6 +1237,12 @@ export function createWorld(scene, skyScene = scene) {
   addFurnitureBox(-16.4, 1.2, -12.3, 0.9, 0.35, 1.4, 0xf7f4ee, false); // Pillow 1
   addFurnitureBox(-16.4, 1.2, -10.1, 0.9, 0.35, 1.4, 0xf7f4ee, false); // Pillow 2
   addFurnitureBox(-17.2, 0.26, -7.8, 1.2, 1.0, 1.2, 0x734c2f, true); // Nightstand
+  const bedLamp = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.3, 0.42, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffc864, emissiveIntensity: 0.72 })
+  );
+  bedLamp.position.set(-17.2, 1.56, -7.8);
+  houseGroup.add(bedLamp);
   addFurnitureBox(-10.2, 0.26, -14.6, 3.8, 1.75, 1.4, 0x734c2f, true); // Dresser
 
   // YOUR OWN COZY 3D PET BED (Walk in to sleep inside! Press JUMP to get out!)
@@ -1821,6 +1907,8 @@ export function createWorld(scene, skyScene = scene) {
     rig.root.position.set(su.x, 0.32, su.z);
     scene.add(rig.root);
     adoptablePets.push({ id: su.id, rig, cx: su.x, cz: su.z, phase: idx * 1.1 });
+    // Solid glass suite walls so NO ONE can walk through any Adoption Suite!
+    addBoxCollider(colliders, su.x - 3.45, su.x + 3.45, su.z - 3.15, su.z + 3.15, 2.8, 'adoption_wall');
   });
 
   // --- INTERIOR ZONE 3: EXPANDED VET EXAM & GROOMING SPA CLINIC (East Wing: x -77..-61, z 44..72) ---
@@ -1934,41 +2022,197 @@ export function createWorld(scene, skyScene = scene) {
     });
   }
 
-  // Cute 3D Parked Cars on the Little Streets
-  const cars = [
-    { x: -24, z: 23.2, rot: 0, color: 0xc9423a },
-    { x: 24, z: 28.8, rot: Math.PI, color: 0x3675a8 },
-    { x: -41.5, z: 8, rot: Math.PI / 2, color: 0x3e8c58 },
-    { x: 46.5, z: -8, rot: -Math.PI / 2, color: 0xdba030 },
-  ];
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.8 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x8cc3de, roughness: 0.15, metalness: 0.2 });
-  for (const car of cars) {
+  // =========================================================================
+  // 14 REALISTIC ROAD-DRIVING 3D VEHICLES (Sedans, SUVs, Pickup Trucks, Delivery Vans & Yellow Taxis!)
+  // Actually drive smoothly in the RIGHT-HAND LANES of all town streets with spinning wheels, headlights,
+  // taillights, alloy rims, braking for animals/cars & live colliders — plus 2 parked family cars in driveways!
+  // =========================================================================
+  const wheelTireMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.85 });
+  const wheelRimMat = new THREE.MeshStandardMaterial({ color: 0xd0d7de, metalness: 0.82, roughness: 0.22 });
+  const carGlassMat = new THREE.MeshStandardMaterial({ color: 0x7cb8d9, roughness: 0.08, metalness: 0.42, envMapIntensity: 1.7 });
+  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.5, metalness: 0.35 });
+  const headlightMat = new THREE.MeshStandardMaterial({ color: 0xfff8d6, emissive: 0xffe896, emissiveIntensity: 1.1 });
+  const taillightMat = new THREE.MeshStandardMaterial({ color: 0xd92424, emissive: 0xff2b2b, emissiveIntensity: 0.95 });
+  const taxiSignMat = new THREE.MeshStandardMaterial({ color: 0xffe045, emissive: 0xffcc00, emissiveIntensity: 0.8 });
+
+  function buildRealisticCar(colorHex, kind = 'sedan') {
     const cg = new THREE.Group();
-    cg.position.set(car.x, 0.2, car.z);
-    cg.rotation.y = car.rot;
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 1.05, 2.15),
-      new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.35, metalness: 0.25 })
-    );
-    chassis.position.y = 0.82;
+    const paintMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: 0.22,
+      metalness: 0.42,
+      envMapIntensity: 1.45,
+    });
+    const isVan = kind === 'van';
+    const isSuv = kind === 'suv';
+    const isPickup = kind === 'pickup';
+    const len = isVan ? 5.2 : isPickup ? 5.0 : isSuv ? 4.7 : 4.4;
+    const wid = isVan ? 2.15 : 2.05;
+
+    // Lower chassis & front/rear chrome bumpers + radiator grille (car faces +Z in local space!)
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.82, len), paintMat);
+    chassis.position.y = 0.74;
     chassis.castShadow = true;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 1.85), glassMat);
-    cabin.position.set(-0.2, 1.72, 0);
-    cabin.castShadow = true;
-    cg.add(chassis, cabin);
-    for (const wx of [-1.35, 1.35]) {
-      for (const wz of [-1.05, 1.05]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12), wheelMat);
-        w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.42, wz);
-        cg.add(w);
+    chassis.receiveShadow = true;
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.08, 0.3, 0.24), bumperMat);
+    frontBumper.position.set(0, 0.48, len / 2 + 0.04);
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.08, 0.3, 0.24), bumperMat);
+    rearBumper.position.set(0, 0.48, -len / 2 - 0.04);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.56, 0.34, 0.08), bumperMat);
+    grille.position.set(0, 0.76, len / 2 + 0.03);
+    cg.add(chassis, frontBumper, rearBumper, grille);
+
+    // Upper Cabin / Greenhouse tailored by vehicle type
+    if (isVan) {
+      const vanBody = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.08, 1.15, len - 0.7), paintMat);
+      vanBody.position.set(0, 1.72, -0.22);
+      vanBody.castShadow = true;
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.24, 0.78, 0.14), carGlassMat);
+      windshield.position.set(0, 1.66, len / 2 - 0.58);
+      windshield.rotation.x = -0.22;
+      cg.add(vanBody, windshield);
+    } else if (isPickup) {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.16, 0.92, 1.75), paintMat);
+      cab.position.set(0, 1.56, 0.55);
+      cab.castShadow = true;
+      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.12, 0.62, 1.55), carGlassMat);
+      cabGlass.position.set(0, 1.62, 0.58);
+      const bedLiner = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.28, 0.14, 2.05), bumperMat);
+      bedLiner.position.set(0, 1.12, -1.32);
+      const cargo = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.95), new THREE.MeshStandardMaterial({ color: 0xa67442, roughness: 0.85 }));
+      cargo.position.set(0.2, 1.48, -1.25);
+      cg.add(cab, cabGlass, bedLiner, cargo);
+    } else {
+      const cabLen = isSuv ? 3.05 : 2.25;
+      const cabH = isSuv ? 0.95 : 0.78;
+      const cabZ = isSuv ? -0.35 : -0.18;
+      const cabinGlass = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.24, cabH, cabLen), carGlassMat);
+      cabinGlass.position.set(0, 1.15 + cabH / 2, cabZ);
+      cabinGlass.castShadow = true;
+      const roofCap = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.3, 0.14, cabLen - 0.32), paintMat);
+      roofCap.position.set(0, 1.16 + cabH, cabZ);
+      cg.add(cabinGlass, roofCap);
+      if (kind === 'taxi') {
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.32), taxiSignMat);
+        sign.position.set(0, 1.32 + cabH, cabZ + 0.1);
+        cg.add(sign);
       }
     }
-    scene.add(cg);
-    const rx = Math.abs(Math.cos(car.rot)) > 0.5 ? 2.3 : 1.25;
-    const rz = Math.abs(Math.cos(car.rot)) > 0.5 ? 1.25 : 2.3;
-    addBoxCollider(colliders, car.x - rx, car.x + rx, car.z - rz, car.z + rz, 2.1, 'car');
+
+    // Side Mirrors, Glowing Headlights (+Z front) & Red Taillights (-Z rear)
+    for (const s of [-1, 1]) {
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.16), paintMat);
+      mir.position.set(s * (wid / 2 + 0.1), 1.24, 0.72);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.08), headlightMat);
+      hl.position.set(s * (wid * 0.34), 0.84, len / 2 + 0.03);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.08), taillightMat);
+      tl.position.set(s * (wid * 0.34), 0.84, -len / 2 - 0.03);
+      cg.add(mir, hl, tl);
+    }
+
+    // 4 Spinning Wheels with Tires & Silver Alloy Hubcaps
+    const wheels = [];
+    const wheelZ = len * 0.31;
+    for (const wz of [wheelZ, -wheelZ]) {
+      for (const wx of [-(wid / 2 + 0.02), wid / 2 + 0.02]) {
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0.4, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.28, 14), wheelTireMat);
+        tire.rotation.z = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 8), wheelRimMat);
+        rim.rotation.z = Math.PI / 2;
+        wg.add(tire, rim);
+        cg.add(wg);
+        wheels.push(wg);
+      }
+    }
+
+    return { group: cg, wheels };
+  }
+
+  // Real-Road Closed Right-Hand-Lane Loops matching the exact street grid in world.js!
+  // Streets: Main Blvd z=26, North Ave z=-34, West Ave x=-44, Adoption Ave x=-96, East Ave x=44, Coastal Ave x=96
+  const ROAD_LOOPS = [
+    // Loop 0: Central Town Outer Loop (Main Blvd Eastbound -> East Ave Northbound -> North Ave Westbound -> West Ave Southbound)
+    [
+      [-46.1, 28.2], [46.1, 28.2], [46.1, -36.1], [-46.1, -36.1],
+    ],
+    // Loop 1: Central Town Counter-Loop (Main Blvd Westbound -> West Ave Northbound -> North Ave Eastbound -> East Ave Southbound)
+    [
+      [41.9, 23.8], [-41.9, 23.8], [-41.9, -31.9], [41.9, -31.9],
+    ],
+    // Loop 2: Full Grand Boulevard & Coastal-to-Adoption Loop (Clockwise Right-Hand Lanes!)
+    [
+      [-98.1, 28.2], [98.1, 28.2], [98.1, -36.1], [-98.1, -36.1],
+    ],
+    // Loop 3: Full Grand Boulevard Counter-Loop (Westbound along Main Blvd right past the Owner's House!)
+    [
+      [93.9, 23.8], [-93.9, 23.8], [-93.9, -31.9], [93.9, -31.9],
+    ],
+    // Loop 4: East Coastal Neighborhood Loop (East Ave <-> Coastal Ave)
+    [
+      [41.9, 28.2], [98.1, 28.2], [98.1, -36.1], [41.9, -36.1],
+    ],
+    // Loop 5: West Adoption Neighborhood Loop (Adoption Ave <-> West Ave)
+    [
+      [-98.1, 28.2], [-41.9, 28.2], [-41.9, -36.1], [-98.1, -36.1],
+    ],
+  ];
+
+  const roadCarSpecs = [
+    { loop: 0, startSeg: 0, t: 0.2, speed: 10.5, color: 0xc93b34, kind: 'sedan' },
+    { loop: 0, startSeg: 1, t: 0.45, speed: 9.8, color: 0x2e6ba3, kind: 'suv' },
+    { loop: 0, startSeg: 2, t: 0.65, speed: 11.2, color: 0xf0be26, kind: 'taxi' },
+    { loop: 1, startSeg: 0, t: 0.15, speed: 10.2, color: 0x3b8a54, kind: 'pickup' },
+    { loop: 1, startSeg: 2, t: 0.5, speed: 9.6, color: 0xe6e8eb, kind: 'van' },
+    { loop: 2, startSeg: 0, t: 0.12, speed: 11.8, color: 0x5d4b9c, kind: 'sedan' },
+    { loop: 2, startSeg: 0, t: 0.62, speed: 10.8, color: 0xd96b27, kind: 'suv' },
+    { loop: 2, startSeg: 2, t: 0.3, speed: 11.4, color: 0x2b7e8c, kind: 'sedan' },
+    { loop: 2, startSeg: 3, t: 0.55, speed: 9.5, color: 0xf2c229, kind: 'taxi' },
+    { loop: 3, startSeg: 0, t: 0.25, speed: 11.0, color: 0x8c2e48, kind: 'sedan' },
+    { loop: 3, startSeg: 0, t: 0.78, speed: 10.0, color: 0x45637d, kind: 'pickup' },
+    { loop: 3, startSeg: 2, t: 0.45, speed: 10.6, color: 0xeff2f5, kind: 'van' },
+    { loop: 4, startSeg: 1, t: 0.35, speed: 10.4, color: 0x389488, kind: 'suv' },
+    { loop: 5, startSeg: 3, t: 0.5, speed: 9.9, color: 0xc24c38, kind: 'sedan' },
+  ];
+
+  const roadCars = [];
+  for (const spec of roadCarSpecs) {
+    const pts = ROAD_LOOPS[spec.loop];
+    const p0 = pts[spec.startSeg % pts.length];
+    const p1 = pts[(spec.startSeg + 1) % pts.length];
+    const sx = THREE.MathUtils.lerp(p0[0], p1[0], spec.t);
+    const sz = THREE.MathUtils.lerp(p0[1], p1[1], spec.t);
+    const yaw = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
+    const built = buildRealisticCar(spec.color, spec.kind);
+    built.group.position.set(sx, 0.16, sz);
+    built.group.rotation.y = yaw;
+    scene.add(built.group);
+    const dynCol = { minX: sx - 1.8, maxX: sx + 1.8, minZ: sz - 1.8, maxZ: sz + 1.8, height: 2.2, tag: 'car' };
+    colliders.push(dynCol);
+    roadCars.push({
+      group: built.group,
+      wheels: built.wheels,
+      pts,
+      wpIdx: (spec.startSeg + 1) % pts.length,
+      pos: new THREE.Vector3(sx, 0.16, sz),
+      yaw,
+      baseSpeed: spec.speed,
+      curSpeed: spec.speed,
+      collider: dynCol,
+    });
+  }
+
+  // Plus 2 realistic family cars neatly parked in concrete residential driveways!
+  for (const pk of [
+    { x: 13.5, z: 16.5, yaw: 0, color: 0x35648c, kind: 'suv' },
+    { x: -34, z: 13.5, yaw: 0, color: 0xb83c34, kind: 'sedan' },
+  ]) {
+    const built = buildRealisticCar(pk.color, pk.kind);
+    built.group.position.set(pk.x, 0.16, pk.z);
+    built.group.rotation.y = pk.yaw;
+    scene.add(built.group);
+    addBoxCollider(colliders, pk.x - 1.25, pk.x + 1.25, pk.z - 2.35, pk.z + 2.35, 2.2, 'car');
   }
 
   // 7. INSTANCED BIOME PROPS (HUGE FOREST, SNOW PLACES, DESERT, OCEAN UNDERWATER!)
@@ -3924,9 +4168,75 @@ export function createWorld(scene, skyScene = scene) {
     oceanShaderMat.uniforms.uSkyHor.value.copy(skyMat.uniforms.horizonColor.value);
     oceanShaderMat.uniforms.uDaylight.value = skyMat.uniforms.daylight.value;
 
-    // Warm living fireplace flicker & cozy indoor lighting inside Owner's House
+    // Warm living fireplace flicker, cozy indoor lighting & car headlights at dusk/night
     hearthLight.intensity = 2.1 + Math.sin(elapsed * 9.5) * 0.35 + Math.cos(elapsed * 15.2) * 0.18;
     kitchenWarmLight.intensity = 1.2 + nightFactor * 1.4;
+    headlightMat.emissiveIntensity = 0.8 + nightFactor * 2.2;
+
+    // Drive all 14 realistic 3D neighborhood cars strictly along right-hand road lanes with braking & spinning wheels!
+    for (let ci = 0; ci < roadCars.length; ci++) {
+      const car = roadCars[ci];
+      const wp = car.pts[car.wpIdx];
+      const cdx = wp[0] - car.pos.x;
+      const cdz = wp[1] - car.pos.z;
+      const cDist = Math.hypot(cdx, cdz);
+      if (cDist < 1.25) {
+        car.wpIdx = (car.wpIdx + 1) % car.pts.length;
+      } else {
+        const fx = cdx / cDist;
+        const fz = cdz / cDist;
+        let blocked = false;
+        // Politely brake if the player is right on the road ahead of this car!
+        if (!isBurrowed && playerPos.y < 2.6) {
+          const pdx = playerPos.x - car.pos.x;
+          const pdz = playerPos.z - car.pos.z;
+          const fwdDist = pdx * fx + pdz * fz;
+          const latDist = Math.abs(pdx * (-fz) + pdz * fx);
+          if (fwdDist > 1.2 && fwdDist < 7.2 && latDist < 2.2) blocked = true;
+        }
+        // Keep realistic following distance behind any car ahead in the same lane!
+        if (!blocked) {
+          for (let cj = 0; cj < roadCars.length; cj++) {
+            if (ci === cj) continue;
+            const other = roadCars[cj];
+            const odx = other.pos.x - car.pos.x;
+            const odz = other.pos.z - car.pos.z;
+            const fwdDist = odx * fx + odz * fz;
+            const latDist = Math.abs(odx * (-fz) + odz * fx);
+            if (fwdDist > 0.5 && fwdDist < 8.4 && latDist < 2.0) {
+              blocked = true;
+              break;
+            }
+          }
+        }
+        const targetSpd = blocked ? 0 : car.baseSpeed;
+        car.curSpeed = THREE.MathUtils.lerp(car.curSpeed, targetSpd, Math.min(1, (blocked ? 7.5 : 3.2) * dt));
+        const moveStep = Math.min(cDist, car.curSpeed * dt);
+        car.pos.x += fx * moveStep;
+        car.pos.z += fz * moveStep;
+
+        const targetYaw = Math.atan2(fx, fz);
+        let yDiff = targetYaw - car.yaw;
+        while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+        while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+        car.yaw += yDiff * Math.min(1, 8.5 * dt);
+
+        car.group.position.set(car.pos.x, 0.16, car.pos.z);
+        car.group.rotation.y = car.yaw;
+        for (const w of car.wheels) {
+          w.rotation.x += moveStep / 0.4;
+        }
+        // Update solid yaw-oriented collider so nobody can walk through moving cars!
+        const cosY = Math.abs(Math.cos(car.yaw));
+        const sinY = Math.abs(Math.sin(car.yaw));
+        const hx = 1.12 * cosY + 2.38 * sinY;
+        const hz = 2.38 * cosY + 1.12 * sinY;
+        car.collider.minX = car.pos.x - hx;
+        car.collider.maxX = car.pos.x + hx;
+        car.collider.minZ = car.pos.z - hz;
+        car.collider.maxZ = car.pos.z + hz;
+      }
+    }
 
     // Rhythmic real-life coastal surf waves rolling gently onto the sandy shore
     for (let i = 0; i < shoreFoams.length; i++) {
@@ -4214,6 +4524,7 @@ export function createWorld(scene, skyScene = scene) {
         const spd = inCenter ? 4.8 : 2.8;
         ad.pos.x = THREE.MathUtils.clamp(ad.pos.x + (dx / dist) * spd * dt, ADOPTION_BOUNDS.minX + 1.4, ADOPTION_BOUNDS.maxX - 1.4);
         ad.pos.z = THREE.MathUtils.clamp(ad.pos.z + (dz / dist) * spd * dt, ADOPTION_BOUNDS.minZ + 1.4, ADOPTION_BOUNDS.maxZ - 1.4);
+        resolveCollisions(ad.pos, 0.52, false);
         ad.mesh.rotation.y = Math.atan2(dx, dz);
         const sw = Math.sin(elapsed * 7) * 0.45;
         ad.legs[0].rotation.x = sw;
@@ -4230,7 +4541,7 @@ export function createWorld(scene, skyScene = scene) {
   }
 
   /**
-   * Resolves horizontal collision against walls/houses/trees/cars (flying above or burrowing underneath bypasses low obstacles!).
+   * Resolves horizontal collision against walls/houses/trees/cars (NO ONE can walk through walls — even when burrowing!).
    */
   function resolveCollisions(pos, radius, isBurrowed) {
     // Clamp inside world bounds
@@ -4240,8 +4551,8 @@ export function createWorld(scene, skyScene = scene) {
     for (const box of colliders) {
       // Flying cleanly over the obstacle!
       if (pos.y > box.height + 0.35) continue;
-      // While underground burrowing, you can tunnel right beneath fences, furniture, cars, and cacti!
-      if (isBurrowed && (box.tag === 'fence' || box.tag === 'furniture' || box.tag === 'car' || box.tag === 'cactus' || box.tag === 'house')) {
+      // While underground burrowing, you can tunnel beneath fences, furniture, cars, and cacti — NEVER through solid walls or houses!
+      if (isBurrowed && (box.tag === 'fence' || box.tag === 'furniture' || box.tag === 'car' || box.tag === 'cactus')) {
         continue;
       }
       const closestX = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);

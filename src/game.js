@@ -175,6 +175,9 @@ export class WildEscapeGame {
     this.attackAnimTimer = 0;
     this.pounceCooldown = 0;
     this.pounceTimer = 0;
+    this.pounceCharging = false;
+    this.pounceCharge = 0;
+    this.pounceMaxCharge = 1.35;
     this.specialCooldown = 0;
     this.specialActiveTimer = 0;
     this.invulnTimer = 0;
@@ -193,6 +196,28 @@ export class WildEscapeGame {
     this.beachedTimer = 0; // Water animals (except otter/seal/hamster/dragon) die if stranded on land!
     this.timeStopTimer = 0;
     this.hamsterPowerCooldown = 0;
+
+    // 3D Hold-to-Charge Pounce Trajectory Preview (14 glowing arc dots + exact landing ring + beacon pin!)
+    this.pouncePreviewGroup = new THREE.Group();
+    this.pouncePreviewGroup.visible = false;
+    this.pounceArcMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9 });
+    this.pounceArcDots = [];
+    const dotGeo = new THREE.SphereGeometry(0.16, 8, 8);
+    for (let i = 0; i < 14; i++) {
+      const dot = new THREE.Mesh(dotGeo, this.pounceArcMat);
+      this.pouncePreviewGroup.add(dot);
+      this.pounceArcDots.push(dot);
+    }
+    this.pounceRingMat = new THREE.MeshBasicMaterial({ color: 0xffd245, transparent: true, opacity: 0.95 });
+    this.pounceLandingRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.095, 10, 28), this.pounceRingMat);
+    this.pounceLandingRing.rotation.x = Math.PI / 2;
+    this.pounceDiscMat = new THREE.MeshBasicMaterial({ color: 0xffe678, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+    this.pounceLandingDisc = new THREE.Mesh(new THREE.CircleGeometry(0.88, 24), this.pounceDiscMat);
+    this.pounceLandingDisc.rotation.x = -Math.PI / 2;
+    this.pounceLandingPin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.62, 8), this.pounceRingMat);
+    this.pounceLandingPin.rotation.x = Math.PI;
+    this.pouncePreviewGroup.add(this.pounceLandingRing, this.pounceLandingDisc, this.pounceLandingPin);
+    this.scene.add(this.pouncePreviewGroup);
 
     // Fox decoy + Dog scent beam + 3D projectiles/particles
     this.decoyMesh = null;
@@ -372,6 +397,7 @@ export class WildEscapeGame {
     this.policeCaptureStage = null;
     this.pounceCooldown = 0;
     this.pounceTimer = 0;
+    this.cancelPounceCharge();
     this.isCrouching = false;
     this.zooRagdollCompleted = false;
 
@@ -410,6 +436,7 @@ export class WildEscapeGame {
     this.holdFlyUp = false;
     this.holdFlyDown = false;
     this.isCrouching = false;
+    this.cancelPounceCharge();
     this.momGrabbed = false;
     this.momRef = null;
     this.momBathMode = null;
@@ -454,6 +481,7 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.isUnderwater = false;
     this.isFlying = false;
+    this.cancelPounceCharge();
     this.ragdollTimer = 0;
     this.tranqOnsetTimer = 0;
     this.tranqWakeupTimer = 0;
@@ -637,8 +665,30 @@ export class WildEscapeGame {
     this.tryCatchPrey(strikePos, radius * 0.72);
   }
 
-  // === POUNCE (Everything can pounce EXCEPT water creatures — Hamsters & Otters CAN pounce!) ===
-  triggerPounce() {
+  // === HOLD-TO-CHARGE POUNCE WITH 3D LANDING SPOT PREVIEW (Everything EXCEPT water creatures; Hamsters & Otters CAN pounce!) ===
+  getPounceParams(chargeRatio = 0) {
+    const t = THREE.MathUtils.clamp(chargeRatio, 0, 1);
+    const fwd = THREE.MathUtils.lerp(
+      Math.max(15.5, this.spec.speed * 1.25),
+      Math.max(30.5, this.spec.speed * 2.45),
+      t
+    );
+    const up = THREE.MathUtils.lerp(
+      Math.max(7.6, this.spec.jumpForce * 0.78),
+      Math.max(12.6, this.spec.jumpForce * 1.18),
+      t
+    );
+    const duration = THREE.MathUtils.lerp(0.52, 0.92, t);
+    return { fwd, up, duration, t };
+  }
+
+  cancelPounceCharge() {
+    this.pounceCharging = false;
+    this.pounceCharge = 0;
+    if (this.pouncePreviewGroup) this.pouncePreviewGroup.visible = false;
+  }
+
+  startPounceCharge() {
     if (
       this.mode !== 'playing' ||
       this.pounceCooldown > 0 ||
@@ -657,19 +707,119 @@ export class WildEscapeGame {
       this.ui.onToast('🐾 Surface first before pouncing!', 'info');
       return;
     }
+    if (this.pounceCharging) return;
+    this.pounceCharging = true;
+    this.pounceCharge = 0;
+    this.isCrouching = true;
+    this.updatePouncePreview(this.getActiveWorld());
+  }
+
+  releasePounceCharge() {
+    if (!this.pounceCharging) return;
+    const ratio = THREE.MathUtils.clamp(this.pounceCharge / this.pounceMaxCharge, 0, 1);
+    this.cancelPounceCharge();
+    this.triggerPounce(ratio);
+  }
+
+  updatePouncePreview(activeWorld) {
+    if (!this.pouncePreviewGroup) return;
+    if (!this.pounceCharging || this.mode !== 'playing') {
+      this.pouncePreviewGroup.visible = false;
+      return;
+    }
+    this.pouncePreviewGroup.visible = true;
+    const ratio = THREE.MathUtils.clamp(this.pounceCharge / this.pounceMaxCharge, 0, 1);
+    const { fwd, up } = this.getPounceParams(ratio);
+    const waterSurface = this.activeServer === 'city' ? 0.55 : WATER_LEVEL;
+
+    // Simulate exact parabolic pounce physics (gravity -28 m/s² + wall collisions!) so you see EXACTLY where you'll land!
+    const simPos = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 0.14, this.playerPos.z);
+    let vx = Math.sin(this.playerYaw) * fwd;
+    let vz = Math.cos(this.playerYaw) * fwd;
+    let vy = up;
+    const simDt = 0.03;
+    const path = [simPos.clone()];
+    for (let s = 0; s < 64; s++) {
+      vy -= 28 * simDt;
+      const preX = simPos.x + vx * simDt;
+      const preZ = simPos.z + vz * simDt;
+      simPos.set(preX, simPos.y + vy * simDt, preZ);
+      activeWorld.resolveCollisions(simPos, 0.58, false);
+      // If a solid wall blocked forward motion, damp horizontal flight just like real collision!
+      if (Math.hypot(simPos.x - preX, simPos.z - preZ) > 0.08) {
+        vx *= 0.15;
+        vz *= 0.15;
+      }
+      const gy = activeWorld.getTerrainHeight(simPos.x, simPos.z);
+      const wd = activeWorld.getWaterDepthAt(simPos.x, simPos.z);
+      const floorY = wd > 0.15 ? waterSurface - 0.15 : gy;
+      if (simPos.y <= floorY && s > 1) {
+        simPos.y = floorY;
+        path.push(simPos.clone());
+        break;
+      }
+      path.push(simPos.clone());
+    }
+
+    // Color shifts smoothly from bright gold -> blazing orange-red as charge reaches 100%!
+    const previewColor = new THREE.Color(0xffe066).lerp(new THREE.Color(0xff5226), ratio);
+    this.pounceArcMat.color.copy(previewColor);
+    this.pounceRingMat.color.copy(previewColor);
+    this.pounceDiscMat.color.copy(previewColor);
+
+    const lastIdx = path.length - 1;
+    for (let i = 0; i < this.pounceArcDots.length; i++) {
+      const f = (i + 1) / (this.pounceArcDots.length + 1);
+      const pIdx = Math.min(lastIdx, Math.round(f * lastIdx));
+      const pt = path[pIdx];
+      this.pounceArcDots[i].position.set(pt.x, pt.y + 0.18, pt.z);
+      const dotScale = 0.72 + Math.sin(f * Math.PI) * 0.55 + ratio * 0.25;
+      this.pounceArcDots[i].scale.setScalar(dotScale);
+    }
+
+    const land = path[lastIdx];
+    const pulse = 1 + Math.sin(this.elapsed * 9.5) * 0.1;
+    const ringScale = (0.85 + ratio * 0.45) * pulse;
+    this.pounceLandingRing.position.set(land.x, land.y + 0.1, land.z);
+    this.pounceLandingRing.scale.setScalar(ringScale);
+    this.pounceLandingDisc.position.set(land.x, land.y + 0.08, land.z);
+    this.pounceLandingDisc.scale.setScalar(ringScale);
+    this.pounceLandingPin.position.set(land.x, land.y + 0.95 + Math.sin(this.elapsed * 8.5) * 0.18, land.z);
+    this.pounceLandingPin.rotation.y = this.elapsed * 3.5;
+  }
+
+  triggerPounce(chargeRatio = 0) {
+    if (
+      this.mode !== 'playing' ||
+      this.pounceCooldown > 0 ||
+      this.ragdollTimer > 0 ||
+      this.blackoutTimer > 0 ||
+      this.momGrabbed ||
+      this.momBathMode ||
+      this.policeCaptureStage ||
+      this.isSleepingInBed
+    ) return;
+    if (!this.spec.canPounce) {
+      this.ui.onToast(`🚫 Water creatures can't pounce! (${this.spec.name} swims instead — land animals, Hamsters & Otters can pounce!)`, 'warn');
+      return;
+    }
+    if (this.isBurrowed || this.isUnderwater) {
+      this.ui.onToast('🐾 Surface first before pouncing!', 'info');
+      return;
+    }
+    const { fwd, up, duration, t } = this.getPounceParams(chargeRatio);
     this.pounceCooldown = 1.65;
-    this.pounceTimer = 0.58;
-    this.attackAnimTimer = 0.42;
+    this.pounceTimer = duration;
+    this.attackAnimTimer = 0.45;
     this.isCrouching = false;
     this.isGrounded = false;
     const forward = new THREE.Vector3(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
-    const pounceFwd = Math.max(18, this.spec.speed * 1.45);
-    this.playerVel.x = forward.x * pounceFwd;
-    this.playerVel.z = forward.z * pounceFwd;
-    this.playerVel.y = Math.max(8.4, this.spec.jumpForce * 0.86);
+    this.playerVel.x = forward.x * fwd;
+    this.playerVel.z = forward.z * fwd;
+    this.playerVel.y = up;
     sound.playAttack();
-    this.spawnParticles(this.playerPos, 0xffd266, 16, 5.2);
-    this.spawnShockwave(this.playerPos, 4.2, 0xffc845);
+    this.spawnParticles(this.playerPos, t > 0.65 ? 0xff7838 : 0xffd266, Math.round(16 + t * 14), 5.2 + t * 2.5);
+    this.spawnShockwave(this.playerPos, 4.2 + t * 3.2, t > 0.65 ? 0xff6229 : 0xffc845);
   }
 
   // === TIME FREEZE (ONLY the Syrian Hamster can Freeze Time!) ===
@@ -1601,6 +1751,7 @@ export class WildEscapeGame {
         const step = Math.min(dist - followGap, spd * dt);
         b.pos.x += (dx / dist) * step;
         b.pos.z += (dz / dist) * step;
+        activeWorld.resolveCollisions(b.pos, 0.42, false);
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - b.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -2239,6 +2390,8 @@ export class WildEscapeGame {
         nearWater: depth > 0.15,
         attackCd: this.attackCooldown,
         pounceCd: this.pounceCooldown,
+        pounceCharging: this.pounceCharging,
+        pounceChargePct: Math.round(THREE.MathUtils.clamp(this.pounceCharge / this.pounceMaxCharge, 0, 1) * 100),
         specialCd: this.specialCooldown,
         sanctuaryUnlocked: unlocked,
         playerPos: this.playerPos,
@@ -2374,6 +2527,22 @@ export class WildEscapeGame {
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
     if (this.pounceCooldown > 0) this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
+    if (this.pounceCharging) {
+      if (
+        this.ragdollTimer > 0 ||
+        this.blackoutTimer > 0 ||
+        this.momGrabbed ||
+        this.momBathMode ||
+        this.policeCaptureStage ||
+        this.isSleepingInBed ||
+        this.isBurrowed ||
+        this.isUnderwater
+      ) {
+        this.cancelPounceCharge();
+      } else {
+        this.pounceCharge = Math.min(this.pounceMaxCharge, this.pounceCharge + dt);
+      }
+    }
     if (this.pounceTimer > 0) {
       this.pounceTimer = Math.max(0, this.pounceTimer - dt);
       this.tryCatchPrey(this.playerPos, 2.75);
@@ -2475,7 +2644,7 @@ export class WildEscapeGame {
       (this.isBurrowed ? 0.92 : 1.0) *
       (this.isUnderwater ? 1.2 : 1.0) *
       (this.isFlying ? 1.38 : 1.0) *
-      (this.isCrouching ? 0.58 : 1.0);
+      (this.pounceCharging ? 0.22 : this.isCrouching ? 0.58 : 1.0);
 
     if (rawLen > 0.05) {
       const sinC = Math.sin(this.camYaw);
@@ -2526,9 +2695,13 @@ export class WildEscapeGame {
       }
     } else if (this.isBurrowed) {
       this.drownTimer = 0;
-      this.playerPos.x += this.playerVel.x * dt;
-      this.playerPos.z += this.playerVel.z * dt;
-      activeWorld.resolveCollisions(this.playerPos, 0.55, true);
+      const bSubSteps = Math.max(1, Math.min(4, Math.ceil(Math.hypot(this.playerVel.x, this.playerVel.z) * dt / 0.35)));
+      const bDt = dt / bSubSteps;
+      for (let s = 0; s < bSubSteps; s++) {
+        this.playerPos.x += this.playerVel.x * bDt;
+        this.playerPos.z += this.playerVel.z * bDt;
+        activeWorld.resolveCollisions(this.playerPos, 0.55, true);
+      }
       if (this.activeServer === 'wildlands') {
         const coastX = this.world.getCoastlineX(this.playerPos.z);
         if (this.playerPos.x > coastX - 3) this.playerPos.x = coastX - 3;
@@ -2543,10 +2716,14 @@ export class WildEscapeGame {
       if (this.keys['Space'] || this.holdFlyUp) vy += 6.8;
       if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC'] || this.holdFlyDown) vy -= 6.8;
 
-      this.playerPos.x += this.playerVel.x * dt;
-      this.playerPos.z += this.playerVel.z * dt;
-      this.playerPos.y += vy * dt;
-      activeWorld.resolveCollisions(this.playerPos, 0.55, false);
+      const uSubSteps = Math.max(1, Math.min(4, Math.ceil(Math.hypot(this.playerVel.x, this.playerVel.z) * dt / 0.35)));
+      const uDt = dt / uSubSteps;
+      for (let s = 0; s < uSubSteps; s++) {
+        this.playerPos.x += this.playerVel.x * uDt;
+        this.playerPos.z += this.playerVel.z * uDt;
+        this.playerPos.y += vy * uDt;
+        activeWorld.resolveCollisions(this.playerPos, 0.55, false);
+      }
 
       const newGroundY = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
       const newDepth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
@@ -2598,10 +2775,23 @@ export class WildEscapeGame {
         this.playerVel.y -= 28 * dt;
       }
 
-      this.playerPos.x += this.playerVel.x * dt;
-      this.playerPos.y += this.playerVel.y * dt;
-      this.playerPos.z += this.playerVel.z * dt;
-      activeWorld.resolveCollisions(this.playerPos, 0.58, false);
+      // Substep movement against solid colliders so fast sprints, flight & full-charge pounces NEVER clip through walls!
+      const moveDist = Math.hypot(this.playerVel.x, this.playerVel.z) * dt;
+      const subSteps = Math.max(1, Math.min(6, Math.ceil(moveDist / 0.32)));
+      const subDt = dt / subSteps;
+      for (let s = 0; s < subSteps; s++) {
+        const preX = this.playerPos.x + this.playerVel.x * subDt;
+        const preZ = this.playerPos.z + this.playerVel.z * subDt;
+        this.playerPos.x = preX;
+        this.playerPos.y += this.playerVel.y * subDt;
+        this.playerPos.z = preZ;
+        activeWorld.resolveCollisions(this.playerPos, 0.58, false);
+        if (Math.abs(this.playerPos.x - preX) > 0.02) this.playerVel.x *= 0.25;
+        if (Math.abs(this.playerPos.z - preZ) > 0.02) this.playerVel.z *= 0.25;
+      }
+
+      // Update glowing 3D Pounce Trajectory Arc & Ground Landing Ring while holding Pounce!
+      this.updatePouncePreview(activeWorld);
 
       const nextGroundY = activeWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z);
       const nextDepth = activeWorld.getWaterDepthAt(this.playerPos.x, this.playerPos.z);
@@ -3110,7 +3300,7 @@ export class WildEscapeGame {
       if (this.packOpen) return;
 
       if (e.code === 'Space' && (this.isSleepingInBed || this.momBathMode || this.momGrabbed || !this.spec.canFly)) this.triggerJump();
-      if (e.code === 'KeyQ') this.triggerPounce();
+      if (e.code === 'KeyQ' && !e.repeat) this.startPounceCharge();
       if (e.code === 'KeyF') this.triggerAttack();
       if (e.code === 'KeyE') this.triggerSpecial();
       if (e.code === 'KeyB') this.toggleBurrow();
@@ -3125,6 +3315,7 @@ export class WildEscapeGame {
 
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
+      if (e.code === 'KeyQ') this.releasePounceCharge();
     });
 
     const canvasTouches = new Map();
@@ -3199,6 +3390,7 @@ export class WildEscapeGame {
       this.isDraggingCam = false;
       this.holdFlyUp = false;
       this.holdFlyDown = false;
+      this.cancelPounceCharge();
     });
 
     this.canvas.addEventListener('wheel', (e) => {

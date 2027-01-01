@@ -23,6 +23,46 @@ export const ANIMALS = [
     accent: '#2ea8c9',
   },
   {
+    id: 'flying_squirrel',
+    name: 'Flying Squirrel',
+    tag: 'Gliding Sky Flier',
+    icon: '🐿️',
+    canFly: true,
+    canDiveUnderwater: false,
+    canBurrow: true,
+    speed: 14.4,
+    jumpForce: 11.4,
+    scale: 0.96,
+    attackName: 'Acorn Dive-Bomb',
+    attackDesc: 'Swoops in with flared gliding membranes and knocks back pursuers!',
+    attackCooldown: 1.25,
+    specialName: 'Canopy Thermal Soar',
+    specialDesc: 'Spreads its furry patagium gliding wings wide to fly high & streak across rooftops and treetops!',
+    specialCooldown: 4.2,
+    summary: 'Big-eyed nocturnal tree glider with furry wing-membranes — flies through the sky, pounces far, and burrows!',
+    accent: '#c29264',
+  },
+  {
+    id: 'platypus',
+    name: 'Duck-Billed Platypus',
+    tag: 'Underwater & Land',
+    icon: '🦆',
+    canFly: false,
+    canDiveUnderwater: true,
+    canBurrow: true,
+    speed: 12.0,
+    jumpForce: 8.8,
+    scale: 0.98,
+    attackName: 'Electro-Bill Sweep',
+    attackDesc: 'Swings its broad slate duck-bill and venomous hind spur with a splashy knockback!',
+    attackCooldown: 1.3,
+    specialName: 'Bill Electro-Sense Glide',
+    specialDesc: 'Dives smoothly underwater AND walks freely on land — burrows riverbanks and glides beneath waves!',
+    specialCooldown: 4.2,
+    summary: 'Realistic waterproof chocolate-furred Australian platypus with wide duck bill, webbed feet & paddle tail — swims underwater and walks on land!',
+    accent: '#7a583f',
+  },
+  {
     id: 'seal',
     name: 'Harbor Seal',
     tag: 'Aquatic Swimmer',
@@ -1213,14 +1253,6 @@ const EXTRA_50_WAVE2_SPECS = [
     model: { arch: 'quadruped', body: '#36322f', belly: '#59524c', accent: '#f0ece4', shaggy: true, stripes: true, iris: '#2b1e16' },
   },
   {
-    id: 'platypus', name: 'Duck-Billed Platypus', tag: 'Amphibious Diver', icon: '🦆',
-    canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 11.8, jumpForce: 8.6, scale: 0.92,
-    attackName: 'Electro-Bill Sweep', attackDesc: 'Slaps its broad duck-bill sideways with a sparkling hydro splash!', attackCooldown: 1.3,
-    specialName: 'Bill Sonar Glide', specialDesc: 'Senses hidden prey and glides silently beneath river and sea waves!', specialCooldown: 4.2,
-    summary: 'Unique chocolate-brown semi-aquatic mammal with sleek duck bill and paddle tail.', accent: '#7a583f',
-    model: { arch: 'amphibian', body: '#5c412f', belly: '#8a6b52', accent: '#363b42', iris: '#291c12' },
-  },
-  {
     id: 'beaver', name: 'North American Beaver', tag: 'River Builder', icon: '🦫',
     canFly: false, canDiveUnderwater: true, canBurrow: true, speed: 11.4, jumpForce: 8.8, scale: 1.04,
     attackName: 'Paddle-Tail Slap', attackDesc: 'Slams its flat leathery tail with a booming shockwave!', attackCooldown: 1.35,
@@ -1881,6 +1913,207 @@ export function buildAnimalModel(id) {
 
     // Thick tapering rudder tail
     const tail = makeSegmentedTail(5, 0.15, 0.045, 0.23, fur);
+    tail.root.position.set(0, -0.02, -0.58);
+    torso.add(tail.root);
+    parts.tail = tail;
+  } else if (id === 'flying_squirrel') {
+    parts.style = 'flying_squirrel';
+    parts.baseHeight = 0.44;
+    const fur = makeFurMat(
+      {
+        id: 'flying_squirrel_fur',
+        baseColor: '#8d735c',
+        undercoatColor: '#5c4939',
+        highlightColor: '#c7b099',
+        pattern: 'solid',
+        seed: 707,
+      },
+      0.86
+    );
+    const bellyMat = makeFurMat(
+      { id: 'flying_squirrel_belly', baseColor: '#f5efe6', undercoatColor: '#ddd2c2', highlightColor: '#ffffff', seed: 708 },
+      0.9
+    );
+    const membraneMat = makeFurMat(
+      { id: 'flying_squirrel_wing', baseColor: '#a68b72', undercoatColor: '#735c47', highlightColor: '#e8dccb', seed: 709 },
+      0.85
+    );
+    const membraneEdgeMat = makeSimpleMat(0x2e251f, 0.78);
+    const pinkNoseMat = makeWetNoseMat(0xd98a82);
+
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+
+    // Sleek agile squirrel body + snowy creamy underside
+    const bodyCore = makeSphereMesh(0.28, fur, 0.96, 0.78, 1.85);
+    torso.add(bodyCore);
+    const belly = makeSphereMesh(0.23, bellyMat, 0.92, 0.56, 1.68);
+    belly.position.set(0, -0.09, 0.02);
+    torso.add(belly);
+
+    // Cute rounded head with huge soulful glossy nocturnal eyes & delicate whiskers
+    const head = new THREE.Group();
+    head.position.set(0, 0.14, 0.54);
+    torso.add(head);
+    parts.head = head;
+
+    const skull = makeSphereMesh(0.21, fur, 1.05, 0.92, 1.12);
+    head.add(skull);
+    const cheekL = makeSphereMesh(0.11, bellyMat, 1.0, 0.85, 1.05);
+    cheekL.position.set(-0.1, -0.04, 0.12);
+    const cheekR = makeSphereMesh(0.11, bellyMat, 1.0, 0.85, 1.05);
+    cheekR.position.set(0.1, -0.04, 0.12);
+    const snout = makeSphereMesh(0.095, bellyMat, 1.0, 0.8, 1.18);
+    snout.position.set(0, -0.03, 0.19);
+    const nose = makeSphereMesh(0.034, pinkNoseMat, 1.2, 0.9, 0.85);
+    nose.position.set(0, -0.005, 0.29);
+    head.add(cheekL, cheekR, snout, nose);
+
+    // Huge dark nocturnal flying-squirrel eyes that catch sky reflections!
+    addRealisticEyes(head, { x: 0.13, y: 0.055, z: 0.14, radius: 0.064, iris: '#1a120d' });
+    addWhiskers(head, { x: 0.09, y: -0.03, z: 0.22, len: 0.24, count: 4, color: 0x3b2f26 });
+
+    // Rounded fuzzy upright ears with soft pink inner lining
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Group();
+      ear.position.set(s * 0.15, 0.17, -0.02);
+      const outerEar = makeSphereMesh(0.075, fur, 0.65, 1.28, 0.42);
+      const innerEar = makeSphereMesh(0.05, makeSimpleMat(0xd9a198, 0.72), 0.52, 1.05, 0.28);
+      innerEar.position.set(0, 0, 0.018);
+      ear.add(outerEar, innerEar);
+      ear.rotation.z = s * -0.22;
+      head.add(ear);
+      parts.ears.push(ear);
+    }
+
+    // Articulated Furry Patagium Gliding Wing-Membranes (spread wide when flying, fold neatly when running!)
+    for (const s of [-1, 1]) {
+      const wingPivot = new THREE.Group();
+      wingPivot.position.set(s * 0.22, 0.02, 0.02);
+      const patagium = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.045, 0.86), membraneMat);
+      patagium.position.set(s * 0.34, 0, -0.02);
+      patagium.castShadow = true;
+      patagium.receiveShadow = true;
+      const darkRim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.052, 0.88), membraneEdgeMat);
+      darkRim.position.set(s * 0.67, 0, -0.02);
+      const whiteUnder = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.022, 0.82), bellyMat);
+      whiteUnder.position.set(s * 0.34, -0.022, -0.02);
+      wingPivot.add(patagium, darkRim, whiteUnder);
+      torso.add(wingPivot);
+      parts.wings.push(wingPivot);
+    }
+
+    // Agile climbing legs with nimble toes
+    const sqLegs = [
+      [-0.2, -0.1, 0.32],
+      [0.2, -0.1, 0.32],
+      [-0.21, -0.1, -0.32],
+      [0.21, -0.1, -0.32],
+    ];
+    for (const [lx, ly, lz] of sqLegs) {
+      const limb = makeArticulatedLimb(0.16, 0.15, 0.068, 0.05, fur, bellyMat, [1.1, 0.6, 1.45]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+
+    // Broad, flat, silky feathered gliding rudder tail!
+    const tail = makeSegmentedTail(5, 0.11, 0.06, 0.19, fur);
+    tail.segments.forEach((seg) => {
+      seg.scale.set(1.9, 0.45, 1.0);
+    });
+    tail.root.position.set(0, 0.03, -0.48);
+    torso.add(tail.root);
+    parts.tail = tail;
+  } else if (id === 'platypus') {
+    parts.style = 'otter';
+    parts.baseHeight = 0.36;
+    const fur = makeFurMat(
+      {
+        id: 'platypus_fur',
+        baseColor: '#4c3424',
+        undercoatColor: '#2e1e14',
+        highlightColor: '#7a5a42',
+        pattern: 'sleek',
+        seed: 711,
+      },
+      0.46,
+      0.42
+    );
+    const bellyMat = makeFurMat(
+      { id: 'platypus_belly', baseColor: '#99826c', undercoatColor: '#75604e', highlightColor: '#c2ae9a', pattern: 'sleek', seed: 712 },
+      0.56,
+      0.22
+    );
+    const billMat = new THREE.MeshStandardMaterial({
+      color: 0x3b444f,
+      roughness: 0.24,
+      metalness: 0.1,
+      envMapIntensity: 1.35,
+    });
+    const billUnderMat = makeSimpleMat(0x6e6460, 0.45);
+    const webFootMat = makeSimpleMat(0x323840, 0.38);
+
+    const torso = new THREE.Group();
+    bodyPivot.add(torso);
+    parts.torso = torso;
+
+    // Streamlined low-slung waterproof platypus body
+    const bodyCore = makeSphereMesh(0.32, fur, 1.08, 0.72, 1.98);
+    torso.add(bodyCore);
+    const belly = makeSphereMesh(0.28, bellyMat, 1.02, 0.5, 1.78);
+    belly.position.set(0, -0.1, 0.02);
+    torso.add(belly);
+
+    // Smooth streamlined head flowing directly into the iconic wide flat Duck Bill!
+    const head = new THREE.Group();
+    head.position.set(0, 0.08, 0.62);
+    torso.add(head);
+    parts.head = head;
+
+    const cranium = makeSphereMesh(0.21, fur, 1.1, 0.76, 1.18);
+    head.add(cranium);
+
+    // Sculpted wide, flat, leathery slate-grey Duck Bill with frontal shield & dual nostrils!
+    const billShield = makeSphereMesh(0.145, billMat, 1.32, 0.52, 0.75);
+    billShield.position.set(0, 0.015, 0.16);
+    const upperBill = makeSphereMesh(0.155, billMat, 1.48, 0.3, 2.05);
+    upperBill.position.set(0, -0.025, 0.34);
+    const lowerBill = makeSphereMesh(0.13, billUnderMat, 1.3, 0.22, 1.8);
+    lowerBill.position.set(0, -0.068, 0.31);
+    head.add(billShield, upperBill, lowerBill);
+
+    // Dual top nostrils on the duck bill
+    const nostrilMat = makeSimpleMat(0x161a1f, 0.3);
+    for (const s of [-0.045, 0.045]) {
+      const nos = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), nostrilMat);
+      nos.position.set(s, 0.02, 0.43);
+      head.add(nos);
+    }
+
+    // Small glossy dark amphibious eyes tucked neatly behind the duck bill
+    addRealisticEyes(head, { x: 0.125, y: 0.055, z: 0.11, radius: 0.04, iris: '#241810' });
+
+    // Short sprawling amphibious legs with broad webbed swimming paddles!
+    const platLegs = [
+      [-0.28, -0.1, 0.32],
+      [0.28, -0.1, 0.32],
+      [-0.29, -0.1, -0.34],
+      [0.29, -0.1, -0.34],
+    ];
+    for (const [lx, ly, lz] of platLegs) {
+      const limb = makeArticulatedLimb(0.14, 0.13, 0.082, 0.062, fur, webFootMat, [2.1, 0.32, 2.0]);
+      limb.hip.position.set(lx, ly, lz);
+      torso.add(limb.hip);
+      parts.legs.push(limb);
+    }
+
+    // Broad, flat, fat-storing beaver-like swimming paddle tail!
+    const tail = makeSegmentedTail(4, 0.145, 0.105, 0.2, fur);
+    tail.segments.forEach((seg) => {
+      seg.scale.set(1.75, 0.38, 1.0);
+    });
     tail.root.position.set(0, -0.02, -0.58);
     torso.add(tail.root);
     parts.tail = tail;
@@ -4705,7 +4938,42 @@ export function animateAnimal(rig, {
     return;
   }
 
-  // Quadruped / Otter on land / Hamster
+  if (style === 'flying_squirrel' && wings.length === 2) {
+    if (isFlying || !isGrounded) {
+      // Spread furry patagium gliding membranes wide open & stretch all 4 legs outward like a real gliding squirrel!
+      const soarWave = Math.sin(time * 5.8) * 0.14;
+      bodyPivot.rotation.x = 0.08 + Math.sin(time * 3.5) * 0.05;
+      bodyPivot.rotation.z = Math.sin(time * 2.6) * 0.1;
+      wings[0].scale.set(1.08, 1, 1.05);
+      wings[1].scale.set(1.08, 1, 1.05);
+      wings[0].rotation.z = -0.08 - soarWave;
+      wings[1].rotation.z = 0.08 + soarWave;
+      legs.forEach((l, i) => {
+        const isLeft = i % 2 === 0;
+        l.hip.rotation.z = isLeft ? -1.05 : 1.05;
+        l.hip.rotation.x = i < 2 ? -0.35 : 0.35;
+        l.knee.rotation.x = 0;
+      });
+      if (tail && tail.segments) {
+        tail.segments.forEach((seg, idx) => {
+          seg.rotation.y = Math.sin(time * 3.4 - idx * 0.4) * 0.12;
+          seg.rotation.x = 0.04;
+        });
+      }
+      return;
+    } else {
+      // Fold patagium membranes neatly along the sides while scampering on land!
+      wings[0].scale.set(0.28, 1, 0.85);
+      wings[1].scale.set(0.28, 1, 0.85);
+      wings[0].rotation.z = 1.25;
+      wings[1].rotation.z = -1.25;
+      legs.forEach((l) => {
+        l.hip.rotation.z = 0;
+      });
+    }
+  }
+
+  // Quadruped / Otter on land / Hamster / Platypus on land
   if (moving) {
     const amp = Math.min(1.15, speedRatio) * (style === 'hamster' ? 0.55 : 0.78);
     const bounce = Math.abs(Math.sin(phase)) * (isBurrowed ? 0.04 : 0.1) * Math.min(1, speedRatio);

@@ -741,6 +741,7 @@ export function createNPCManager(scene, world) {
         const len = Math.max(0.01, Math.hypot(dx, dz));
         npc.pos.x += (dx / len) * 2.5;
         npc.pos.z += (dz / len) * 2.5;
+        world.resolveCollisions(npc.pos, 0.55, false);
         count++;
       }
     }
@@ -881,18 +882,40 @@ export function createNPCManager(scene, world) {
       // =====================================================================
       if (npc.name === 'Owner (Mom)') {
         if (momHoldingPlayer && momBathState !== 'carrying') {
-          // Carrying you back inside the house after grabbing you outside!
+          // Carrying you back inside the house strictly through open doorways (NEVER walks through walls!)
           const homeX = -4.5;
           const homeZ = 4.2;
-          const hdx = homeX - npc.pos.x;
-          const hdz = homeZ - npc.pos.z;
+          let wpX = homeX;
+          let wpZ = homeZ;
+          const outsideHouse = npc.pos.z > 9.4 || npc.pos.x < -19.2 || npc.pos.x > 19.2 || npc.pos.z < -15.2;
+          if (outsideHouse) {
+            if (npc.pos.z < 12.2 && Math.abs(npc.pos.x) > 3.2) {
+              // Walk around to the front yard before approaching the front door
+              wpX = npc.pos.x > 0 ? 22.5 : -22.5;
+              wpZ = 18.0;
+            } else if (npc.pos.z > 13.5 && Math.abs(npc.pos.x) > 2.2) {
+              wpX = 0;
+              wpZ = 14.5;
+            } else {
+              // Walk straight through the open front doorway (x=0, z=10)!
+              wpX = 0;
+              wpZ = 8.4;
+            }
+          } else if (npc.pos.x > 0.6 && (npc.pos.z < 2.8 || npc.pos.z > 5.8)) {
+            wpX = 0;
+            wpZ = 4.3;
+          }
+          const hdx = wpX - npc.pos.x;
+          const hdz = wpZ - npc.pos.z;
           const hDist = Math.hypot(hdx, hdz);
-          if (hDist > 1.6) {
+          const homeDist = Math.hypot(homeX - npc.pos.x, homeZ - npc.pos.z);
+          if (homeDist > 1.8 && hDist > 0.25) {
             const carrySpeed = npc.speed * 0.72;
             npc.yaw = Math.atan2(hdx, hdz);
             npc.rig.root.rotation.y = npc.yaw;
             npc.pos.x += (hdx / hDist) * carrySpeed * dt;
             npc.pos.z += (hdz / hDist) * carrySpeed * dt;
+            activeWorld.resolveCollisions(npc.pos, 0.55, false);
             npc.pos.y = activeWorld.getTerrainHeight(npc.pos.x, npc.pos.z);
             npc.rig.root.position.copy(npc.pos);
             const stride = Math.sin(elapsed * 8) * 0.55;
@@ -933,16 +956,33 @@ export function createNPCManager(scene, world) {
         }
 
         if (momBathState === 'carrying') {
+          // Route Mom through open interior archways into the Bathroom (NEVER through walls!)
           const tx = HOUSE_BATHTUB_POS.x;
           const tz = HOUSE_BATHTUB_POS.z + 1.85;
-          const tdx = tx - npc.pos.x;
-          const tdz = tz - npc.pos.z;
+          let wpX = tx;
+          let wpZ = tz;
+          if (npc.pos.z > -1.4) {
+            if (npc.pos.x < -0.6 && (npc.pos.z < 2.8 || npc.pos.z > 5.8)) {
+              wpX = 0.2;
+              wpZ = 4.3;
+            } else {
+              wpX = 0.5;
+              wpZ = -3.4;
+            }
+          } else if (npc.pos.x < -1.5) {
+            wpX = -0.5;
+            wpZ = -8.3;
+          }
+          const tdx = wpX - npc.pos.x;
+          const tdz = wpZ - npc.pos.z;
           const tDist = Math.hypot(tdx, tdz);
-          if (tDist > 1.1) {
+          const tubDist = Math.hypot(tx - npc.pos.x, tz - npc.pos.z);
+          if (tubDist > 1.25 && tDist > 0.25) {
             npc.yaw = Math.atan2(tdx, tdz);
             npc.rig.root.rotation.y = npc.yaw;
             npc.pos.x += (tdx / tDist) * 5.2 * dt;
             npc.pos.z += (tdz / tDist) * 5.2 * dt;
+            activeWorld.resolveCollisions(npc.pos, 0.52, false);
             npc.pos.y = getTerrainHeight(npc.pos.x, npc.pos.z);
             npc.rig.root.position.copy(npc.pos);
             const sw = Math.sin(elapsed * 8) * 0.5;
@@ -1061,6 +1101,7 @@ export function createNPCManager(scene, world) {
           npc.rig.root.rotation.y = npc.yaw;
           npc.pos.x += (dx / dist) * npc.speed * dt;
           npc.pos.z += (dz / dist) * npc.speed * dt;
+          activeWorld.resolveCollisions(npc.pos, 0.55, false);
           const sw = Math.sin(elapsed * 5.2) * 0.45;
           npc.rig.legs[0].rotation.x = sw;
           npc.rig.legs[1].rotation.x = -sw;
@@ -1130,6 +1171,7 @@ export function createNPCManager(scene, world) {
               npc.rig.root.rotation.y = npc.yaw;
               npc.pos.x += (pdx / pDist) * npc.speed * dt;
               npc.pos.z += (pdz / pDist) * npc.speed * dt;
+              activeWorld.resolveCollisions(npc.pos, 0.55, false);
               npc.pos.y = Math.max(WATER_LEVEL + 0.05, getTerrainHeight(npc.pos.x, npc.pos.z));
               npc.rig.root.position.copy(npc.pos);
               const sw = Math.sin(elapsed * 11) * 0.65;
@@ -1157,6 +1199,7 @@ export function createNPCManager(scene, world) {
             npc.rig.root.rotation.y = npc.yaw;
             npc.pos.x += (rdx / rDist) * 7.8 * dt;
             npc.pos.z += (rdz / rDist) * 7.8 * dt;
+            activeWorld.resolveCollisions(npc.pos, 0.55, false);
             npc.pos.y = Math.max(WATER_LEVEL + 0.05, getTerrainHeight(npc.pos.x, npc.pos.z));
             npc.rig.root.position.copy(npc.pos);
             const sw = Math.sin(elapsed * 9) * 0.55;

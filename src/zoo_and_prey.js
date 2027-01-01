@@ -1532,7 +1532,7 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       return { dayTime, daylight, nightFactor, phaseLabel, fogColor: curFog, spottedBySpotlight: false };
     }
 
-    // --- 3D Wild Prey AI ---
+    // --- 3D Wild Prey AI (ALWAYS sees you even when crouching — only underground burrowing hides you! Solid wall collisions!) ---
     for (const p of preyList) {
       if (!p.alive) {
         p.respawnTimer -= dt;
@@ -1546,9 +1546,12 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
 
       const dToPlayer = Math.hypot(playerPos.x - p.pos.x, playerPos.z - p.pos.z);
       let moveSpeed = p.speed * 0.45;
-      if (dToPlayer < 9.5 && !playerBurrowed) {
+      let startled = false;
+      // Prey has sharp eyes & ears: it STILL sees you and flees even when you are crouching!
+      if (dToPlayer < 10.8 && !playerBurrowed) {
         p.angle = Math.atan2(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
-        moveSpeed = p.speed;
+        moveSpeed = p.speed * (playerCrouching ? 1.08 : 1.15);
+        startled = true;
       } else {
         p.wanderTimer -= dt;
         if (p.wanderTimer <= 0) {
@@ -1560,6 +1563,8 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         }
       }
 
+      const prevX = p.pos.x;
+      const prevZ = p.pos.z;
       const nx = p.pos.x + Math.sin(p.angle) * moveSpeed * dt;
       const nz = p.pos.z + Math.cos(p.angle) * moveSpeed * dt;
       const ngy = getTerrainHeight(nx, nz);
@@ -1579,11 +1584,16 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         if (ngy > WATER_LEVEL + 0.12) {
           p.pos.x = nx;
           p.pos.z = nz;
+          world.resolveCollisions(p.pos, 0.38, false);
+          if (Math.hypot(p.pos.x - prevX, p.pos.z - prevZ) < moveSpeed * dt * 0.35) {
+            p.angle += Math.PI * 0.72;
+          }
         } else {
           p.angle += Math.PI * 0.85;
         }
         const gy = getTerrainHeight(p.pos.x, p.pos.z);
-        const hop = Math.abs(Math.sin(worldAnimElapsed * 14 + p.id)) * (p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.28 : 0.08);
+        const hopAmp = (p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.28 : 0.08) + (startled ? 0.14 : 0);
+        const hop = Math.abs(Math.sin(worldAnimElapsed * (startled ? 18 : 14) + p.id)) * hopAmp;
         p.pos.y = gy;
         p.mesh.position.set(p.pos.x, gy + hop, p.pos.z);
         p.mesh.rotation.y = p.angle;
@@ -1591,11 +1601,16 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
         if (nx < getCoastlineX(nz) - 1.5) {
           p.pos.x = nx;
           p.pos.z = nz;
+          world.resolveCollisions(p.pos, 0.38, false);
+          if (Math.hypot(p.pos.x - prevX, p.pos.z - prevZ) < moveSpeed * dt * 0.35) {
+            p.angle += Math.PI * 0.72;
+          }
         } else {
           p.angle += Math.PI * 0.8;
         }
         const gy = getTerrainHeight(p.pos.x, p.pos.z);
-        const hop = Math.abs(Math.sin(worldAnimElapsed * 14 + p.id)) * (p.kind === 'squirrel' || p.kind === 'vole' || p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.24 : 0.06);
+        const hopAmp = (p.kind === 'squirrel' || p.kind === 'vole' || p.kind === 'frog' || p.kind === 'wild_bunny' ? 0.24 : 0.06) + (startled ? 0.14 : 0);
+        const hop = Math.abs(Math.sin(worldAnimElapsed * (startled ? 18 : 14) + p.id)) * hopAmp;
         p.pos.y = gy;
         p.mesh.position.set(p.pos.x, gy + hop, p.pos.z);
         p.mesh.rotation.y = p.angle;
@@ -1737,10 +1752,11 @@ export function createZooPreyAndSky(scene, world, sunLight, hemiLight, ambientLi
       } else {
         v.pos.x = THREE.MathUtils.clamp(v.pos.x + (dx / dist) * v.speed * dt, 13.0, 31.0);
         v.pos.z = THREE.MathUtils.clamp(v.pos.z + (dz / dist) * v.speed * dt, 55.0, 149.0);
-        // Keep visitors out of the inner player enclosure (15..29, 86..98)
+        // Keep visitors out of the inner player enclosure (15..29, 86..98) & all solid zoo walls!
         if (v.pos.x > 14.3 && v.pos.x < 29.7 && v.pos.z > 85.2 && v.pos.z < 98.8) {
           v.pos.x = v.pos.x < 22 ? 13.8 : 30.2;
         }
+        world.resolveCollisions(v.pos, 0.48, false);
         v.yaw = Math.atan2(dx, dz);
         v.rig.root.rotation.y = v.yaw;
         const sw = Math.sin(worldAnimElapsed * 6.5 + v.targetIdx) * 0.48;

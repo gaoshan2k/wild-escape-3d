@@ -462,17 +462,25 @@ export function createCityServer(scene) {
   const carColors = [0xf2be24, 0xf2be24, 0x2e75b8, 0xc93b34, 0xe8edf2, 0x2d343d, 0x3b8c5c, 0x8f4ec4];
   const trafficLanes = [
     { axis: 'x', fixed: 25.5, dir: 1, speed: 14, isBus: false },
+    { axis: 'x', fixed: 25.5, dir: 1, speed: 13.5, isBus: false },
     { axis: 'x', fixed: 18.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'x', fixed: 18.5, dir: -1, speed: 15, isBus: false },
     { axis: 'x', fixed: -28.5, dir: 1, speed: 13, isBus: true },
     { axis: 'x', fixed: -35.5, dir: -1, speed: 15, isBus: false },
+    { axis: 'x', fixed: -35.5, dir: -1, speed: 14, isBus: false },
     { axis: 'x', fixed: 91.5, dir: 1, speed: 15, isBus: false },
     { axis: 'x', fixed: 84.5, dir: -1, speed: 12, isBus: true },
     { axis: 'x', fixed: 161.5, dir: 1, speed: 17, isBus: false },
     { axis: 'x', fixed: -96.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'x', fixed: -103.5, dir: 1, speed: 14.5, isBus: false },
     { axis: 'z', fixed: -44.5, dir: 1, speed: 13, isBus: true },
+    { axis: 'z', fixed: -44.5, dir: 1, speed: 15, isBus: false },
     { axis: 'z', fixed: -51.5, dir: -1, speed: 16, isBus: false },
+    { axis: 'z', fixed: -51.5, dir: -1, speed: 14.5, isBus: false },
     { axis: 'z', fixed: 51.5, dir: 1, speed: 15, isBus: false },
+    { axis: 'z', fixed: 51.5, dir: 1, speed: 14, isBus: false },
     { axis: 'z', fixed: 44.5, dir: -1, speed: 14, isBus: true },
+    { axis: 'z', fixed: 44.5, dir: -1, speed: 15.5, isBus: false },
     { axis: 'z', fixed: 103.5, dir: 1, speed: 17, isBus: false },
     { axis: 'z', fixed: -103.5, dir: -1, speed: 15, isBus: false },
     { axis: 'z', fixed: 173.5, dir: 1, speed: 16, isBus: false },
@@ -480,16 +488,28 @@ export function createCityServer(scene) {
   ];
   trafficLanes.forEach((lane, i) => {
     const mesh = buildCityVehicle(lane.isBus, carColors[i % carColors.length]);
-    const offset = -360 + ((i * 97) % 720);
+    const offset = -380 + ((i * 73) % 760);
+    const halfLen = lane.isBus ? 4.8 : 2.4;
+    const halfWid = lane.isBus ? 1.4 : 1.15;
+    let cx = 0;
+    let cz = 0;
     if (lane.axis === 'x') {
-      mesh.position.set(offset, 0.05, lane.fixed);
+      cx = offset;
+      cz = lane.fixed;
+      mesh.position.set(cx, 0.05, cz);
       mesh.rotation.y = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     } else {
-      mesh.position.set(lane.fixed, 0.05, offset);
+      cx = lane.fixed;
+      cz = offset;
+      mesh.position.set(cx, 0.05, cz);
       mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
     }
+    const hx = lane.axis === 'x' ? halfLen : halfWid;
+    const hz = lane.axis === 'x' ? halfWid : halfLen;
+    const collider = { minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz, height: lane.isBus ? 3.4 : 2.2, tag: 'car' };
+    colliders.push(collider);
     root.add(mesh);
-    movingVehicles.push({ ...lane, mesh, posCoord: offset });
+    movingVehicles.push({ ...lane, mesh, posCoord: offset, curSpeed: lane.speed, halfLen, halfWid, collider });
   });
 
   // 5. LIFELIKE 3D ADOPTER NPCs INSIDE & OUTSIDE THE PET SHELTER!
@@ -616,7 +636,15 @@ export function createCityServer(scene) {
           pos.x += (dx / dist) * (radius - dist);
           pos.z += (dz / dist) * (radius - dist);
         } else {
-          pos.z = box.maxZ + radius;
+          const dl = Math.abs(pos.x - box.minX);
+          const dr = Math.abs(box.maxX - pos.x);
+          const dt = Math.abs(pos.z - box.minZ);
+          const db = Math.abs(box.maxZ - pos.z);
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) pos.x = box.minX - radius;
+          else if (m === dr) pos.x = box.maxX + radius;
+          else if (m === dt) pos.z = box.minZ - radius;
+          else pos.z = box.maxZ + radius;
         }
       }
     }
@@ -657,16 +685,34 @@ export function createCityServer(scene) {
 
     if (timeFrozen) return;
 
-    // Animate 16 Driving Cars, Yellow Taxis & City Buses along the Boulevards!
+    // Animate 24 Driving Cars, Yellow Taxis & City Buses along the Boulevards with solid colliders & polite braking!
     for (const mv of movingVehicles) {
-      mv.posCoord += mv.dir * mv.speed * dt;
+      const vx = mv.axis === 'x' ? mv.posCoord : mv.fixed;
+      const vz = mv.axis === 'x' ? mv.fixed : mv.posCoord;
+      const fx = mv.axis === 'x' ? mv.dir : 0;
+      const fz = mv.axis === 'z' ? mv.dir : 0;
+      let blocked = false;
+      if (!isBurrowed && playerPos.y < 2.8) {
+        const pdx = playerPos.x - vx;
+        const pdz = playerPos.z - vz;
+        const fwd = pdx * fx + pdz * fz;
+        const lat = Math.abs(pdx * (-fz) + pdz * fx);
+        if (fwd > mv.halfLen * 0.4 && fwd < mv.halfLen + 5.8 && lat < mv.halfWid + 1.1) blocked = true;
+      }
+      mv.curSpeed = THREE.MathUtils.lerp(mv.curSpeed, blocked ? 0 : mv.speed, Math.min(1, (blocked ? 7 : 3) * dt));
+      mv.posCoord += mv.dir * mv.curSpeed * dt;
       if (mv.posCoord > 420) mv.posCoord = -420;
       if (mv.posCoord < -420) mv.posCoord = 420;
-      if (mv.axis === 'x') {
-        mv.mesh.position.x = mv.posCoord;
-      } else {
-        mv.mesh.position.z = mv.posCoord;
-      }
+      const nx = mv.axis === 'x' ? mv.posCoord : mv.fixed;
+      const nz = mv.axis === 'x' ? mv.fixed : mv.posCoord;
+      mv.mesh.position.x = nx;
+      mv.mesh.position.z = nz;
+      const hx = mv.axis === 'x' ? mv.halfLen : mv.halfWid;
+      const hz = mv.axis === 'x' ? mv.halfWid : mv.halfLen;
+      mv.collider.minX = nx - hx;
+      mv.collider.maxX = nx + hx;
+      mv.collider.minZ = nz - hz;
+      mv.collider.maxZ = nz + hz;
     }
 
     // Update Adopter NPCs (eager to adopt you and bring you to a new Home!)
@@ -720,7 +766,7 @@ export function createCityServer(scene) {
       }
     }
 
-    // Update 3D City Prey
+    // Update 3D City Prey (ALWAYS sees you even when crouching — only underground burrowing hides you!)
     for (const p of cityPrey) {
       if (!p.alive) {
         p.respawnTimer -= dt;
@@ -732,8 +778,10 @@ export function createCityServer(scene) {
         continue;
       }
       const d = Math.hypot(playerPos.x - p.pos.x, playerPos.z - p.pos.z);
-      if (d < 9 && !hidden) {
+      let spd = p.speed * 0.55;
+      if (d < 10.5 && !isBurrowed) {
         p.angle = Math.atan2(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
+        spd = p.speed * 1.15;
       } else {
         p.wanderTimer -= dt;
         if (p.wanderTimer <= 0) {
@@ -741,9 +789,14 @@ export function createCityServer(scene) {
           p.angle += (Math.random() - 0.5) * 2.4;
         }
       }
-      p.pos.x += Math.sin(p.angle) * p.speed * dt;
-      p.pos.z += Math.cos(p.angle) * p.speed * dt;
+      const prevX = p.pos.x;
+      const prevZ = p.pos.z;
+      p.pos.x += Math.sin(p.angle) * spd * dt;
+      p.pos.z += Math.cos(p.angle) * spd * dt;
       resolveCollisions(p.pos, 0.4, false);
+      if (Math.hypot(p.pos.x - prevX, p.pos.z - prevZ) < spd * dt * 0.35) {
+        p.angle += Math.PI * 0.72;
+      }
       p.mesh.position.set(p.pos.x, 0.16 + Math.abs(Math.sin(elapsed * 14 + p.id)) * 0.12, p.pos.z);
       p.mesh.rotation.y = p.angle;
     }

@@ -283,7 +283,9 @@ const game = new WildEscapeGame(canvas, {
     }
 
     $('btn-attack-cd').textContent = s.attackCd > 0 ? `${s.attackCd.toFixed(1)}s` : 'F';
-    $('btn-pounce-cd').textContent = s.pounceCd > 0 ? `${s.pounceCd.toFixed(1)}s` : 'Q';
+    $('btn-pounce-cd').textContent = s.pounceCharging ? `${s.pounceChargePct}%` : s.pounceCd > 0 ? `${s.pounceCd.toFixed(1)}s` : 'Q';
+    $('btn-pounce-label').textContent = s.pounceCharging ? `⚡ ${s.pounceChargePct}%` : 'Hold Pounce';
+    $('btn-pounce').classList.toggle('active-toggle', !!s.pounceCharging);
     $('btn-special-cd').textContent = s.specialCd > 0 ? `${s.specialCd.toFixed(1)}s` : 'E';
     $('btn-freeze-time-cd').textContent = s.timeFreezeCd > 0 ? `${s.timeFreezeCd.toFixed(1)}s` : 'T';
     $('btn-freeze-time').classList.toggle('active-toggle', stopped);
@@ -294,7 +296,7 @@ const game = new WildEscapeGame(canvas, {
   },
 });
 
-// Populate all 137 3D Animal Selection Cards + Pack Recruitment Grid + Live Search Filter!
+// Populate all 138 3D Animal Selection Cards + Pack Recruitment Grid + Live Search Filter!
 const grid = $('animal-grid');
 const recruitGrid = $('pack-recruit-grid');
 const cardEntries = [];
@@ -363,7 +365,6 @@ function bindTap(el, handler) {
 $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
 bindTap($('btn-attack'), () => game.triggerAttack());
-bindTap($('btn-pounce'), () => game.triggerPounce());
 bindTap($('btn-special'), () => game.triggerSpecial());
 bindTap($('btn-freeze-time'), () => game.triggerTimeStop());
 bindTap($('btn-mom-jump'), () => game.triggerJump());
@@ -412,7 +413,7 @@ $('btn-mute').addEventListener('click', () => {
   $('btn-mute').textContent = muted ? '🔇' : '🔊';
 });
 
-// Multi-Touch Hold Helper (tracks pointerId + captures pointer + window release guard so Up/Down never drop or stick!)
+// Multi-Touch Hold Helper (tracks pointerId + captures pointer + window release guard so Up/Down & Pounce never drop or stick!)
 const bindHold = (el, onDown, onUp) => {
   if (!el) return;
   let activePid = null;
@@ -437,6 +438,7 @@ const bindHold = (el, onDown, onUp) => {
   window.addEventListener('pointercancel', release);
   window.addEventListener('blur', () => release());
 };
+bindHold($('btn-pounce'), () => game.startPounceCharge(), () => game.releasePounceCharge());
 bindHold($('btn-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
 bindHold($('btn-fly-down'), () => { game.holdFlyDown = true; game.flyDownStep(); }, () => { game.holdFlyDown = false; });
 bindHold($('btn-touch-fly-up'), () => { game.holdFlyUp = true; game.flyUpStep(); }, () => { game.holdFlyUp = false; });
