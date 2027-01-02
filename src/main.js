@@ -80,7 +80,7 @@ const game = new WildEscapeGame(canvas, {
     $('btn-special-label').textContent = spec.specialName;
 
     // Show/hide Flight, Pounce, Hamster-only Freeze Time, Burrow & Cosmic Hamster Super-Power Bar dynamically
-    $('btn-freeze-time').classList.toggle('locked', !spec.canFreezeTime);
+    $('btn-freeze-time').classList.toggle('hidden', !!spec.isCosmicHamster || !spec.canFreezeTime);
     $('btn-pounce').classList.toggle('locked', !spec.canPounce);
     $('btn-burrow').classList.toggle('locked', !spec.canBurrow);
     $('fly-controls').classList.toggle('hidden', !spec.canFly);

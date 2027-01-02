@@ -822,6 +822,9 @@ export class WildEscapeGame {
   }
 
   cancelPounceCharge() {
+    if (this.pounceCharging) {
+      this.isCrouching = false;
+    }
     this.pounceCharging = false;
     this.pounceCharge = 0;
     if (this.pouncePreviewGroup) this.pouncePreviewGroup.visible = false;
