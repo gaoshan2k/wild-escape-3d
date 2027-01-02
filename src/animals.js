@@ -4663,19 +4663,27 @@ export function animateAnimal(rig, {
 }) {
   const { bodyPivot, torso, head, legs, flippers, wings, tail, ears, cheeks, tongue, flightHalo, style, baseHeight } = rig;
 
-  // Breathing idle life
-  const breath = Math.sin(time * 3.1) * 0.022;
+  // Breathing idle life + subtle organic head curiosity & ear alertness when standing still!
+  const breath = Math.sin(time * 3.1) * 0.024;
   if (torso) {
-    torso.scale.set(1 + breath, 1 + breath * 0.8, 1);
+    torso.scale.set(1 + breath, 1 + breath * 0.85, 1);
   }
 
   // Reset rotations & crouch scale smoothly
   bodyPivot.rotation.set(0, 0, 0);
   bodyPivot.scale.set(1, 1, 1);
   bodyPivot.position.y = baseHeight;
+  const isIdle = speedRatio < 0.08 && !isFlying && !isUnderwater && !isBurrowed && attackTimer <= 0 && ragdollTimer <= 0;
   if (head) {
-    head.rotation.z = 0;
-    head.rotation.x = 0;
+    head.rotation.z = isIdle ? Math.sin(time * 1.15) * 0.055 : 0;
+    head.rotation.x = isIdle ? Math.sin(time * 0.85) * 0.045 : 0;
+    head.rotation.y = isIdle ? Math.sin(time * 0.72) * 0.14 : 0;
+  }
+  if (ears && ears.length > 0 && isIdle) {
+    const earTwitch = Math.pow(Math.max(0, Math.sin(time * 2.3)), 10) * 0.18;
+    ears.forEach((e, idx) => {
+      if (e && e.rotation) e.rotation.z = (idx % 2 === 0 ? 1 : -1) * earTwitch;
+    });
   }
 
   if (flightHalo) {

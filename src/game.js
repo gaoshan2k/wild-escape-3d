@@ -182,10 +182,14 @@ export class WildEscapeGame {
     this.labTagMesh = null;
     this.labStudyActive = false;
     this.labStudyElapsed = 0;
-    this.labStudyDuration = 16.5;
+    this.labStudyDuration = 58.0;
     this.labStudyStageText = '';
     this.labShotsReceived = 0;
     this.labInjectAnimTimer = 0;
+    this.labInjectProgress = 0;
+    this.labInjectDripTimer = 0;
+    this.labVent1Hits = 0;
+    this.labVent2Hits = 0;
     this.labSerumColor = 0x38bdf8;
     this.labReleaseCooldown = 0;
     this.freeRoamAfterWin = false;
@@ -198,6 +202,7 @@ export class WildEscapeGame {
     this.challengeIdx = 0;
     this.challenges = [
       { id: 'trampoline', text: '🎯 Bounce on a Backyard or Park Trampoline!' },
+      { id: 'berries', text: '🎯 Forage Wild Berries in the Forest or Park!' },
       { id: 'ball', text: '🎯 Kick a 3D Soccer or Beach Ball!' },
       { id: 'pounce', text: '🎯 Charge a Pounce past 60% & Leap!' },
       { id: 'prey', text: '🎯 Catch a Wild 3D Prey Animal!' },
@@ -440,6 +445,10 @@ export class WildEscapeGame {
     this.labStudyStageText = '';
     this.labShotsReceived = 0;
     this.labInjectAnimTimer = 0;
+    this.labInjectProgress = 0;
+    this.labInjectDripTimer = 0;
+    this.labVent1Hits = 0;
+    this.labVent2Hits = 0;
     this.labReleaseCooldown = 0;
     if (this.labTagMesh && this.labTagMesh.parent) {
       this.labTagMesh.parent.remove(this.labTagMesh);
@@ -768,31 +777,52 @@ export class WildEscapeGame {
         this.addCombo('Smashed Pound Air Vent!', 1);
         this.ui.onToast('🔓 BROKE THE POUND AIR VENT (1 HIT)!! Crawl West through the metal vent tunnel straight back to the Big Forest!', 'success');
       }
-      // 1-HIT BREAKABLE RESEARCH LAB AIR VENT #1 (Inside Your Glass Bay -> Opens into the Internal Lab Ventilation Tunnel!)
+      // REINFORCED 3-HIT RESEARCH LAB AIR VENT #1 (Inside Your Glass Bay -> Opens into the Internal Lab Ventilation Tunnel!)
       if (
         !this.world.isLabVent1Broken() &&
         Math.hypot(this.playerPos.x - LAB_BOUNDS.vent1X, this.playerPos.z - LAB_BOUNDS.vent1Z) < 5.6
       ) {
-        this.world.setLabVent1Broken(true);
-        this.camShake = Math.max(this.camShake, 0.36);
-        this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent1X, 1.4, LAB_BOUNDS.vent1Z), 0x5ceeff, 28, 6.5);
-        this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent1X, 0.45, LAB_BOUNDS.vent1Z), 5.0, 0x26b8ff);
-        sound.playVentBreak();
-        this.addCombo('Broke Lab Air Vent!', 1);
-        this.ui.onToast('🔓 BROKE THE LAB AIR VENT!! Crawl East through the internal Lab Ventilation Tunnel to smash the Exit Vent!', 'success');
+        this.labVent1Hits++;
+        if (this.world.setLabVent1Damage) this.world.setLabVent1Damage(this.labVent1Hits);
+        if (this.labVent1Hits < 3) {
+          this.camShake = Math.max(this.camShake, 0.22);
+          this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent1X, 1.4, LAB_BOUNDS.vent1Z), 0x8ef5ff, 14, 4.8);
+          sound.playKick();
+          this.ui.onToast(
+            `🔨 Struck Reinforced Steel Lab Air Vent! (${this.labVent1Hits}/3 hits — ${3 - this.labVent1Hits} more hit${3 - this.labVent1Hits > 1 ? 's' : ''} to pry it open!)`,
+            'info'
+          );
+        } else {
+          this.world.setLabVent1Broken(true);
+          this.camShake = Math.max(this.camShake, 0.4);
+          this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent1X, 1.4, LAB_BOUNDS.vent1Z), 0x5ceeff, 28, 6.5);
+          this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent1X, 0.45, LAB_BOUNDS.vent1Z), 5.0, 0x26b8ff);
+          sound.playVentBreak();
+          this.addCombo('Smashed Reinforced Lab Air Vent!', 2);
+          this.ui.onToast('🔓 SMASHED OPEN THE LAB AIR VENT (3/3 HITS)!! Crawl East through the Lab Ventilation Tunnel to reach the Exit Vent!', 'success');
+        }
       }
-      // 1-HIT BREAKABLE RESEARCH LAB EXIT VENT #2 (East End of Lab Vent Tunnel -> Blasts Open Straight Outside!)
+      // REINFORCED 2-HIT RESEARCH LAB EXIT VENT #2 (East End of Lab Vent Tunnel -> Blasts Open Straight Outside!)
       if (
         !this.world.isLabVent2Broken() &&
         Math.hypot(this.playerPos.x - LAB_BOUNDS.vent2X, this.playerPos.z - LAB_BOUNDS.vent2Z) < 5.8
       ) {
-        this.world.setLabVent2Broken(true);
-        this.camShake = Math.max(this.camShake, 0.42);
-        this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent2X, 1.4, LAB_BOUNDS.vent2Z), 0xffe066, 30, 7.0);
-        this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent2X, 0.45, LAB_BOUNDS.vent2Z), 5.5, 0xffe066);
-        sound.playVentBreak();
-        this.addCombo('Smashed Lab Exit Vent!', 2);
-        this.ui.onToast('🔓 BROKE THE LAB EXIT VENT!! Dash East out of the Research Lab to freedom!', 'success');
+        this.labVent2Hits++;
+        if (this.world.setLabVent2Damage) this.world.setLabVent2Damage(this.labVent2Hits);
+        if (this.labVent2Hits < 2) {
+          this.camShake = Math.max(this.camShake, 0.24);
+          this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent2X, 1.4, LAB_BOUNDS.vent2Z), 0xffe066, 16, 5.0);
+          sound.playKick();
+          this.ui.onToast('🔨 Bent the heavy Lab Exit Grate! (1/2 hits — 1 more hit to blast outside!)', 'info');
+        } else {
+          this.world.setLabVent2Broken(true);
+          this.camShake = Math.max(this.camShake, 0.44);
+          this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent2X, 1.4, LAB_BOUNDS.vent2Z), 0xffe066, 30, 7.0);
+          this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent2X, 0.45, LAB_BOUNDS.vent2Z), 5.5, 0xffe066);
+          sound.playVentBreak();
+          this.addCombo('Smashed Lab Exit Vent!', 2);
+          this.ui.onToast('🔓 SMASHED THE LAB EXIT VENT (2/2 HITS)!! Dash East out of the Research Lab to freedom!', 'success');
+        }
       }
     }
     if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
@@ -971,12 +1001,12 @@ export class WildEscapeGame {
     }
   }
 
-  // === WHITE-UNIFORM LAB WORKER GRAB -> STRUGGLE -> DART STAB -> RESEARCH LAB! ===
+  // === WHITE-UNIFORM LAB WORKER GRAB -> HARD STRUGGLE -> DART STAB -> RESEARCH LAB! ===
   startLabGrab(workerCount) {
     if (this.labGrabActive || this.blackoutTimer > 0 || this.ragdollTimer > 0) return;
     this.labGrabActive = true;
     this.labGrabCount = workerCount;
-    this.labGrabTimer = 4.2;
+    this.labGrabTimer = 4.6;
     this.labStruggle = 0;
     this.labStabPhase = false;
     this.isCrouching = false;
@@ -984,21 +1014,22 @@ export class WildEscapeGame {
     this.isBurrowed = false;
     this.cancelPounceCharge();
     this.playerVel.set(0, 0, 0);
-    this.camShake = Math.max(this.camShake, 0.3);
+    this.camShake = Math.max(this.camShake, 0.34);
     sound.playAlarm();
     this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x38bdf8, 18, 4.2);
     this.ui.onToast(
-      `🧪 GRABBED BY ${workerCount} WHITE-UNIFORM LAB WORKER${workerCount > 1 ? 'S' : ''} (NO NETS)! Mash JUMP / ATTACK / STRUGGLE to break out before they stab you with a dart!`,
+      `🧪 LOCKED IN ${workerCount} LAB WORKER${workerCount > 1 ? 'S\'' : '\'S'} GRASP (NO NETS)! Their hold is SUPER TIGHT — mash JUMP / ATTACK / STRUGGLE furiously to break out!`,
       'warn'
     );
   }
 
   struggleLabGrab() {
     if (!this.labGrabActive || this.blackoutTimer > 0) return;
-    // Bigger animals take a couple extra vigorous shakes against 4 workers; small animals wiggle free fast against 1!
-    const gain = this.labGrabCount >= 4 ? 17 : this.labGrabCount === 2 ? 21 : 26;
+    // Really tough to wrench out of their clinical hold! (4 workers = 7%, 2 workers = 9%, 1 worker = 11%, even tighter right before the stab!)
+    const baseGain = this.labGrabCount >= 4 ? 7 : this.labGrabCount === 2 ? 9 : 11;
+    const gain = this.labStabPhase ? baseGain * 0.82 : baseGain;
     this.labStruggle = Math.min(100, this.labStruggle + gain);
-    this.camShake = Math.max(this.camShake, 0.16);
+    this.camShake = Math.max(this.camShake, 0.18);
     sound.playKick();
     this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.65, 0)), 0x7ef2ff, 8, 3.8);
     if (this.labStruggle >= 100) {
@@ -1008,14 +1039,14 @@ export class WildEscapeGame {
       this.labStruggle = 0;
       this.npcManager.releaseLabGrab(5.5, this.playerPos);
       this.invulnTimer = 2.0;
-      this.camShake = Math.max(this.camShake, 0.35);
+      this.camShake = Math.max(this.camShake, 0.38);
       this.playerVel.y = 8.5;
       this.isGrounded = false;
       this.spawnShockwave(this.playerPos, 7.5, 0x38bdf8);
       this.spawnParticles(this.playerPos, 0x6bffa8, 22, 5.5);
       sound.playSpecial();
-      this.addCombo('Broke Free from Lab Workers!', 2);
-      this.ui.onToast('💥 BROKE FREE FROM THE WHITE-UNIFORM LAB WORKERS!! Run before they recover!', 'success');
+      this.addCombo('Wrenched Free from Lab Grasp!', 3);
+      this.ui.onToast('💥 WRENCHED FREE FROM THE LAB SCIENTISTS\' IRON GRIP!! Sprint away before they recover!', 'success');
     }
   }
 
@@ -2266,14 +2297,20 @@ export class WildEscapeGame {
       this.playerVel.set(0, 0, 0);
       this.world.setLabVent1Broken(false);
       this.world.setLabVent2Broken(false);
+      if (this.world.setLabVent1Damage) this.world.setLabVent1Damage(0);
+      if (this.world.setLabVent2Damage) this.world.setLabVent2Damage(0);
+      this.labVent1Hits = 0;
+      this.labVent2Hits = 0;
       this.wasInLab = true;
-      this.ragdollTimer = 3.0;
+      this.ragdollTimer = 4.2;
       this.labStudyActive = true;
       this.labStudyElapsed = 0;
       this.labShotsReceived = 0;
       this.labInjectAnimTimer = 0;
+      this.labInjectProgress = 0;
+      this.labInjectDripTimer = 0;
       this.labSerumColor = 0x38bdf8;
-      this.labStudyStageText = '🔬 Scientists Scanning Vitals...';
+      this.labStudyStageText = '🔬 Scientists Examining You Through Glass...';
       this.invulnTimer = 2.0;
 
       // Nearby Pack Teammates are ALSO brought into the Research Lab with you (and any already in the Lab are right here!)
@@ -2282,10 +2319,10 @@ export class WildEscapeGame {
         ? ` (${teammatesInLab} Pack Teammate${teammatesInLab > 1 ? 's are' : ' is'} inside the Lab bay with you!)`
         : '';
       this.ui.onToast(
-        `🧬 WOKE UP INSIDE THE WHITE & BLUE RESEARCH LAB!${teamNote} Scientists will tag you, give shots & injections, then set you free — or break the North Air Vent (F) to escape early!`,
+        `🧬 WOKE UP INSIDE THE WHITE & BLUE RESEARCH LAB!${teamNote} Scientists take their time with slow observations, tagging & slow injections — or smash the Reinforced North Air Vent (3 hits) to escape early!`,
         'warn'
       );
-      this.ui.onSpeech('🧬 Dr. Vance: "Specimen awake! Begin tagging, vitality shots & serum injections before scheduled wild release!"');
+      this.ui.onSpeech('🧬 Dr. Vance: "Specimen waking up. Take it slow — observe vitals first, then tag and begin gradual serum infusions."');
     } else if (act === 'shelter') {
       // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
@@ -2477,6 +2514,7 @@ export class WildEscapeGame {
         {
           active: this.labStudyActive,
           injecting: this.labInjectAnimTimer > 0,
+          injectProgress: this.labInjectProgress,
           serumColor: this.labSerumColor,
         }
       );
@@ -2867,8 +2905,10 @@ export class WildEscapeGame {
     }
     if (this.labGrabActive && this.blackoutTimer <= 0) {
       this.labGrabTimer = Math.max(0, this.labGrabTimer - dt);
-      this.labStruggle = Math.max(0, this.labStruggle - dt * 7);
-      this.labStabPhase = this.labGrabTimer <= 0.65;
+      // Scientists keep an IRON grip — if you pause even briefly, their hold tightens right back down!
+      const gripDecay = this.labGrabCount >= 4 ? 15 : this.labGrabCount === 2 ? 13 : 11;
+      this.labStruggle = Math.max(0, this.labStruggle - dt * gripDecay);
+      this.labStabPhase = this.labGrabTimer <= 0.95;
       this.playerVel.set(0, 0, 0);
       if (this.labGrabTimer <= 0) {
         this.triggerLabDartStab();
@@ -2876,64 +2916,117 @@ export class WildEscapeGame {
     }
     if (this.labStudyActive && this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z) && this.blackoutTimer <= 0) {
       this.labStudyElapsed += dt;
-      // Stage 1 (4.0s): Attach glowing 3D Lab Tracking Tag!
-      if (this.labShotsReceived === 0 && this.labStudyElapsed >= 4.0) {
+      const t = this.labStudyElapsed;
+
+      // Helper for slow progressive syringe infusions (scientists infuse serum gradually over 4.5-4.8s, NOT instant!)
+      const activeInfusion =
+        t >= 15.0 && t < 19.6 ? { idx: 1, start: 15.0, end: 19.6, color: 0x38bdf8, label: '💉 Slowly Infusing Shot 1/4: Bio-Vitals Sample' } :
+        t >= 26.0 && t < 30.8 ? { idx: 2, start: 26.0, end: 30.8, color: 0x2df5a8, label: '💉 Slowly Infusing Shot 2/4: Antibody Serum' } :
+        t >= 38.0 && t < 42.8 ? { idx: 3, start: 38.0, end: 42.8, color: 0x9c6bff, label: '💉 Slowly Implanting Shot 3/4: Micro-Tracker Serum' } :
+        t >= 49.0 && t < 53.5 ? { idx: 4, start: 49.0, end: 53.5, color: 0xffe066, label: '💉 Slowly Administering Shot 4/4: Vitality Booster' } :
+        null;
+
+      if (activeInfusion) {
+        const prog = THREE.MathUtils.clamp((t - activeInfusion.start) / (activeInfusion.end - activeInfusion.start), 0, 1);
+        this.labInjectAnimTimer = 0.25;
+        this.labInjectProgress = prog;
+        this.labSerumColor = activeInfusion.color;
+        this.labStudyStageText = `${activeInfusion.label} (${Math.round(prog * 100)}%)`;
+        this.labInjectDripTimer -= dt;
+        if (this.labInjectDripTimer <= 0) {
+          this.labInjectDripTimer = 0.36;
+          this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.72, 0)), activeInfusion.color, 5, 2.2);
+        }
+      } else {
+        this.labInjectProgress = 0;
+      }
+
+      // Milestone 1 (5.0s): Quiet biometric scan & ECG monitoring (NO immediate shots!)
+      if (this.labShotsReceived === 0 && t >= 5.0) {
         this.labShotsReceived = 1;
+        this.labStudyStageText = '📊 Scanning Biometrics & Checking ECG Monitor...';
+        this.ui.onSpeech('🔬 Dr. Patel: "Heart rate steady at 84 BPM. Let\'s record baseline vitals before tagging."');
+      }
+      // Milestone 2 (10.5s): Carefully clip glowing 3D Bio-Lab Tracking Tag -> then pause to verify signal
+      if (this.labShotsReceived === 1 && t >= 10.5) {
+        this.labShotsReceived = 2;
+        this.labStudyStageText = '🏷️ Slowly Clipping Bio-Tracking Tag...';
+        this.ui.onSpeech('🧬 Dr. Vance: "Hold still — carefully attaching the bio-tracking tag now..."');
+      }
+      if (this.labShotsReceived === 2 && t >= 12.6) {
+        this.labShotsReceived = 3;
         this.playerLabTagged = true;
         this.attachLabTagToRig();
-        this.labStudyStageText = '🏷️ Lab Tag Attached — Preparing Shots...';
+        this.labStudyStageText = '📋 Verifying Tag Signal & Preparing First Syringe...';
         sound.playLabTag();
-        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.75, 0)), 0x38bdf8, 20, 4.5);
-        this.ui.onToast('🏷️ LAB SCIENTISTS TAGGED YOU! Now prepping Bio-Research Shots & Injections...', 'warn');
-        this.ui.onSpeech('🧬 Dr. Vance: "Tracking tag clipped on! Dr. Chen, prepare Shot #1!"');
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.75, 0)), 0x38bdf8, 18, 4.0);
+        this.ui.onToast('🏷️ LAB SCIENTISTS TAGGED YOU! They are checking your vitals before starting slow shots...', 'warn');
       }
-      // Stage 2 (6.8s): Shot #1 — Bio-Vitals Sample & Scan Injection (Cyan Serum)
-      if (this.labShotsReceived === 1 && this.labStudyElapsed >= 6.8) {
-        this.labShotsReceived = 2;
-        this.labSerumColor = 0x38bdf8;
-        this.labInjectAnimTimer = 2.1;
-        this.camShake = Math.max(this.camShake, 0.22);
-        this.labStudyStageText = '💉 Taking Shot 1/3 — Bio-Vitals Serum...';
-        sound.playLabInject();
-        this.spawnShockwave(this.playerPos, 3.6, 0x38bdf8);
-        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x38bdf8, 22, 4.6);
-        this.ui.onToast('💉 LAB SHOT 1/3: Scientists injected Bio-Vitals Serum! (Wait for release or break North Vent with F!)', 'info');
-        this.ui.onSpeech('💉 Dr. Chen: "Administering Shot #1 — Bio-Vitals scan serum injected cleanly!"');
-      }
-      // Stage 3 (9.8s): Shot #2 — Immunization & Vitality Serum (Emerald Serum, heals +2 Hearts!)
-      if (this.labShotsReceived === 2 && this.labStudyElapsed >= 9.8) {
-        this.labShotsReceived = 3;
-        this.labSerumColor = 0x2df5a8;
-        this.labInjectAnimTimer = 2.1;
-        this.camShake = Math.max(this.camShake, 0.22);
-        this.hearts = Math.min(this.maxHearts, this.hearts + 2);
-        this.labStudyStageText = '💉 Taking Shot 2/3 — Vitality Serum Injection...';
-        sound.playLabInject();
-        this.spawnShockwave(this.playerPos, 4.2, 0x2df5a8);
-        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x2df5a8, 24, 5.0);
-        this.ui.onToast('💉 LAB SHOT 2/3: Vitality Serum injected! (+2 Hearts restored!)', 'success');
-        this.ui.onSpeech('💉 Dr. Vance: "Shot #2 injected! Specimen heart rate and reflexes are super strong!"');
-      }
-      // Stage 4 (12.8s): Shot #3 — Hyper-Metabolism Tracking Serum (Gold Serum)
-      if (this.labShotsReceived === 3 && this.labStudyElapsed >= 12.8) {
+      // Milestone 3 (15.0s): Begin Slow Shot 1/4 (4.6s gradual infusion)
+      if (this.labShotsReceived === 3 && t >= 15.0) {
         this.labShotsReceived = 4;
-        this.labSerumColor = 0xffe066;
-        this.labInjectAnimTimer = 2.1;
-        this.camShake = Math.max(this.camShake, 0.22);
-        this.labStudyStageText = '💉 Taking Shot 3/3 — Tracking Serum Complete!';
+        this.camShake = Math.max(this.camShake, 0.16);
         sound.playLabInject();
-        this.spawnShockwave(this.playerPos, 4.6, 0xffe066);
-        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xffe066, 26, 5.4);
-        this.ui.onToast('💉 LAB SHOT 3/3: Final Tracking Serum injected! Scientists are preparing to set you free...', 'success');
-        this.ui.onSpeech('🧬 Dr. Chen: "All 3 shots & injections complete! Logging data and opening the release airlock!"');
+        this.spawnShockwave(this.playerPos, 3.2, 0x38bdf8);
+        this.ui.onToast('💉 SHOT 1/4 STARTED: Scientists are slowly drawing vitals & infusing cyan serum...', 'info');
+        this.ui.onSpeech('💉 Dr. Chen: "Depressing syringe plunger slowly — steady dose, don\'t rush it..."');
       }
-      // Stage 5 (15.0s): Pre-release notice
-      if (this.labShotsReceived === 4 && this.labStudyElapsed >= 14.8) {
+      // Milestone 4 (19.6s): Step back for Lab Bench Microscope Analysis & Observation Pause!
+      if (this.labShotsReceived === 4 && t >= 19.6) {
         this.labShotsReceived = 5;
-        this.labStudyStageText = '🚪 Opening Release Airlock — Setting You Free!';
+        this.labStudyStageText = '📋 Analyzing Blood Panel at Lab Microscope...';
+        this.ui.onSpeech('🔬 Dr. Vance: "Shot #1 complete. Stepping back to analyze the blood panel on the microscope first."');
       }
-      // Stage 6 (16.5s): Set you & all teammates in the Lab back FREE outside!
-      if (this.labStudyElapsed >= this.labStudyDuration) {
+      // Milestone 5 (26.0s): Begin Slow Injection 2/4 — Antibody & Immunization Serum (4.8s gradual infusion)
+      if (this.labShotsReceived === 5 && t >= 26.0) {
+        this.labShotsReceived = 6;
+        this.camShake = Math.max(this.camShake, 0.16);
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 3.6, 0x2df5a8);
+        this.ui.onToast('💉 INJECTION 2/4 STARTED: Slowly infusing emerald immunization serum...', 'info');
+        this.ui.onSpeech('💉 Dr. Vance: "Beginning slow antibody infusion — watch the fluid drain gradually..."');
+      }
+      // Milestone 6 (30.8s): Step back for Mid-Study Reflex Observation Pause!
+      if (this.labShotsReceived === 6 && t >= 30.8) {
+        this.labShotsReceived = 7;
+        this.hearts = Math.min(this.maxHearts, this.hearts + 1);
+        this.labStudyStageText = '🔬 Observing Specimen Reflexes Through Glass...';
+        this.ui.onToast('💚 Shot 2/4 finished (+1 Heart). Scientists stepped back to observe your reflexes...', 'info');
+        this.ui.onSpeech('📋 Dr. Brooks: "Logging reflex response on clipboard. Waiting a few seconds before next implant."');
+      }
+      // Milestone 7 (38.0s): Begin Slow Injection 3/4 — Cellular Micro-Tracker Implant (4.8s gradual infusion)
+      if (this.labShotsReceived === 7 && t >= 38.0) {
+        this.labShotsReceived = 8;
+        this.camShake = Math.max(this.camShake, 0.18);
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 3.8, 0x9c6bff);
+        this.ui.onToast('💉 INJECTION 3/4 STARTED: Slowly implanting cellular tracker serum...', 'warn');
+        this.ui.onSpeech('💉 Dr. Chen: "Carefully infusing micro-tracker serum — keep the syringe steady..."');
+      }
+      // Milestone 8 (42.8s): Post-Implant Vitals Wait & Sync Check
+      if (this.labShotsReceived === 8 && t >= 42.8) {
+        this.labShotsReceived = 9;
+        this.labStudyStageText = '📊 Waiting for Tracker Sync & Heartbeat Check...';
+        this.ui.onSpeech('🔬 Dr. Patel: "Signal locked! Watching ECG monitor to make sure specimen is calm before final booster."');
+      }
+      // Milestone 9 (49.0s): Begin Slow Final Shot 4/4 — Golden Vitality Booster (4.5s gradual infusion)
+      if (this.labShotsReceived === 9 && t >= 49.0) {
+        this.labShotsReceived = 10;
+        this.camShake = Math.max(this.camShake, 0.16);
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 4.2, 0xffe066);
+        this.ui.onToast('💉 FINAL SHOT 4/4 STARTED: Slowly administering golden vitality booster...', 'success');
+        this.ui.onSpeech('💉 Dr. Vance: "Final vitality booster going in slowly... almost ready for wild release."');
+      }
+      // Milestone 10 (53.5s): Final Clearance & Slow Airlock Decompression
+      if (this.labShotsReceived === 10 && t >= 53.5) {
+        this.labShotsReceived = 11;
+        this.hearts = this.maxHearts;
+        this.labStudyStageText = '🚪 All Tests Cleared — Decompressing Release Airlock...';
+        this.ui.onSpeech('🧬 Dr. Chen: "All 4 slow shots & studies complete! Cycling the South release airlock now..."');
+      }
+      // Milestone 11 (58.0s): Finally set you & all teammates in the Lab back FREE outside!
+      if (t >= this.labStudyDuration) {
         this.releaseFromLabByScientists();
       }
     }
@@ -3370,6 +3463,15 @@ export class WildEscapeGame {
           this.spawnParticles(ball.pos, 0xffe066, 10, 4.0);
           this.addCombo(ball.kind === 'beach' ? 'Beach Ball Spike!' : 'Soccer Goal Kick!', 1);
           this.completeChallenge('ball');
+        },
+        (bush) => {
+          if (this.hearts < this.maxHearts) this.hearts++;
+          this.speedBoostTimer = Math.max(this.speedBoostTimer, 2.8);
+          sound.playToken();
+          this.spawnParticles(bush.pos.clone().add(new THREE.Vector3(0, 0.7, 0)), bush.berryColor, 16, 4.2);
+          this.addCombo(`Foraged ${bush.kind}!`, 1);
+          this.completeChallenge('berries');
+          this.ui.onToast(`🫐 Foraged Wild ${bush.kind}! (+Heart & Speed Burst!)`, 'success');
         }
       );
     }

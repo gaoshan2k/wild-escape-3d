@@ -4466,11 +4466,21 @@ export function createWorld(scene, skyScene = scene) {
     labVent1Broken = !!broken;
     labVent1Group.visible = !labVent1Broken;
     labVent1Collider.height = labVent1Broken ? -10 : 6.2;
+    if (!labVent1Broken) labVent1Group.rotation.set(0, 0, 0);
   }
   function setLabVent2Broken(broken) {
     labVent2Broken = !!broken;
     labVent2Group.visible = !labVent2Broken;
     labVent2Collider.height = labVent2Broken ? -10 : 6.2;
+    if (!labVent2Broken) labVent2Group.rotation.set(0, Math.PI / 2, 0);
+  }
+  function setLabVent1Damage(hits) {
+    labVent1Group.rotation.z = hits * 0.09;
+    labVent1Group.rotation.x = hits * 0.07;
+  }
+  function setLabVent2Damage(hits) {
+    labVent2Group.rotation.z = hits * 0.11;
+    labVent2Group.rotation.x = hits * 0.08;
   }
 
   // === 5 OTHER LIVING 3D ANIMALS INSIDE REALISTIC GLASS LAB STUDY BAYS ===
@@ -4620,7 +4630,7 @@ export function createWorld(scene, skyScene = scene) {
     arms[0].add(syringeMesh);
 
     g.add(coat, blueBand, head, hair, visor);
-    return { root: g, legs, arms, syringeMesh, syringeFluidMat };
+    return { root: g, legs, arms, syringeMesh, syringeFluidMat, syringePlunger: plunger, syringeFluid: fluid };
   }
 
   const scientistDefs = [
@@ -4722,7 +4732,59 @@ export function createWorld(scene, skyScene = scene) {
     });
   }
 
-  function updateInteractiveToys(dt, elapsed, playerPos, playerVel, isBurrowed, isUnderwater, onTrampolineBounce, onBallKick) {
+  // === 12 INTERACTIVE REALISTIC 3D WILD BERRY BUSHES (Forage to heal & boost — regrows every 25s!) ===
+  const berryBushes = [];
+  const bushLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f6b32, roughness: 0.88 });
+  const berryDefs = [
+    { x: -24, z: -16, kind: 'Backyard Raspberries', color: 0xe63956 },
+    { x: 26, z: 14, kind: 'Park Blueberries', color: 0x3b6ef5 },
+    { x: 35, z: -10, kind: 'Park Blackberries', color: 0x5c2e91 },
+    { x: -54, z: -26, kind: 'Forest Raspberries', color: 0xe63956 },
+    { x: -72, z: -48, kind: 'Forest Blueberries', color: 0x3b6ef5 },
+    { x: -88, z: -18, kind: 'Wild Strawberries', color: 0xff4554 },
+    { x: -64, z: 22, kind: 'Forest Blackberries', color: 0x5c2e91 },
+    { x: -95, z: 45, kind: 'Golden Cloudberries', color: 0xffbe30 },
+    { x: -46, z: -64, kind: 'Wild Blueberries', color: 0x3b6ef5 },
+    { x: 14, z: -56, kind: 'North Trail Raspberries', color: 0xe63956 },
+    { x: -120, z: -90, kind: 'Sakura Sweet Berries', color: 0xff6ea8 },
+    { x: -115, z: 110, kind: 'Highland Glowberries', color: 0x45f2c8 },
+  ];
+  for (const bd of berryDefs) {
+    const by = getTerrainHeight(bd.x, bd.z);
+    const bg = new THREE.Group();
+    bg.position.set(bd.x, by, bd.z);
+    // Lush layered foliage dome
+    const mainF = new THREE.Mesh(new THREE.DodecahedronGeometry(0.92, 1), bushLeafMat);
+    mainF.position.y = 0.68;
+    mainF.scale.set(1.2, 0.85, 1.15);
+    mainF.castShadow = true;
+    const sideF = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), bushLeafMat);
+    sideF.position.set(0.55, 0.5, 0.32);
+    bg.add(mainF, sideF);
+    // Cluster of 9 shiny ripe 3D berries on top/sides
+    const berryCluster = new THREE.Group();
+    const bMat = new THREE.MeshStandardMaterial({ color: bd.color, emissive: bd.color, emissiveIntensity: 0.25, roughness: 0.32 });
+    const bGeo = new THREE.SphereGeometry(0.11, 7, 6);
+    for (let bi = 0; bi < 9; bi++) {
+      const ang = (bi / 9) * Math.PI * 2;
+      const rad = 0.45 + (bi % 3) * 0.22;
+      const berry = new THREE.Mesh(bGeo, bMat);
+      berry.position.set(Math.cos(ang) * rad, 0.72 + (bi % 2) * 0.28, Math.sin(ang) * rad);
+      berryCluster.add(berry);
+    }
+    bg.add(berryCluster);
+    scene.add(bg);
+    berryBushes.push({
+      pos: new THREE.Vector3(bd.x, by, bd.z),
+      kind: bd.kind,
+      berryColor: bd.color,
+      berryCluster,
+      ripe: true,
+      regrowTimer: 0,
+    });
+  }
+
+  function updateInteractiveToys(dt, elapsed, playerPos, playerVel, isBurrowed, isUnderwater, onTrampolineBounce, onBallKick, onBerryForage) {
     // 1. Bouncy 3D Trampolines!
     for (const tr of trampolines) {
       if (tr.cooldown > 0) tr.cooldown = Math.max(0, tr.cooldown - dt);
@@ -4793,6 +4855,27 @@ export function createWorld(scene, skyScene = scene) {
       ball.group.position.copy(ball.pos);
       ball.group.rotation.x += (ball.vel.z * dt) / ball.radius;
       ball.group.rotation.z -= (ball.vel.x * dt) / ball.radius;
+    }
+
+    // 3. Wild 3D Berry Bush Foraging & Natural Regrowth!
+    for (const bush of berryBushes) {
+      if (!bush.ripe) {
+        bush.regrowTimer -= dt;
+        if (bush.regrowTimer <= 0) {
+          bush.ripe = true;
+          bush.berryCluster.visible = true;
+        }
+        continue;
+      }
+      if (!isBurrowed && !isUnderwater) {
+        const dB = Math.hypot(playerPos.x - bush.pos.x, playerPos.z - bush.pos.z);
+        if (dB < 2.05 && Math.abs(playerPos.y - bush.pos.y) < 1.8) {
+          bush.ripe = false;
+          bush.regrowTimer = 25.0;
+          bush.berryCluster.visible = false;
+          if (onBerryForage) onBerryForage(bush);
+        }
+      }
     }
   }
 
@@ -4918,41 +5001,53 @@ export function createWorld(scene, skyScene = scene) {
       });
     }
 
-    // Animate all 10 White-Coat Lab Scientists studying you, administering 3D syringe shots & roaming the Lab!
+    // Animate all 10 White-Coat Lab Scientists studying you, slowly administering 3D syringe infusions & roaming the Lab!
     const labInjectingNow = !!(labStudyState && labStudyState.injecting && insideLabNow);
     const labSerumHex = (labStudyState && labStudyState.serumColor) || 0x38bdf8;
+    const labInjProg = THREE.MathUtils.clamp((labStudyState && labStudyState.injectProgress) || 0, 0, 1);
     for (const sc of labScientists) {
       if (sc.watchBay) {
         const lookX = insideLabNow ? playerPos.x : LAB_BOUNDS.dropPos.x;
         const lookZ = insideLabNow ? playerPos.z : LAB_BOUNDS.dropPos.z;
         if (sc.injector && labInjectingNow) {
-          // Step right up to the specimen inside the bay with glowing 3D syringe to administer shots!
+          // Walk in slowly & carefully with glowing 3D syringe, holding steady as the plunger depresses slowly!
           const sideOff = sc.name === 'Dr. Vance' ? 1.55 : -1.55;
           const targetX = THREE.MathUtils.clamp(playerPos.x + sideOff, -34.2, -19.5);
           const targetZ = THREE.MathUtils.clamp(playerPos.z + (sc.name === 'Dr. Vance' ? -0.6 : 0.7), -122.0, -105.6);
-          sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, targetX, Math.min(1, 4.5 * dt));
-          sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, targetZ, Math.min(1, 4.5 * dt));
+          sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, targetX, Math.min(1, 2.2 * dt));
+          sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, targetZ, Math.min(1, 2.2 * dt));
           sc.rig.root.position.copy(sc.pos);
           sc.rig.root.rotation.y = Math.atan2(playerPos.x - sc.pos.x, playerPos.z - sc.pos.z);
           if (sc.rig.syringeMesh) {
             sc.rig.syringeMesh.visible = true;
             sc.rig.syringeFluidMat.color.setHex(labSerumHex);
             sc.rig.syringeFluidMat.emissive.setHex(labSerumHex);
+            // Physically slide plunger slowly forward & visibly drain serum inside glass barrel!
+            if (sc.rig.syringePlunger) {
+              sc.rig.syringePlunger.position.z = -0.22 + labInjProg * 0.16;
+            }
+            if (sc.rig.syringeFluid) {
+              sc.rig.syringeFluid.scale.y = Math.max(0.12, 1.0 - labInjProg * 0.86);
+            }
           }
-          // Realistic syringe arm plunging motion toward specimen!
-          sc.rig.arms[0].rotation.x = -1.35 + Math.sin(elapsed * 12 + sc.phase) * 0.24;
+          // Steady, careful slow syringe infusion arm hold (no frantic jabbing!)
+          sc.rig.arms[0].rotation.x = -1.28 - labInjProg * 0.18 + Math.sin(elapsed * 3.2 + sc.phase) * 0.04;
           sc.rig.arms[1].rotation.x = -0.65;
-          const stepSw = Math.sin(elapsed * 6 + sc.phase) * 0.16;
+          const stepSw = Math.sin(elapsed * 3.5 + sc.phase) * 0.08;
           sc.rig.legs[0].rotation.x = stepSw;
           sc.rig.legs[1].rotation.x = -stepSw;
         } else {
-          // Smoothly return to glass observation post with clipboard
+          // Smoothly step back outside glass observation post with clipboard
           if (sc.homePos) {
-            sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, sc.homePos.x, Math.min(1, 3.8 * dt));
-            sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, sc.homePos.z, Math.min(1, 3.8 * dt));
+            sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, sc.homePos.x, Math.min(1, 2.2 * dt));
+            sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, sc.homePos.z, Math.min(1, 2.2 * dt));
             sc.rig.root.position.copy(sc.pos);
           }
-          if (sc.rig.syringeMesh) sc.rig.syringeMesh.visible = false;
+          if (sc.rig.syringeMesh) {
+            sc.rig.syringeMesh.visible = false;
+            if (sc.rig.syringePlunger) sc.rig.syringePlunger.position.z = -0.22;
+            if (sc.rig.syringeFluid) sc.rig.syringeFluid.scale.y = 1.0;
+          }
           sc.rig.root.rotation.y = Math.atan2(lookX - sc.pos.x, lookZ - sc.pos.z);
           sc.rig.arms[1].rotation.x = -0.65 + Math.sin(elapsed * 4.5 + sc.phase) * 0.14;
           sc.rig.arms[0].rotation.x = -0.3 + Math.cos(elapsed * 2.2 + sc.phase) * 0.1;
@@ -5340,6 +5435,8 @@ export function createWorld(scene, skyScene = scene) {
     isLabVent1Broken: () => labVent1Broken,
     setLabVent2Broken,
     isLabVent2Broken: () => labVent2Broken,
+    setLabVent1Damage,
+    setLabVent2Damage,
     updateInteractiveToys,
     labScientists,
     updateMainAdoptionAdopters,

@@ -220,10 +220,10 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     const rad = 2.6 + (slotIdx % 2) * 1.4;
     member.inLab = true;
     member.server = 'wildlands';
-    member.labStudyTimer = 20.0;
+    member.labStudyTimer = 52.0;
     member.labShotStage = 0;
     member.tranqOnsetTimer = 0;
-    member.ragdollTimer = 2.6;
+    member.ragdollTimer = 3.8;
     member.pos.set(
       THREE.MathUtils.clamp(LAB_BOUNDS.dropPos.x + Math.cos(angle) * rad, -34.2, -19.8),
       0.42,
@@ -387,23 +387,28 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
             m.ragdollTimer = Math.max(0, m.ragdollTimer - dt);
           } else {
             m.labStudyTimer = Math.max(0, m.labStudyTimer - dt);
-            // Stage 1: Tagging at 16s remaining
-            if (m.labShotStage === 0 && m.labStudyTimer <= 16.0) {
+            // Stage 1: Slow biometric check -> Tagging at 40s remaining
+            if (m.labShotStage === 0 && m.labStudyTimer <= 40.0) {
               m.labShotStage = 1;
               attachLabTagToMember(m);
               if (onPackmateLabShot) onPackmateLabShot(m, 'tag');
             }
-            // Stage 2: Shot #1 at 11.5s remaining
-            if (m.labShotStage === 1 && m.labStudyTimer <= 11.5) {
+            // Stage 2: Slow Shot #1 at 29s remaining
+            if (m.labShotStage === 1 && m.labStudyTimer <= 29.0) {
               m.labShotStage = 2;
               if (onPackmateLabShot) onPackmateLabShot(m, 'shot1');
             }
-            // Stage 3: Shot #2 / Serum Injection at 5.8s remaining
-            if (m.labShotStage === 2 && m.labStudyTimer <= 5.8) {
+            // Stage 3: Observation pause -> Slow Shot #2 at 17s remaining
+            if (m.labShotStage === 2 && m.labStudyTimer <= 17.0) {
               m.labShotStage = 3;
               if (onPackmateLabShot) onPackmateLabShot(m, 'shot2');
             }
-            // Stage 4: Set teammate back free outside the Research Lab!
+            // Stage 4: Final Booster Shot #3 at 6.5s remaining before release
+            if (m.labShotStage === 3 && m.labStudyTimer <= 6.5) {
+              m.labShotStage = 4;
+              if (onPackmateLabShot) onPackmateLabShot(m, 'shot3');
+            }
+            // Stage 5: Finally set teammate back free outside the Research Lab!
             if (m.labStudyTimer <= 0) {
               releaseMemberFromLab(m, LAB_BOUNDS.releasePos);
               if (onPackmateLabReleased) onPackmateLabReleased(m);
