@@ -7,6 +7,7 @@ import {
   HOUSE_FOOD_BOWL_POS,
   POUND_BOUNDS,
   isInsidePound,
+  isInsideLab,
 } from './world.js';
 import { createSignTexture } from './textures.js';
 
@@ -43,6 +44,12 @@ const POLICE_LINES = [
   '🚓 Flashing lights on! Driving straight to the City Animal Pound!',
 ];
 
+const LAB_WORKER_LINES = [
+  '🧪 Specimen spotted! No nets — grab it hands-on for the Research Lab!',
+  '🧪 White-coat team moving in! Hold it steady for the tranquilizer dart!',
+  '🧪 Apex Bio-Lab team! Surround the specimen and prep the sedative dart!',
+];
+
 export function buildHumanMesh({
   shirtColor,
   pantsColor,
@@ -53,6 +60,7 @@ export function buildHumanMesh({
   isHunter = false,
   isFisher = false,
   isPolice = false,
+  isLabWorker = false,
   isVisitor = false,
   hasBackpack = false,
   hasCamera = false,
@@ -60,14 +68,15 @@ export function buildHumanMesh({
 }) {
   const root = new THREE.Group();
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.62 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.82 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.86 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x26201c, roughness: 0.72 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e4, roughness: 0.85 });
-  const beltMat = new THREE.MeshStandardMaterial({ color: 0x2e1f14, roughness: 0.65 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: isLabWorker ? 0.58 : 0.82 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: isLabWorker ? 0.6 : 0.86 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: isLabWorker ? 0xeef4fa : 0x26201c, roughness: 0.72 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: isLabWorker ? 0x1e88ff : 0xe6e6e4, roughness: 0.85 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: isLabWorker ? 0x1e88ff : 0x2e1f14, roughness: 0.55 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xe8c448, metalness: 0.82, roughness: 0.25 });
   const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 });
   const hatMat = hatColor ? new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.78 }) : null;
+  const blueGloveMat = new THREE.MeshStandardMaterial({ color: 0x3ca6ff, roughness: 0.42 });
 
   const body = new THREE.Group();
   root.add(body);
@@ -102,7 +111,7 @@ export function buildHumanMesh({
   const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.28, 0.085, 16), beltMat);
   belt.scale.set(1.06, 1, 0.8);
   belt.position.y = 1.07;
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), brassMat);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), isLabWorker ? blueGloveMat : brassMat);
   buckle.position.set(0, 1.07, 0.23);
   body.add(belt, buckle);
 
@@ -112,6 +121,17 @@ export function buildHumanMesh({
   torso.castShadow = true;
   body.add(torso);
 
+  // Signature Blue Lab Strips on White Uniform!
+  if (isLabWorker) {
+    const chestStrip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.305, 0.305, 0.11, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1a82ff, emissive: 0x0b56cc, emissiveIntensity: 0.45, roughness: 0.4 })
+    );
+    chestStrip.scale.set(1.08, 1, 0.76);
+    chestStrip.position.y = 1.56;
+    body.add(chestStrip);
+  }
+
   // Tailored Shirt Collar & Neck
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.17, 0.09, 12), shirtMat);
   collar.position.y = 1.82;
@@ -119,9 +139,9 @@ export function buildHumanMesh({
   neck.position.y = 1.9;
   body.add(collar, neck);
 
-  // Uniform Badge for Zookeepers, Hunters & Police Officers
-  if (isZookeeper || isHunter || isPolice) {
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 8), brassMat);
+  // Uniform Badge for Zookeepers, Hunters, Police Officers & Lab Workers
+  if (isZookeeper || isHunter || isPolice || isLabWorker) {
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 8), isLabWorker ? blueGloveMat : brassMat);
     badge.rotation.x = Math.PI / 2;
     badge.position.set(0.15, 1.6, 0.22);
     body.add(badge);
@@ -134,7 +154,7 @@ export function buildHumanMesh({
     body.add(pack);
   }
 
-  // Sculpted Arms (Shoulder cap, Sleeve, Forearm & Hand)
+  // Sculpted Arms (Shoulder cap, Sleeve, Forearm & Hand — blue nitrile gloves for Lab Workers, NO NET!)
   const arms = [];
   for (const s of [-1, 1]) {
     const armPivot = new THREE.Group();
@@ -146,7 +166,7 @@ export function buildHumanMesh({
     const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.26, 8, 10), isVisitor ? skinMat : shirtMat);
     forearm.position.y = -0.44;
     forearm.castShadow = true;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), skinMat);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), isLabWorker ? blueGloveMat : skinMat);
     hand.scale.set(0.85, 1.05, 1.15);
     hand.position.y = -0.62;
     armPivot.add(shoulder, upperArm, forearm, hand);
@@ -189,6 +209,16 @@ export function buildHumanMesh({
   const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.015, 0.016), mouthMat);
   mouth.position.set(0, -0.095, 0.205);
   head.add(mouth);
+
+  // Safety Lab Goggles for White-Uniform Lab Workers!
+  if (isLabWorker) {
+    const goggle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.29, 0.095, 0.07),
+      new THREE.MeshPhysicalMaterial({ color: 0x7ee6ff, roughness: 0.1, transparent: true, opacity: 0.65 })
+    );
+    goggle.position.set(0, 0.04, 0.21);
+    head.add(goggle);
+  }
 
   // Sculpted Hair Cap
   const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
@@ -233,9 +263,29 @@ export function buildHumanMesh({
   // - Zookeeper: 3D Tranquilizer Dart Rifle
   // - Beach Fisher: Realistic 3D Fishing Rod, Reel & Line (NO boat, NO gun!)
   // - Hunter: Brown-uniform Capture Net
+  // - Lab Worker: NO NET! Bare gloved hands for grabbing + retractable handheld sedative dart syringe when stabbing!
   // - Owners & Police: Clean open hands (caring owners never carry nets!)
   let gunTip = null;
-  if (isZookeeper) {
+  let labDartMesh = null;
+  if (isLabWorker) {
+    const syringe = new THREE.Group();
+    syringe.position.set(0, -0.62, 0.18);
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 0.36, 8),
+      new THREE.MeshStandardMaterial({ color: 0x45f5ff, emissive: 0x18a8e0, emissiveIntensity: 1.0 })
+    );
+    barrel.rotation.x = Math.PI / 2;
+    const needle = new THREE.Mesh(
+      new THREE.ConeGeometry(0.018, 0.22, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe6edf5, metalness: 0.9, roughness: 0.15 })
+    );
+    needle.rotation.x = Math.PI / 2;
+    needle.position.z = 0.26;
+    syringe.add(barrel, needle);
+    syringe.visible = false; // Only pulled out right when stabbing you after grabbing!
+    arms[1].add(syringe);
+    labDartMesh = syringe;
+  } else if (isZookeeper) {
     const gunGroup = new THREE.Group();
     gunGroup.position.set(0, -0.58, 0.22);
     const metal = new THREE.MeshStandardMaterial({ color: 0x242b32, metalness: 0.78, roughness: 0.28 });
@@ -324,14 +374,14 @@ export function buildHumanMesh({
   // Alert indicator ring above head
   const alertDot = new THREE.Mesh(
     new THREE.ConeGeometry(0.16, 0.44, 6),
-    new THREE.MeshBasicMaterial({ color: isZookeeper ? 0x2df2d0 : isHunter ? 0x9c5a24 : 0xff4c3b })
+    new THREE.MeshBasicMaterial({ color: isLabWorker ? 0x269eff : isZookeeper ? 0x2df2d0 : isHunter ? 0x9c5a24 : 0xff4c3b })
   );
   alertDot.rotation.x = Math.PI;
   alertDot.position.y = 2.88;
   alertDot.visible = false;
   root.add(alertDot);
 
-  return { root, body, legs, arms, head, stunGroup, iceBlock, alertDot, gunTip, cameraFlash };
+  return { root, body, legs, arms, head, stunGroup, iceBlock, alertDot, gunTip, labDartMesh, cameraFlash };
 }
 
 const HUNTER_LINES = [
@@ -524,6 +574,71 @@ export function createNPCManager(scene, world) {
         new THREE.Vector3(74, 0, 22),
       ],
     },
+    // 4 WHITE-UNIFORM BIO-LAB WORKERS (NO NETS! Grab hands-on: 4 if Big, 2 if Medium, 1 if Small -> Dart Stab -> Research Lab!)
+    {
+      server: 'wildlands',
+      role: 'lab_worker',
+      name: 'Lab Worker 1',
+      shirtColor: 0xf5f9fd,
+      pantsColor: 0xebf2f8,
+      hatColor: null,
+      speed: 8.1,
+      visionRange: 28,
+      waypoints: [
+        new THREE.Vector3(-14, 0, -54),
+        new THREE.Vector3(12, 0, -54),
+        new THREE.Vector3(24, 0, -38),
+        new THREE.Vector3(-24, 0, -38),
+      ],
+    },
+    {
+      server: 'wildlands',
+      role: 'lab_worker',
+      name: 'Lab Worker 2',
+      shirtColor: 0xf5f9fd,
+      pantsColor: 0xebf2f8,
+      hatColor: null,
+      speed: 8.1,
+      visionRange: 28,
+      waypoints: [
+        new THREE.Vector3(6, 0, -58),
+        new THREE.Vector3(-18, 0, -58),
+        new THREE.Vector3(-30, 0, -40),
+        new THREE.Vector3(16, 0, -40),
+      ],
+    },
+    {
+      server: 'wildlands',
+      role: 'lab_worker',
+      name: 'Lab Worker 3',
+      shirtColor: 0xf5f9fd,
+      pantsColor: 0xebf2f8,
+      hatColor: null,
+      speed: 8.2,
+      visionRange: 28,
+      waypoints: [
+        new THREE.Vector3(-46, 0, -52),
+        new THREE.Vector3(-46, 0, -22),
+        new THREE.Vector3(-12, 0, -34),
+        new THREE.Vector3(-38, 0, -64),
+      ],
+    },
+    {
+      server: 'wildlands',
+      role: 'lab_worker',
+      name: 'Lab Worker 4',
+      shirtColor: 0xf5f9fd,
+      pantsColor: 0xebf2f8,
+      hatColor: null,
+      speed: 8.2,
+      visionRange: 28,
+      waypoints: [
+        new THREE.Vector3(36, 0, -52),
+        new THREE.Vector3(36, 0, -24),
+        new THREE.Vector3(8, 0, -36),
+        new THREE.Vector3(36, 0, -68),
+      ],
+    },
   ];
 
   // =========================================================================
@@ -609,9 +724,32 @@ export function createNPCManager(scene, world) {
   let momBathState = 'idle'; // 'idle' | 'approach' | 'carrying' | 'washing'
   let momBathWashTimer = 0;
 
+  // Size-based White-Uniform Lab Worker Grab Squad (4 if Big, 2 if Medium, 1 if Small — NO nets!)
+  let labGrabSquad = [];
+  function releaseLabGrab(stunDuration = 5.2, knockCenter = null) {
+    for (const w of labGrabSquad) {
+      w.grabCooldown = 7.5;
+      if (w.rig.labDartMesh) w.rig.labDartMesh.visible = false;
+      if (stunDuration > 0) {
+        w.stunTimer = Math.max(w.stunTimer, stunDuration);
+        if (knockCenter) {
+          const dx = w.pos.x - knockCenter.x;
+          const dz = w.pos.z - knockCenter.z;
+          const len = Math.max(0.01, Math.hypot(dx, dz));
+          w.pos.x += (dx / len) * 3.4;
+          w.pos.z += (dz / len) * 3.4;
+          world.resolveCollisions(w.pos, 0.55, false);
+          w.rig.root.position.copy(w.pos);
+        }
+      }
+    }
+    labGrabSquad = [];
+  }
+
   for (const def of definitions) {
     const isFisher = def.role === 'fisher';
     const isPolice = def.role === 'police';
+    const isLabWorker = def.role === 'lab_worker';
     const rig = buildHumanMesh({
       shirtColor: def.shirtColor,
       pantsColor: def.pantsColor,
@@ -620,6 +758,7 @@ export function createNPCManager(scene, world) {
       isHunter: def.role === 'hunter',
       isFisher,
       isPolice,
+      isLabWorker,
     });
     const start = def.waypoints[0].clone();
     start.y = def.server === 'wildlands' ? getTerrainHeight(start.x, start.z) : 0.15;
@@ -781,6 +920,9 @@ export function createNPCManager(scene, world) {
     hasEscapedZoo = false,
     momHoldingPlayer = false,
     momBathActive = false,
+    playerLabGrabbersNeeded = 2,
+    labGrabActive = false,
+    labStabPhase = false,
     packMembers = [],
     babies = [],
     stealthFactor,
@@ -796,6 +938,7 @@ export function createNPCManager(scene, world) {
     onMomFinishBath,
     onOwnerFedYou,
     onHunterCatch,
+    onLabGrabStart,
     onPoliceCalled,
     onPoliceCarryUpdate,
     onPoliceDeliveredToPound,
@@ -810,7 +953,45 @@ export function createNPCManager(scene, world) {
 
     if (policeCooldown > 0) policeCooldown = Math.max(0, policeCooldown - dt);
     const playerInPound = activeServer === 'wildlands' && isInsidePound(playerPos.x, playerPos.z);
+    const playerInLab = activeServer === 'wildlands' && isInsideLab(playerPos.x, playerPos.z);
     const policeLock = policePhase === 'carrying' || policePhase === 'driving' || policePhase === 'escorting';
+
+    // Precompute which White-Uniform Lab Workers respond when ANY worker spots you:
+    // 4 workers if BIG animal, 2 workers if MEDIUM animal, 1 worker if SMALL animal!
+    const allLabWorkers = npcs.filter((n) => n.role === 'lab_worker' && n.server === activeServer);
+    const labHidden =
+      playerBurrowed ||
+      playerUnderwater ||
+      playerCrouching ||
+      ragdollActive ||
+      momHoldingPlayer ||
+      momBathActive ||
+      policeLock ||
+      playerInHouse ||
+      playerInZoo ||
+      playerInPound ||
+      playerInLab ||
+      playerPos.y > 13;
+    let labAlertTriggered = false;
+    if (!labGrabActive && !labHidden) {
+      for (const lw of allLabWorkers) {
+        if (lw.stunTimer > 0 || lw.iceTimer > 0 || lw.grabCooldown > 0) continue;
+        if (Math.hypot(playerPos.x - lw.pos.x, playerPos.z - lw.pos.z) < lw.visionRange * stealthFactor) {
+          labAlertTriggered = true;
+          break;
+        }
+      }
+    }
+    const labChaseSet = new Set();
+    if (labAlertTriggered && !labGrabActive) {
+      const sorted = allLabWorkers
+        .filter((w) => w.stunTimer <= 0 && w.iceTimer <= 0 && w.grabCooldown <= 0)
+        .sort((a, b) => Math.hypot(a.pos.x - playerPos.x, a.pos.z - playerPos.z) - Math.hypot(b.pos.x - playerPos.x, b.pos.z - playerPos.z));
+      const needed = Math.max(1, Math.min(4, playerLabGrabbersNeeded || 2));
+      for (let i = 0; i < Math.min(needed, sorted.length); i++) {
+        labChaseSet.add(sorted[i]);
+      }
+    }
 
     // Flash red/blue Police Van roof lightbar whenever Police are active!
     const sirensOn = policePhase !== 'idle';
@@ -1292,6 +1473,122 @@ export function createNPCManager(scene, world) {
       }
 
       // =====================================================================
+      // 4.5 WHITE-UNIFORM BIO-LAB WORKERS (NO NETS! 4 if Big, 2 if Medium, 1 if Small!)
+      // Physically grab & surround you -> you struggle to escape -> if not, they stab you with a dart!
+      // =====================================================================
+      if (npc.role === 'lab_worker') {
+        const grabIdx = labGrabSquad.indexOf(npc);
+        if (labGrabActive && grabIdx >= 0) {
+          // Physically surround & hold the animal tightly with gloved hands (NO nets!)
+          const count = Math.max(1, labGrabSquad.length);
+          const angle = (grabIdx / count) * Math.PI * 2 + 0.55;
+          const holdRadius = count === 4 ? 1.55 : count === 2 ? 1.25 : 1.05;
+          const gx = playerPos.x + Math.cos(angle) * holdRadius;
+          const gz = playerPos.z + Math.sin(angle) * holdRadius;
+          npc.pos.x = THREE.MathUtils.lerp(npc.pos.x, gx, Math.min(1, 14 * dt));
+          npc.pos.z = THREE.MathUtils.lerp(npc.pos.z, gz, Math.min(1, 14 * dt));
+          activeWorld.resolveCollisions(npc.pos, 0.45, false);
+          npc.pos.y = getTerrainHeight(npc.pos.x, npc.pos.z);
+          npc.yaw = Math.atan2(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
+          npc.rig.root.position.copy(npc.pos);
+          npc.rig.root.rotation.y = npc.yaw;
+          npc.rig.alertDot.visible = true;
+          npc.rig.legs[0].rotation.x = 0.14;
+          npc.rig.legs[1].rotation.x = -0.14;
+          // Outstretched grabbing arms (or stabbing forward with the glowing dart syringe in stab phase!)
+          if (labStabPhase && grabIdx === 0) {
+            if (npc.rig.labDartMesh) npc.rig.labDartMesh.visible = true;
+            npc.rig.arms[0].rotation.x = -1.1;
+            npc.rig.arms[1].rotation.x = -1.45 + Math.sin(elapsed * 26) * 0.25;
+          } else {
+            if (npc.rig.labDartMesh) npc.rig.labDartMesh.visible = false;
+            const gripShake = Math.sin(elapsed * 16 + grabIdx) * 0.12;
+            npc.rig.arms[0].rotation.x = -1.15 + gripShake;
+            npc.rig.arms[1].rotation.x = -1.15 - gripShake;
+          }
+          continue;
+        }
+
+        if (npc.rig.labDartMesh) npc.rig.labDartMesh.visible = false;
+
+        const chasing = !labGrabActive && labChaseSet.has(npc);
+        let goal;
+        if (chasing) {
+          goal = playerPos;
+          if (!npc.alerted && elapsed - npc.lastSpeechTime > 7.5) {
+            npc.lastSpeechTime = elapsed;
+            if (onSpeech) {
+              const cnt = labChaseSet.size;
+              onSpeech(
+                npc.name,
+                cnt === 4
+                  ? '🧪 Big animal spotted! All 4 white-coat workers — grab it together!'
+                  : cnt === 2
+                  ? '🧪 Medium animal spotted! Both of us — grab it now!'
+                  : LAB_WORKER_LINES[Math.floor(Math.random() * LAB_WORKER_LINES.length)],
+                'lab'
+              );
+            }
+          }
+          npc.alerted = true;
+        } else {
+          npc.alerted = false;
+          goal = npc.waypoints[npc.wpIndex];
+          if (Math.hypot(goal.x - npc.pos.x, goal.z - npc.pos.z) < 1.8) {
+            npc.wpIndex = (npc.wpIndex + 1) % npc.waypoints.length;
+            goal = npc.waypoints[npc.wpIndex];
+          }
+        }
+
+        npc.rig.alertDot.visible = npc.alerted;
+        const dx = goal.x - npc.pos.x;
+        const dz = goal.z - npc.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const spd = npc.speed * (chasing ? 1.12 : 0.6) * owlSlowFactor;
+        if (dist > 1.05) {
+          npc.yaw = Math.atan2(dx, dz);
+          npc.rig.root.rotation.y = npc.yaw;
+          npc.pos.x += (dx / dist) * spd * dt;
+          npc.pos.z += (dz / dist) * spd * dt;
+          activeWorld.resolveCollisions(npc.pos, 0.58, false);
+          const sw = Math.sin(elapsed * (chasing ? 10.5 : 6.2)) * 0.58;
+          npc.rig.legs[0].rotation.x = sw;
+          npc.rig.legs[1].rotation.x = -sw;
+          npc.rig.arms[0].rotation.x = chasing ? -0.95 : -sw * 0.65;
+          npc.rig.arms[1].rotation.x = chasing ? -0.95 : sw * 0.65;
+        }
+        npc.pos.y = getTerrainHeight(npc.pos.x, npc.pos.z);
+        npc.rig.root.position.copy(npc.pos);
+
+        // Trigger hands-on grab once a pursuing Lab Worker reaches you — the full required squad (4 Big / 2 Medium / 1 Small) closes in & grabs you!
+        if (chasing && !labGrabActive && npc.grabCooldown <= 0 && dist < 2.25 && Math.abs(playerPos.y - npc.pos.y) < 2.0) {
+          const needed = Math.max(1, Math.min(4, playerLabGrabbersNeeded || 2));
+          const squad = Array.from(labChaseSet).slice(0, needed);
+          // Ensure exact required worker count (4/2/1) surrounds the player immediately!
+          if (squad.length < needed) {
+            for (const w of allLabWorkers) {
+              if (!squad.includes(w) && squad.length < needed) {
+                w.stunTimer = 0;
+                w.iceTimer = 0;
+                squad.push(w);
+              }
+            }
+          }
+          labGrabSquad = squad;
+          // Bring the grabbing team cleanly into the perimeter around you so you visibly see all 4, 2, or 1 grabbing you!
+          labGrabSquad.forEach((w, idx) => {
+            const ang = (idx / labGrabSquad.length) * Math.PI * 2 + 0.55;
+            const rad = labGrabSquad.length === 4 ? 1.85 : 1.45;
+            w.pos.set(playerPos.x + Math.cos(ang) * rad, getTerrainHeight(playerPos.x + Math.cos(ang) * rad, playerPos.z + Math.sin(ang) * rad), playerPos.z + Math.sin(ang) * rad);
+            activeWorld.resolveCollisions(w.pos, 0.45, false);
+            w.rig.root.position.copy(w.pos);
+          });
+          if (onLabGrabStart) onLabGrabStart(labGrabSquad.length);
+        }
+        continue;
+      }
+
+      // =====================================================================
       // 5. ZOOKEEPERS, HUNTERS & OUTSIDE-ONLY OWNERS!
       // =====================================================================
       // Spotlight Guard Dispatch: When spotted by a spotlight outside the zoo, the 2 Zoo Guards come out!
@@ -1302,20 +1599,22 @@ export function createNPCManager(scene, world) {
         !playerInZoo &&
         !playerInHouse &&
         !playerInPound &&
+        !playerInLab &&
         !playerCrouching &&
         !playerBurrowed &&
         !playerUnderwater &&
         !ragdollActive &&
         !momHoldingPlayer &&
+        !labGrabActive &&
         !policeLock;
 
       // Owners ONLY chase/shoo/grab you if they see you OUTSIDE the house!
-      // Zookeepers NEVER shoot you inside the Zoo or inside the Pound!
+      // Zookeepers NEVER shoot you inside the Zoo, Pound, or Research Lab!
       const zooSafeFromZookeeper =
         npc.role === 'zookeeper' &&
         !isGuardSpotlightRush &&
-        (playerInZoo || playerInPound || (npc.subRole !== 'guard' && !hasEscapedZoo));
-      const houseSafeFromOwners = npc.role === 'owner' && (playerInHouse || playerInPound);
+        (playerInZoo || playerInPound || playerInLab || (npc.subRole !== 'guard' && !hasEscapedZoo));
+      const houseSafeFromOwners = npc.role === 'owner' && (playerInHouse || playerInPound || playerInLab);
       const hidden =
         playerBurrowed ||
         playerUnderwater ||
@@ -1325,8 +1624,10 @@ export function createNPCManager(scene, world) {
         houseSafeFromOwners ||
         momHoldingPlayer ||
         momBathActive ||
+        labGrabActive ||
         policeLock ||
-        playerInPound;
+        playerInPound ||
+        playerInLab;
       const distPlayer = Math.hypot(playerPos.x - npc.pos.x, playerPos.z - npc.pos.z);
       const effectiveVision = npc.visionRange * stealthFactor;
       const tooHigh = playerPos.y > npc.pos.y + 13;
@@ -1539,6 +1840,7 @@ export function createNPCManager(scene, world) {
     getPolicePhase: () => policePhase,
     cancelMomBath,
     resetPoliceState,
+    releaseLabGrab,
     setActiveServer,
     triggerSpotlightAlert,
     clearSpotlightAlert,

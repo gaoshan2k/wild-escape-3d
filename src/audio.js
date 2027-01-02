@@ -131,6 +131,47 @@ class SoundEngine {
     });
   }
 
+  playBounce() {
+    this.tone(160, 560, 0.28, 'sine', 0.18);
+    setTimeout(() => this.tone(320, 740, 0.18, 'triangle', 0.12), 55);
+  }
+
+  playKick() {
+    this.tone(185, 68, 0.14, 'sine', 0.16);
+    this.tone(310, 120, 0.09, 'triangle', 0.09);
+  }
+
+  playCombo(streak = 2) {
+    const base = 440 * Math.pow(1.06, Math.min(12, streak));
+    this.tone(base, base * 1.25, 0.14, 'triangle', 0.13);
+    setTimeout(() => this.tone(base * 1.25, base * 1.5, 0.18, 'sine', 0.12), 75);
+  }
+
+  playCarHorn() {
+    this.tone(415, 412, 0.13, 'sawtooth', 0.075);
+    this.tone(523, 520, 0.13, 'sawtooth', 0.065);
+    setTimeout(() => {
+      this.tone(415, 410, 0.16, 'sawtooth', 0.075);
+      this.tone(523, 518, 0.16, 'sawtooth', 0.065);
+    }, 175);
+  }
+
+  playDartStab() {
+    this.tone(980, 190, 0.18, 'sawtooth', 0.17);
+    setTimeout(() => this.tone(360, 95, 0.42, 'sine', 0.16), 95);
+  }
+
+  playLabTag() {
+    this.tone(1320, 1320, 0.09, 'square', 0.09);
+    setTimeout(() => this.tone(1760, 1760, 0.12, 'square', 0.09), 115);
+  }
+
+  playVentBreak() {
+    this.tone(290, 75, 0.24, 'sawtooth', 0.17);
+    this.tone(620, 180, 0.19, 'square', 0.1);
+    setTimeout(() => this.tone(440, 140, 0.16, 'triangle', 0.11), 80);
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     return this.muted;

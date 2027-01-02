@@ -61,6 +61,8 @@ function updateDetailPanel(spec) {
   else traits.push('<span class="pill muted">🚫 No Pounce (Water Creature)</span>');
   if (spec.canFly) traits.push('<span class="pill sky">🪽 Can Fly</span>');
   if (spec.canFreezeTime) traits.push('<span class="pill aqua">⏱️ Only Animal That Freezes Time (T)</span>');
+  const szLabel = spec.sizeClass === 'big' ? '🦣 Big (4 Lab Workers)' : spec.sizeClass === 'small' ? '🐭 Small (1 Lab Worker)' : '🦊 Medium (2 Lab Workers)';
+  traits.push(`<span class="pill muted">🧪 ${szLabel}</span>`);
   $('sel-traits').innerHTML = traits.join('');
 }
 
@@ -203,6 +205,28 @@ const game = new WildEscapeGame(canvas, {
     const momGrabbed = !!s.momGrabbed;
     $('mom-grab-banner').classList.toggle('hidden', !momGrabbed);
 
+    const labGrabbed = !!s.labGrabActive;
+    $('lab-grab-banner').classList.toggle('hidden', !labGrabbed);
+    if (labGrabbed) {
+      const cnt = s.labGrabCount || 1;
+      $('lab-grab-text').textContent = `🧪 GRABBED BY ${cnt} WHITE-UNIFORM LAB WORKER${cnt > 1 ? 'S' : ''}! Mash JUMP / ATTACK / STRUGGLE to break out!`;
+      $('lab-struggle-fill').style.width = `${Math.min(100, Math.round(s.labStruggle || 0))}%`;
+      $('lab-stab-timer').textContent = `💉 ${Math.max(0, s.labGrabTimer || 0).toFixed(1)}s`;
+    }
+
+    const comboEl = $('combo-badge');
+    if (comboEl) {
+      const hasCombo = (s.comboCount || 0) >= 2;
+      comboEl.classList.toggle('hidden', !hasCombo);
+      if (hasCombo) {
+        comboEl.textContent = `🔥 x${s.comboCount} WILD COMBO!`;
+      }
+    }
+    const chalEl = $('challenge-pill');
+    if (chalEl && s.activeChallengeText) {
+      chalEl.textContent = s.activeChallengeText;
+    }
+
     if (!s.hasNest) {
       $('btn-nest-icon').textContent = '🪺';
       $('btn-nest-label').textContent = 'Build Nest';
@@ -217,8 +241,9 @@ const game = new WildEscapeGame(canvas, {
     // Touching water automatically reveals the Up & Down buttons (NO "Dive Underwater" sign!)
     const inWaterControls = !!(s.spec.canDiveUnderwater && (s.nearWater || s.isUnderwater));
     const showUpDownPad = (s.spec.canFly && s.flyPadOpen) || inWaterControls;
-    $('touch-jump-icon').textContent = s.isSleepingInBed ? '🛏️' : s.momBathMode ? '🛁' : s.spec.canFly ? '🪽' : '⬆️';
+    $('touch-jump-icon').textContent = labGrabbed ? '💥' : s.isSleepingInBed ? '🛏️' : s.momBathMode ? '🛁' : s.spec.canFly ? '🪽' : '⬆️';
     $('touch-jump-label').textContent =
+      labGrabbed ? 'Struggle!' :
       s.isSleepingInBed ? 'Get Out!' :
       s.momBathMode ? 'Hop Out!' :
       momGrabbed ? 'Jump Out!' :
@@ -230,7 +255,11 @@ const game = new WildEscapeGame(canvas, {
     $('touch-hide-label').textContent = s.isCrouching ? 'Hiding!' : 'Hide';
 
     const statusEl = $('hud-status-pill');
-    if (s.policeCaptureStage) {
+    const tagSuffix = s.playerLabTagged ? ' · 🏷️ LAB TAGGED' : '';
+    if (labGrabbed) {
+      statusEl.textContent = `🧪 GRABBED BY ${s.labGrabCount || 1} LAB WORKER${(s.labGrabCount || 1) > 1 ? 'S' : ''} — STRUGGLE NOW!`;
+      statusEl.className = 'status-pill danger';
+    } else if (s.policeCaptureStage) {
       statusEl.textContent =
         s.policeCaptureStage === 'driving'
           ? '🚓 RIDING IN POLICE VAN CAGE → CITY ANIMAL POUND!'
@@ -263,22 +292,22 @@ const game = new WildEscapeGame(canvas, {
       statusEl.textContent = `⏱️ TIME FROZEN (${s.timeStopTimer.toFixed(1)}s)`;
       statusEl.className = 'status-pill aqua';
     } else if (s.isBurrowed) {
-      statusEl.textContent = '🕳️ UNDERGROUND (Clear X-Ray View — Stay as long as you want)';
+      statusEl.textContent = `🕳️ UNDERGROUND (Clear X-Ray View)${tagSuffix}`;
       statusEl.className = 'status-pill earth';
     } else if (s.isUnderwater) {
-      statusEl.textContent = '🌊 UNDERWATER (Press Up/Down to swim depth or jump out!)';
+      statusEl.textContent = `🌊 UNDERWATER (Press Up/Down to swim depth or jump out!)${tagSuffix}`;
       statusEl.className = 'status-pill aqua';
     } else if (s.isCrouching) {
-      statusEl.textContent = '🤫 CROUCHING (Hidden — Won\'t Be Seen or Captured!)';
+      statusEl.textContent = `🤫 CROUCHING (Hidden from humans · Prey still sees you!)${tagSuffix}`;
       statusEl.className = 'status-pill stealth';
     } else if (s.isFlying) {
-      statusEl.textContent = '🪽 FLYING HIGH';
+      statusEl.textContent = `🪽 FLYING HIGH${tagSuffix}`;
       statusEl.className = 'status-pill sky';
     } else if (s.sanctuaryUnlocked) {
-      statusEl.textContent = '✨ FREEDOM SANCTUARY OPEN (Wildlands NW)';
+      statusEl.textContent = `✨ FREEDOM SANCTUARY OPEN (Wildlands NW)${tagSuffix}`;
       statusEl.className = 'status-pill gold';
     } else {
-      statusEl.textContent = '🐾 ESCAPING';
+      statusEl.textContent = `🐾 ESCAPING${tagSuffix}`;
       statusEl.className = 'status-pill';
     }
 
@@ -364,7 +393,8 @@ function bindTap(el, handler) {
 // Wire buttons (instant responsive touch + mouse!)
 $('btn-play').addEventListener('click', () => game.startGame());
 $('btn-switch-animal').addEventListener('click', () => game.returnToSelect());
-bindTap($('btn-attack'), () => game.triggerAttack());
+bindTap($('btn-attack'), () => game.labGrabActive ? game.struggleLabGrab() : game.triggerAttack());
+bindTap($('btn-lab-struggle'), () => game.struggleLabGrab());
 bindTap($('btn-special'), () => game.triggerSpecial());
 bindTap($('btn-freeze-time'), () => game.triggerTimeStop());
 bindTap($('btn-mom-jump'), () => game.triggerJump());
@@ -449,7 +479,9 @@ bindTap($('btn-touch-hide'), () => {
 });
 
 bindTap($('btn-touch-jump'), () => {
-  if (game.spec.canFly && !game.momGrabbed && !game.isSleepingInBed && !game.momBathMode) {
+  if (game.labGrabActive) {
+    game.struggleLabGrab();
+  } else if (game.spec.canFly && !game.momGrabbed && !game.isSleepingInBed && !game.momBathMode) {
     game.toggleFlyControls();
   } else {
     game.triggerJump();

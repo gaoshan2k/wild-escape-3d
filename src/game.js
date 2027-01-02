@@ -16,6 +16,9 @@ import {
   HOUSE_FOOD_BOWL_POS,
   POUND_BOUNDS,
   isInsidePound,
+  LAB_BOUNDS,
+  isInsideLab,
+  isInsideLabTunnel,
 } from './world.js';
 import { createZooPreyAndSky, ZOO_BOUNDS, isInsideZoo, isInsideEnclosure } from './zoo_and_prey.js';
 import { createCityServer, SHELTER_BOUNDS, isInsideShelter } from './city_server.js';
@@ -160,6 +163,7 @@ export class WildEscapeGame {
     this.wasInShelter = false;
     this.wasInMainAdoption = false;
     this.wasInPound = false;
+    this.wasInLab = false;
     this.momGrabbed = false;
     this.momRef = null;
     this.momBathMode = null; // null | 'carrying' | 'washing'
@@ -168,7 +172,30 @@ export class WildEscapeGame {
     this.sleepZzzTimer = 0;
     this.foodEatCooldown = 0;
     this.policeCaptureStage = null; // null | 'carrying' | 'driving' | 'escorting'
+    this.labGrabActive = false;
+    this.labGrabCount = 0;
+    this.labGrabTimer = 0;
+    this.labStruggle = 0;
+    this.labStabPhase = false;
+    this.playerLabTagged = false;
+    this.labTagTimer = 0;
+    this.labTagMesh = null;
     this.freeRoamAfterWin = false;
+
+    // Fun Wild Combo Streak, Camera Micro-Shake & Dynamic Live Mini-Challenges!
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.camShake = 0;
+    this.visitedBiomes = new Set();
+    this.challengeIdx = 0;
+    this.challenges = [
+      { id: 'trampoline', text: '🎯 Bounce on a Backyard or Park Trampoline!' },
+      { id: 'ball', text: '🎯 Kick a 3D Soccer or Beach Ball!' },
+      { id: 'pounce', text: '🎯 Charge a Pounce past 60% & Leap!' },
+      { id: 'prey', text: '🎯 Catch a Wild 3D Prey Animal!' },
+      { id: 'biomes', text: '🎯 Explore 3 Different Biomes!' },
+      { id: 'lab', text: '🎯 Visit or Escape the White & Blue Research Lab!' },
+    ];
 
     // Timers & Abilities
     this.attackCooldown = 0;
@@ -177,7 +204,7 @@ export class WildEscapeGame {
     this.pounceTimer = 0;
     this.pounceCharging = false;
     this.pounceCharge = 0;
-    this.pounceMaxCharge = 1.35;
+    this.pounceMaxCharge = 0.95;
     this.specialCooldown = 0;
     this.specialActiveTimer = 0;
     this.invulnTimer = 0;
@@ -189,7 +216,7 @@ export class WildEscapeGame {
     this.tranqWakeupMax = 5.5;
     this.zooRagdollCompleted = false;
     this.blackoutTimer = 0;
-    this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown'
+    this.blackoutAction = null; // 'zoo' | 'shelter' | 'adopted' | 'drown' | 'lab'
     this.spotlightLockout = 0;
     this.spotlightAlarmCooldown = 0;
     this.drownTimer = 0; // Land animals drown if in water > 5.0 seconds!
@@ -267,6 +294,51 @@ export class WildEscapeGame {
     setTimeout(() => requestAnimationFrame(this.animate), 40);
   }
 
+  attachLabTagToRig() {
+    if (!this.playerRig || !this.playerRig.root) return;
+    if (this.labTagMesh && this.labTagMesh.parent) {
+      this.labTagMesh.parent.remove(this.labTagMesh);
+    }
+    const tagGroup = new THREE.Group();
+    const s = this.spec?.scale || 1.0;
+    tagGroup.position.set(0.18 * s, 0.72 * s, 0.22 * s);
+    const clip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.22, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xeaf4ff, metalness: 0.65, roughness: 0.22 })
+    );
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.065, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x26d4ff })
+    );
+    led.position.set(0, 0.05, 0.045);
+    tagGroup.add(clip, led);
+    this.playerRig.root.add(tagGroup);
+    this.labTagMesh = tagGroup;
+  }
+
+  addCombo(label, bonus = 1) {
+    this.comboCount = Math.min(25, this.comboCount + bonus);
+    this.comboTimer = 7.5;
+    if (this.comboCount >= 2) {
+      sound.playCombo(this.comboCount);
+      this.speedBoostTimer = Math.max(this.speedBoostTimer, 2.2);
+      if (label) {
+        this.ui.onToast(`🔥 x${this.comboCount} COMBO! ${label}`, 'success');
+      }
+    }
+  }
+
+  completeChallenge(id) {
+    const cur = this.challenges[this.challengeIdx % this.challenges.length];
+    if (!cur || cur.id !== id) return;
+    this.challengeIdx = (this.challengeIdx + 1) % this.challenges.length;
+    sound.playToken();
+    this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xffe066, 22, 6.0);
+    this.addCombo(`Challenge Complete!`, 2);
+    const next = this.challenges[this.challengeIdx];
+    this.ui.onToast(`🏆 MINI-CHALLENGE DONE! Next: ${next.text}`, 'success');
+  }
+
   setAnimal(animalId) {
     this.selectedAnimalId = animalId;
     this.spec = getAnimalSpec(animalId);
@@ -277,6 +349,7 @@ export class WildEscapeGame {
     this.playerRig = buildAnimalModel(animalId);
     this.playerRig.root.position.copy(this.playerPos);
     this.scene.add(this.playerRig.root);
+    if (this.playerLabTagged) this.attachLabTagToRig();
 
     // Enforce new animal's ecological rules if switching mid-game
     if (!this.spec.canDiveUnderwater && this.isUnderwater) {
@@ -343,6 +416,21 @@ export class WildEscapeGame {
     this.specialCooldown = 0;
     this.specialActiveTimer = 0;
     this.invulnTimer = 1.5;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.camShake = 0;
+    this.visitedBiomes.clear();
+    this.labGrabActive = false;
+    this.labGrabCount = 0;
+    this.labGrabTimer = 0;
+    this.labStruggle = 0;
+    this.labStabPhase = false;
+    this.playerLabTagged = false;
+    this.labTagTimer = 0;
+    if (this.labTagMesh && this.labTagMesh.parent) {
+      this.labTagMesh.parent.remove(this.labTagMesh);
+      this.labTagMesh = null;
+    }
 
     // Reset Wildlands & City tokens
     for (const t of this.world.tokens) {
@@ -356,11 +444,14 @@ export class WildEscapeGame {
     this.zoo.setEnclosureGateOpen(false);
     this.cityServer.setKennelOpen(false);
     this.world.setPoundVentBroken(false);
+    this.world.setLabVent1Broken(false);
+    this.world.setLabVent2Broken(false);
     this.world.setBathActive(false);
     this.world.setFoodBowlFull(true);
     this.npcManager.clearDarts();
     this.npcManager.cancelMomBath();
     this.npcManager.resetPoliceState();
+    this.npcManager.releaseLabGrab(0);
     if (this.nestMesh) {
       this.scene.remove(this.nestMesh);
       this.nestMesh = null;
@@ -388,6 +479,7 @@ export class WildEscapeGame {
     this.wasInShelter = false;
     this.wasInMainAdoption = false;
     this.wasInPound = false;
+    this.wasInLab = false;
     this.momGrabbed = false;
     this.momRef = null;
     this.momBathMode = null;
@@ -409,7 +501,7 @@ export class WildEscapeGame {
         'info'
       );
     } else {
-      this.ui.onToast(`🏠 Home in your Owner's House! Eat from your kitchen bowl, sleep in your bed (Jump to exit), enjoy bath time, or slip outside to explore!`, 'info');
+      this.ui.onToast(`🏠 Home in your Owner's House! Bounce on the backyard trampoline, kick balls, watch out for White-Uniform Lab Workers North of Town!`, 'info');
     }
     this.ui.onModeChanged('playing');
   }
@@ -419,7 +511,7 @@ export class WildEscapeGame {
   }
 
   /**
-   * Switches between the Wildlands Server (House, Expanded Town, Connected Pet Adoption, 17 Biomes, Max-Sec Zoo)
+   * Switches between the Wildlands Server (House, Expanded Town, Connected Pet Adoption, Research Lab, 17 Biomes, Max-Sec Zoo)
    * and the completely separate Massive Photorealistic Big City Server!
    */
   switchServer(targetServer, customPos = null, silent = false) {
@@ -440,6 +532,9 @@ export class WildEscapeGame {
     this.momGrabbed = false;
     this.momRef = null;
     this.momBathMode = null;
+    this.labGrabActive = false;
+    this.labStabPhase = false;
+    this.npcManager.releaseLabGrab(0);
     this.isSleepingInBed = false;
     this.policeCaptureStage = null;
     this.drownTimer = 0;
@@ -452,9 +547,11 @@ export class WildEscapeGame {
     if (customPos) {
       this.playerPos.copy(customPos);
     } else if (targetServer === 'city') {
-      this.playerPos.set(0, 0.2, 32);
+      this.playerPos.set(-14, 0.2, 22);
+      this.invulnTimer = Math.max(this.invulnTimer, 4.0);
     } else {
       this.playerPos.set(0, 0.2, 26);
+      this.invulnTimer = Math.max(this.invulnTimer, 2.5);
     }
     this.playerVel.set(0, 0, 0);
 
@@ -650,10 +747,38 @@ export class WildEscapeGame {
         Math.hypot(this.playerPos.x - POUND_BOUNDS.ventX, this.playerPos.z - POUND_BOUNDS.ventZ) < 5.6
       ) {
         this.world.setPoundVentBroken(true);
+        this.camShake = Math.max(this.camShake, 0.35);
         this.spawnParticles(new THREE.Vector3(POUND_BOUNDS.ventX, 1.35, POUND_BOUNDS.ventZ), 0x8ef5ff, 26, 6.5);
         this.spawnShockwave(new THREE.Vector3(POUND_BOUNDS.ventX, 0.4, POUND_BOUNDS.ventZ), 4.5, 0x6bff9e);
-        sound.playToken();
+        sound.playVentBreak();
+        this.addCombo('Smashed Pound Air Vent!', 1);
         this.ui.onToast('🔓 BROKE THE POUND AIR VENT (1 HIT)!! Crawl West through the metal vent tunnel straight back to the Big Forest!', 'success');
+      }
+      // 1-HIT BREAKABLE RESEARCH LAB AIR VENT #1 (Inside Your Glass Bay -> Opens into the Internal Lab Ventilation Tunnel!)
+      if (
+        !this.world.isLabVent1Broken() &&
+        Math.hypot(this.playerPos.x - LAB_BOUNDS.vent1X, this.playerPos.z - LAB_BOUNDS.vent1Z) < 5.6
+      ) {
+        this.world.setLabVent1Broken(true);
+        this.camShake = Math.max(this.camShake, 0.36);
+        this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent1X, 1.4, LAB_BOUNDS.vent1Z), 0x5ceeff, 28, 6.5);
+        this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent1X, 0.45, LAB_BOUNDS.vent1Z), 5.0, 0x26b8ff);
+        sound.playVentBreak();
+        this.addCombo('Broke Lab Air Vent!', 1);
+        this.ui.onToast('🔓 BROKE THE LAB AIR VENT!! Crawl East through the internal Lab Ventilation Tunnel to smash the Exit Vent!', 'success');
+      }
+      // 1-HIT BREAKABLE RESEARCH LAB EXIT VENT #2 (East End of Lab Vent Tunnel -> Blasts Open Straight Outside!)
+      if (
+        !this.world.isLabVent2Broken() &&
+        Math.hypot(this.playerPos.x - LAB_BOUNDS.vent2X, this.playerPos.z - LAB_BOUNDS.vent2Z) < 5.8
+      ) {
+        this.world.setLabVent2Broken(true);
+        this.camShake = Math.max(this.camShake, 0.42);
+        this.spawnParticles(new THREE.Vector3(LAB_BOUNDS.vent2X, 1.4, LAB_BOUNDS.vent2Z), 0xffe066, 30, 7.0);
+        this.spawnShockwave(new THREE.Vector3(LAB_BOUNDS.vent2X, 0.45, LAB_BOUNDS.vent2Z), 5.5, 0xffe066);
+        sound.playVentBreak();
+        this.addCombo('Smashed Lab Exit Vent!', 2);
+        this.ui.onToast('🔓 BROKE THE LAB EXIT VENT!! Dash East out of the Research Lab to freedom!', 'success');
       }
     }
     if (this.activeServer === 'city' && !this.cityServer.isKennelOpen() && Math.hypot(this.playerPos.x + 8, this.playerPos.z + 1) < 5.5) {
@@ -695,6 +820,7 @@ export class WildEscapeGame {
       this.ragdollTimer > 0 ||
       this.blackoutTimer > 0 ||
       this.momGrabbed ||
+      this.labGrabActive ||
       this.momBathMode ||
       this.policeCaptureStage ||
       this.isSleepingInBed
@@ -795,6 +921,7 @@ export class WildEscapeGame {
       this.ragdollTimer > 0 ||
       this.blackoutTimer > 0 ||
       this.momGrabbed ||
+      this.labGrabActive ||
       this.momBathMode ||
       this.policeCaptureStage ||
       this.isSleepingInBed
@@ -817,9 +944,87 @@ export class WildEscapeGame {
     this.playerVel.x = forward.x * fwd;
     this.playerVel.z = forward.z * fwd;
     this.playerVel.y = up;
+    this.camShake = Math.max(this.camShake, 0.15 + t * 0.2);
     sound.playAttack();
     this.spawnParticles(this.playerPos, t > 0.65 ? 0xff7838 : 0xffd266, Math.round(16 + t * 14), 5.2 + t * 2.5);
     this.spawnShockwave(this.playerPos, 4.2 + t * 3.2, t > 0.65 ? 0xff6229 : 0xffc845);
+    if (t >= 0.6) {
+      this.addCombo('Power Charged Pounce!', 1);
+      this.completeChallenge('pounce');
+    }
+  }
+
+  // === WHITE-UNIFORM LAB WORKER GRAB -> STRUGGLE -> DART STAB -> RESEARCH LAB! ===
+  startLabGrab(workerCount) {
+    if (this.labGrabActive || this.blackoutTimer > 0 || this.ragdollTimer > 0) return;
+    this.labGrabActive = true;
+    this.labGrabCount = workerCount;
+    this.labGrabTimer = 4.2;
+    this.labStruggle = 0;
+    this.labStabPhase = false;
+    this.isCrouching = false;
+    this.isFlying = false;
+    this.isBurrowed = false;
+    this.cancelPounceCharge();
+    this.playerVel.set(0, 0, 0);
+    this.camShake = Math.max(this.camShake, 0.3);
+    sound.playAlarm();
+    this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x38bdf8, 18, 4.2);
+    this.ui.onToast(
+      `🧪 GRABBED BY ${workerCount} WHITE-UNIFORM LAB WORKER${workerCount > 1 ? 'S' : ''} (NO NETS)! Mash JUMP / ATTACK / STRUGGLE to break out before they stab you with a dart!`,
+      'warn'
+    );
+  }
+
+  struggleLabGrab() {
+    if (!this.labGrabActive || this.blackoutTimer > 0) return;
+    // Bigger animals take a couple extra vigorous shakes against 4 workers; small animals wiggle free fast against 1!
+    const gain = this.labGrabCount >= 4 ? 17 : this.labGrabCount === 2 ? 21 : 26;
+    this.labStruggle = Math.min(100, this.labStruggle + gain);
+    this.camShake = Math.max(this.camShake, 0.16);
+    sound.playKick();
+    this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.65, 0)), 0x7ef2ff, 8, 3.8);
+    if (this.labStruggle >= 100) {
+      this.labGrabActive = false;
+      this.labStabPhase = false;
+      this.labGrabTimer = 0;
+      this.labStruggle = 0;
+      this.npcManager.releaseLabGrab(5.5, this.playerPos);
+      this.invulnTimer = 2.0;
+      this.camShake = Math.max(this.camShake, 0.35);
+      this.playerVel.y = 8.5;
+      this.isGrounded = false;
+      this.spawnShockwave(this.playerPos, 7.5, 0x38bdf8);
+      this.spawnParticles(this.playerPos, 0x6bffa8, 22, 5.5);
+      sound.playSpecial();
+      this.addCombo('Broke Free from Lab Workers!', 2);
+      this.ui.onToast('💥 BROKE FREE FROM THE WHITE-UNIFORM LAB WORKERS!! Run before they recover!', 'success');
+    }
+  }
+
+  triggerLabDartStab() {
+    if (this.blackoutTimer > 0) return;
+    this.labGrabActive = false;
+    this.labStabPhase = false;
+    this.npcManager.releaseLabGrab(0);
+    this.isBurrowed = false;
+    this.isUnderwater = false;
+    this.isFlying = false;
+    this.isCrouching = false;
+    this.cancelPounceCharge();
+    this.playerVel.set(0, 0, 0);
+    this.camShake = Math.max(this.camShake, 0.42);
+    this.ragdollTimer = 3.6;
+    this.blackoutTimer = 3.6;
+    this.blackoutAction = 'lab';
+    sound.playDartStab();
+    this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.6, 0)), 0x2df2ff, 26, 5.2);
+    this.ui.onBlackout(
+      true,
+      '💉 STABBED WITH A LAB TRANQUILIZER DART!',
+      'The white-uniform lab workers sedated you... Waking up inside the Big White & Blue Bio-Research Lab...',
+      true
+    );
   }
 
   // === TIME FREEZE (ONLY the Syrian Hamster can Freeze Time!) ===
@@ -941,6 +1146,8 @@ export class WildEscapeGame {
         }
         sound.playPreyCatch();
         this.spawnParticles(p.pos, 0x9bff75, 14, 4);
+        this.addCombo('Caught 3D Prey!', 1);
+        this.completeChallenge('prey');
         this.ui.onToast(`🍖 Caught a 3D ${p.kind}! +Speed Boost & Heart restored!`, 'success');
         break;
       }
@@ -1317,6 +1524,11 @@ export class WildEscapeGame {
 
     if (!this.spec.canBurrow) {
       this.ui.onToast(`🚫 Only land animals can burrow underground! (${this.spec.name} cannot burrow)`, 'warn');
+      return;
+    }
+
+    if (this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z)) {
+      this.ui.onToast('🧬 Reinforced steel Lab floor! Break the North Air Vent (Attack / F) and crawl through the Lab Tunnel to escape!', 'warn');
       return;
     }
 
@@ -2029,6 +2241,22 @@ export class WildEscapeGame {
       this.ragdollTimer = 5.0;
       this.invulnTimer = 2.0;
       this.ui.onToast('🛏️ You got tranquilized in your house and woke up tucked inside your own Pet Bed! Wait 5s, then press JUMP (Space / Jump) to get out!', 'info');
+    } else if (act === 'lab') {
+      // Wake up inside your Glass Containment Bay in the Big White-and-Blue Research Lab!
+      if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
+      this.playerPos.copy(LAB_BOUNDS.dropPos);
+      this.playerVel.set(0, 0, 0);
+      this.world.setLabVent1Broken(false);
+      this.world.setLabVent2Broken(false);
+      this.wasInLab = true;
+      this.ragdollTimer = 3.2;
+      this.labTagTimer = 4.6; // Scientists study you through the glass, then attach your glowing 3D Lab Tracking Tag!
+      this.invulnTimer = 2.0;
+      this.ui.onToast(
+        '🧬 WOKE UP INSIDE THE WHITE & BLUE RESEARCH LAB!! Scientists are studying you through the glass — break the North Air Vent (Attack / F) and crawl through the Lab Tunnel to escape!',
+        'warn'
+      );
+      this.ui.onSpeech('🧬 Dr. Vance: "Specimen is waking up! Monitor vitals closely and prep the tracking tag!"');
     } else if (act === 'shelter') {
       // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
@@ -2176,7 +2404,15 @@ export class WildEscapeGame {
     const isWildlands = this.activeServer === 'wildlands';
 
     if (isWildlands) {
-      this.world.update(timeFrozen ? 0 : dt, this.elapsed, this.playerPos, this.isBurrowed, unlocked, this.lastNightFactor);
+      this.world.update(
+        timeFrozen ? 0 : dt,
+        this.elapsed,
+        this.playerPos,
+        this.isBurrowed,
+        unlocked,
+        this.lastNightFactor,
+        () => sound.playCarHorn()
+      );
     } else {
       // Keep subterranean burrow chamber synced even when burrowing in Big City Server!
       this.world.update(0, this.elapsed, this.playerPos, this.isBurrowed, unlocked, this.lastNightFactor);
@@ -2204,7 +2440,7 @@ export class WildEscapeGame {
       }
     }
 
-    const playerHiddenFromAdopters = this.isBurrowed || this.isUnderwater || this.isCrouching || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed;
+    const playerHiddenFromAdopters = this.isBurrowed || this.isUnderwater || this.isCrouching || this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.momGrabbed || this.labGrabActive;
     if (isWildlands && this.mode === 'playing') {
       this.world.updateMainAdoptionAdopters(
         dt,
@@ -2322,12 +2558,19 @@ export class WildEscapeGame {
           : '🏙️ Big City Server';
       } else {
         const biome = this.world.getBiomeAt(this.playerPos.x, this.playerPos.z);
+        this.visitedBiomes.add(biome);
+        if (this.visitedBiomes.size >= 3) this.completeChallenge('biomes');
         const inTunnel = this.playerPos.x >= 84 && this.playerPos.x <= 176 && this.playerPos.z >= 92 && this.playerPos.z <= 102;
         const inPoundVent = this.playerPos.x <= -165 && this.playerPos.x >= -184 && this.playerPos.z >= -100.5 && this.playerPos.z <= -95.5;
+        const inLabTunnel = isInsideLabTunnel(this.playerPos.x, this.playerPos.z);
         biomeLabel = isInsideZooAquarium(this.playerPos.x, this.playerPos.z)
           ? '🦈 City Zoo · All-Water Aquarium'
           : inTunnel
           ? '🌊 Zoo Underwater Ocean Tunnel →'
+          : inLabTunnel
+          ? '🔧 Research Lab Air Vent Tunnel →'
+          : isInsideLab(this.playerPos.x, this.playerPos.z)
+          ? '🧬 Apex Bio-Research Lab'
           : inPoundVent
           ? '🔧 Pound Air Vent Duct → Big Forest'
           : isInsidePound(this.playerPos.x, this.playerPos.z)
@@ -2339,6 +2582,7 @@ export class WildEscapeGame {
           : getBiomeLabel(biome);
       }
 
+      const activeChal = this.challenges[this.challengeIdx % this.challenges.length];
       const hudState = {
         spec: this.spec,
         activeServer: this.activeServer,
@@ -2368,6 +2612,13 @@ export class WildEscapeGame {
         momBathMode: this.momBathMode,
         policeCaptureStage: this.policeCaptureStage,
         momGrabbed: this.momGrabbed,
+        labGrabActive: this.labGrabActive,
+        labGrabCount: this.labGrabCount,
+        labGrabTimer: this.labGrabTimer,
+        labStruggle: this.labStruggle,
+        playerLabTagged: this.playerLabTagged,
+        comboCount: this.comboCount,
+        activeChallengeText: activeChal ? activeChal.text : '',
         canFreezeTime: !!this.spec.canFreezeTime,
         timeFreezeCd: this.hamsterPowerCooldown,
         isRagdoll: this.ragdollTimer > 0,
@@ -2524,6 +2775,34 @@ export class WildEscapeGame {
   updatePlaying(dt, envState, unlocked, timeFrozen) {
     const activeWorld = this.getActiveWorld();
 
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
+    if (this.camShake > 0) {
+      this.camShake = Math.max(0, this.camShake - dt * 2.2);
+    }
+    if (this.labGrabActive && this.blackoutTimer <= 0) {
+      this.labGrabTimer = Math.max(0, this.labGrabTimer - dt);
+      this.labStruggle = Math.max(0, this.labStruggle - dt * 7);
+      this.labStabPhase = this.labGrabTimer <= 0.65;
+      this.playerVel.set(0, 0, 0);
+      if (this.labGrabTimer <= 0) {
+        this.triggerLabDartStab();
+      }
+    }
+    if (this.labTagTimer > 0 && this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z) && this.blackoutTimer <= 0 && this.ragdollTimer <= 0) {
+      this.labTagTimer = Math.max(0, this.labTagTimer - dt);
+      if (this.labTagTimer <= 0) {
+        this.playerLabTagged = true;
+        this.attachLabTagToRig();
+        sound.playLabTag();
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.75, 0)), 0x38bdf8, 22, 4.8);
+        this.ui.onToast('🏷️ LAB SCIENTISTS TAGGED YOU! Break the North Air Vent (Attack / F) and crawl through the Lab Tunnel to escape!', 'warn');
+        this.ui.onSpeech('🧬 Dr. Vance: "Tracking tag attached! Specimen vitals look extraordinary!"');
+      }
+    }
+
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
     if (this.pounceCooldown > 0) this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
@@ -2533,6 +2812,7 @@ export class WildEscapeGame {
         this.blackoutTimer > 0 ||
         this.momGrabbed ||
         this.momBathMode ||
+        this.labGrabActive ||
         this.policeCaptureStage ||
         this.isSleepingInBed ||
         this.isBurrowed ||
@@ -2614,6 +2894,7 @@ export class WildEscapeGame {
       this.blackoutTimer > 0 ||
       this.packOpen ||
       this.momGrabbed ||
+      this.labGrabActive ||
       !!this.momBathMode ||
       this.isSleepingInBed ||
       !!this.policeCaptureStage;
@@ -2912,10 +3193,48 @@ export class WildEscapeGame {
       },
     });
 
-    // Track entering & escaping the City Zoo, Grand Pet Adoption Center, City Animal Pound, or Big City Pet Shelter!
+    // Interactive Fun 3D Physics Toys: 3 Bouncy Trampolines & 6 Kickable Soccer/Beach Balls!
+    if (this.activeServer === 'wildlands' && !this.momGrabbed && !this.momBathMode && !this.policeCaptureStage && !this.labGrabActive && !this.isSleepingInBed) {
+      this.world.updateInteractiveToys(
+        dt,
+        this.elapsed,
+        this.playerPos,
+        this.playerVel,
+        this.isBurrowed,
+        this.isUnderwater,
+        (tr) => {
+          this.playerVel.y = tr.power;
+          this.isGrounded = false;
+          this.camShake = Math.max(this.camShake, 0.25);
+          sound.playBounce();
+          this.spawnShockwave(this.playerPos, 5.2, 0x38bdf8);
+          this.spawnParticles(this.playerPos, 0x7ef7ff, 18, 5.5);
+          this.addCombo('Super Trampoline Launch!', 1);
+          this.completeChallenge('trampoline');
+        },
+        (ball) => {
+          sound.playKick();
+          this.spawnParticles(ball.pos, 0xffe066, 10, 4.0);
+          this.addCombo(ball.kind === 'beach' ? 'Beach Ball Spike!' : 'Soccer Goal Kick!', 1);
+          this.completeChallenge('ball');
+        }
+      );
+    }
+
+    // Track entering & escaping the City Zoo, Research Lab, Grand Pet Adoption Center, City Animal Pound, or Big City Pet Shelter!
     const playerInZoo = this.activeServer === 'wildlands' && isInsideZoo(this.playerPos.x, this.playerPos.z);
     const playerInHouse = this.activeServer === 'wildlands' && isInsideHouse(this.playerPos.x, this.playerPos.z);
     const playerInPound = this.activeServer === 'wildlands' && isInsidePound(this.playerPos.x, this.playerPos.z);
+    const playerInLab = this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z);
+    if (playerInLab) {
+      this.wasInLab = true;
+    } else if (this.activeServer === 'wildlands' && this.wasInLab && !isInsideLab(this.playerPos.x, this.playerPos.z)) {
+      this.wasInLab = false;
+      sound.playVictory();
+      this.addCombo('Escaped the Research Lab!', 3);
+      this.completeChallenge('lab');
+      this.ui.onToast('🎉 YOU ESCAPED THE WHITE & BLUE RESEARCH LAB THROUGH THE VENT TUNNEL!!', 'success');
+    }
     if (playerInPound) {
       this.wasInPound = true;
     } else if (this.activeServer === 'wildlands' && this.wasInPound && this.playerPos.x < -178) {
@@ -2955,7 +3274,7 @@ export class WildEscapeGame {
       }
     }
 
-    // Update Caring Owners, 1 Beach Shore Fisher, Police Officer + Van, 4 Zookeepers & 2 Brown-Uniform Hunters!
+    // Update Caring Owners, 1 Beach Shore Fisher, Police Officer + Van, 4 Zookeepers, 4 White-Uniform Lab Workers & 2 Brown-Uniform Hunters!
     const stealthFactor =
       this.spec.id === 'cat' && this.specialActiveTimer > 0 ? 0.24 :
       (this.spec.id === 'owl' || this.spec.id === 'bat') && this.specialActiveTimer > 0 ? 0.3 :
@@ -2973,6 +3292,9 @@ export class WildEscapeGame {
       hasEscapedZoo: this.hasEscapedZoo,
       momHoldingPlayer: this.momGrabbed,
       momBathActive: !!this.momBathMode,
+      playerLabGrabbersNeeded: this.spec.labGrabbersNeeded || 2,
+      labGrabActive: this.labGrabActive,
+      labStabPhase: this.labStabPhase,
       packMembers: this.packManager.members,
       babies: this.babies,
       stealthFactor,
@@ -2981,6 +3303,10 @@ export class WildEscapeGame {
       ragdollActive: this.ragdollTimer > 0 || this.blackoutTimer > 0 || this.tranqOnsetTimer > 0,
       timeFrozen,
       activeWorld,
+      onLabGrabStart: (cnt) => {
+        if (this.invulnTimer > 0) return;
+        this.startLabGrab(cnt);
+      },
       onDartFired: () => sound.playDartShoot(),
       onDartHit: () => {
         if (this.invulnTimer > 0) return;
@@ -3104,7 +3430,7 @@ export class WildEscapeGame {
         this.ui.onToast(`🏠 Dad saw you outside and shooed you back toward the house!`, 'info');
       },
       onSpeech: (name, line, role) => {
-        const icon = role === 'police' ? '🚓' : role === 'fisher' ? '🎣' : role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';
+        const icon = role === 'lab' ? '🧪' : role === 'police' ? '🚓' : role === 'fisher' ? '🎣' : role === 'zookeeper' ? '🔫' : role === 'hunter' ? '🕸️' : '🏠';
         this.ui.onSpeech(`${icon} ${name}: "${line}"`);
       },
     });
@@ -3211,7 +3537,7 @@ export class WildEscapeGame {
       this.camera.updateProjectionMatrix();
     }
 
-    const targetDist = this.isBurrowed ? 9.6 : this.isUnderwater ? 6.2 : this.camDist;
+    const targetDist = (this.isBurrowed ? 9.6 : this.isUnderwater ? 6.2 : this.camDist) + (this.pounceCharging ? 1.4 : 0);
     const targetPitch = this.isBurrowed ? 0.56 : this.camPitch;
     const camX = this.playerPos.x + Math.sin(this.camYaw) * Math.cos(targetPitch) * targetDist;
     const camY = this.playerPos.y + (this.isBurrowed ? 2.45 : 1.15) + Math.sin(targetPitch) * targetDist;
@@ -3223,7 +3549,10 @@ export class WildEscapeGame {
       finalCamY = Math.max(camY, camGround + 0.9);
     }
 
-    this.camera.position.lerp(new THREE.Vector3(camX, finalCamY, camZ), Math.min(1, 10 * dt));
+    const shakeMag = this.camShake > 0.01 ? this.camShake * 0.24 : 0;
+    const shakeX = shakeMag ? Math.sin(this.elapsed * 58) * shakeMag : 0;
+    const shakeY = shakeMag ? Math.cos(this.elapsed * 49) * shakeMag * 0.7 : 0;
+    this.camera.position.lerp(new THREE.Vector3(camX + shakeX, finalCamY + shakeY, camZ), Math.min(1, 10 * dt));
     this.camera.lookAt(this.playerPos.x, this.playerPos.y + (this.isBurrowed ? 1.35 : 0.72), this.playerPos.z);
   }
 
@@ -3299,6 +3628,10 @@ export class WildEscapeGame {
       }
       if (this.packOpen) return;
 
+      if (this.labGrabActive && (e.code === 'Space' || e.code === 'KeyF')) {
+        if (!e.repeat) this.struggleLabGrab();
+        return;
+      }
       if (e.code === 'Space' && (this.isSleepingInBed || this.momBathMode || this.momGrabbed || !this.spec.canFly)) this.triggerJump();
       if (e.code === 'KeyQ' && !e.repeat) this.startPounceCharge();
       if (e.code === 'KeyF') this.triggerAttack();

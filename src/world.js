@@ -183,6 +183,46 @@ export function isInsidePoundCell(x, z) {
   );
 }
 
+// BIG REALISTIC WHITE-AND-BLUE BIO-RESEARCH LAB (70m x 64m, North of Town!)
+export const LAB_BOUNDS = {
+  minX: -42,
+  maxX: 28,
+  minZ: -134,
+  maxZ: -70,
+  dropPos: new THREE.Vector3(-27, 0.35, -114),
+  bayMinX: -36,
+  bayMaxX: -18,
+  bayMinZ: -124,
+  bayMaxZ: -104,
+  vent1X: -27,
+  vent1Z: -124,
+  vent2X: 28,
+  vent2Z: -129,
+  tunnelMinX: -32,
+  tunnelMaxX: 29,
+  tunnelMinZ: -133,
+  tunnelMaxZ: -125,
+  exitPos: new THREE.Vector3(33, 0.35, -129),
+};
+
+export function isInsideLab(x, z) {
+  return (
+    x >= LAB_BOUNDS.minX &&
+    x <= LAB_BOUNDS.maxX &&
+    z >= LAB_BOUNDS.minZ &&
+    z <= LAB_BOUNDS.maxZ
+  );
+}
+
+export function isInsideLabTunnel(x, z) {
+  return (
+    x >= LAB_BOUNDS.tunnelMinX &&
+    x <= LAB_BOUNDS.tunnelMaxX &&
+    z >= LAB_BOUNDS.tunnelMinZ &&
+    z <= LAB_BOUNDS.tunnelMaxZ
+  );
+}
+
 export function isInsideZooAquariumOrTunnel(x, z) {
   if (isInsideZooAquarium(x, z)) return true;
   return (
@@ -201,7 +241,7 @@ export function getCoastlineX(z) {
 }
 
 /**
- * Smooth terrain heightfield covering flat house/streets/town/adoption/pound/zoo, all 12 land biomes,
+ * Smooth terrain heightfield covering flat house/streets/town/adoption/pound/lab/zoo, all 12 land biomes,
  * towering volcano caldera, All-Water Zoo Aquarium + Ocean Tunnel, 5 walkable Ocean Islands, and sloping ocean seabed.
  */
 export function getTerrainHeight(x, z) {
@@ -210,7 +250,7 @@ export function getTerrainHeight(x, z) {
     return -4.8;
   }
 
-  // Keep house + expanded Town streets + Grand Pet Adoption Center + Big City Animal Pound clean and flat
+  // Keep house + expanded Town streets + Grand Pet Adoption Center + Big City Animal Pound + Research Lab clean and flat
   const flatDist = Math.max(
     Math.abs(x) - 115,
     Math.abs(z - 12) - 56
@@ -223,7 +263,11 @@ export function getTerrainHeight(x, z) {
     Math.abs(x + 144) - 44,
     Math.abs(z + 85) - 30
   );
-  const flatBlend = THREE.MathUtils.clamp(Math.min(flatDist, adoptDist, poundDist) / 22, 0, 1);
+  const labDist = Math.max(
+    Math.abs(x + 7) - 42,
+    Math.abs(z + 102) - 40
+  );
+  const flatBlend = THREE.MathUtils.clamp(Math.min(flatDist, adoptDist, poundDist, labDist) / 22, 0, 1);
 
   // Coastline & Ocean seabed slope + 5 Realistic Walkable 3D Ocean Islands!
   const coastX = getCoastlineX(z);
@@ -2242,8 +2286,9 @@ export function createWorld(scene, skyScene = scene) {
   for (let i = 0; i < 340 && forestSpots.length < 220; i++) {
     const x = -188 + rand() * 192; // -188..+4
     const z = -188 + rand() * 218; // -188..+30
-    // Keep clear of neighborhood & streets & sanctuary clearing
+    // Keep clear of neighborhood, Research Lab campus & streets & sanctuary clearing
     if (x > -52 && z > -26) continue;
+    if (x > -48 && x < 35 && z > -142 && z < -34) continue;
     if (Math.hypot(x + 118, z + 128) < 16) continue; // Wild Freedom Sanctuary clearing!
     if (Math.hypot(x + 88, z + 72) < 9) continue; // Forest Key clearing
     forestSpots.push({ x, z, scale: 0.85 + rand() * 0.95, isOak: rand() > 0.58 });
@@ -2326,6 +2371,7 @@ export function createWorld(scene, skyScene = scene) {
     const x = 18 + rand() * 145;
     const z = -188 + rand() * 158;
     if (x > getCoastlineX(z) - 16) continue;
+    if (x < 35 && z > -142 && z < -62) continue;
     if (Math.hypot(x - 62, z + 96) < 12) continue; // Alpine Cabin clearing
     snowSpots.push({ x, z, scale: 0.8 + rand() * 0.95 });
   }
@@ -2358,6 +2404,7 @@ export function createWorld(scene, skyScene = scene) {
     const x = 26 + rand() * 115;
     const z = -170 + rand() * 135;
     if (x > getCoastlineX(z) - 18) continue;
+    if (x < 35 && z > -142 && z < -62) continue;
     const y = getTerrainHeight(x, z);
     const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.1 + rand() * 1.4, 0), iceMat);
     crystal.scale.set(0.8, 1.9, 0.8);
@@ -4152,8 +4199,575 @@ export function createWorld(scene, skyScene = scene) {
   const ambientMotes = new THREE.Points(moteGeo, moteMat);
   scene.add(ambientMotes);
 
-  // Per-frame world updates (GLSL ocean waves, GPU wind grass, fireplace flicker, surf waves, birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
-  function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0) {
+  // =========================================================================
+  // 15. BIG REALISTIC WHITE-AND-BLUE BIO-RESEARCH LABORATORY (70m x 64m)
+  // Pure white architectural panels, glowing blue horizontal strips, glass observation bays,
+  // 5 other living 3D animals being studied, 10 white-coat lab scientists with clipboards,
+  // realistic microscopes/test tubes/monitors, and a breakable Air Vent -> Internal Lab Tunnel!
+  // =========================================================================
+  const labGroup = new THREE.Group();
+  const labRoofGroup = new THREE.Group();
+  scene.add(labGroup, labRoofGroup);
+
+  const labWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.34, metalness: 0.08 });
+  const labFloorMat = new THREE.MeshStandardMaterial({ color: 0xeaf1f7, roughness: 0.24, metalness: 0.1 });
+  const labBlueStripMat = new THREE.MeshStandardMaterial({
+    color: 0x1e88ff,
+    emissive: 0x1064e0,
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+    metalness: 0.22,
+  });
+  const labDarkSteelMat = new THREE.MeshStandardMaterial({ color: 0x455669, metalness: 0.72, roughness: 0.3 });
+  const labDuctMat = new THREE.MeshStandardMaterial({ color: 0x9aa8b5, metalness: 0.68, roughness: 0.36 });
+  const labGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcceeff,
+    roughness: 0.06,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.34,
+    clearcoat: 1.0,
+  });
+
+  // Clean asphalt Lab Access Driveway connecting North Ave (z = -34) to the Research Lab Entrance (z = -70)
+  const labDriveway = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.18, 36.5), roadMat);
+  labDriveway.position.set(-7, 0.08, -52);
+  labDriveway.receiveShadow = true;
+  labGroup.add(labDriveway);
+  for (const sx of [-13.6, -0.4]) {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 36.5), labWhiteMat);
+    curb.position.set(sx, 0.11, -52);
+    labGroup.add(curb);
+  }
+
+  // Sterile White Concrete Campus Apron & Tiled Interior Lab Floor
+  const labW = LAB_BOUNDS.maxX - LAB_BOUNDS.minX; // 70
+  const labD = LAB_BOUNDS.maxZ - LAB_BOUNDS.minZ; // 64
+  const labCX = (LAB_BOUNDS.minX + LAB_BOUNDS.maxX) / 2; // -7
+  const labCZ = (LAB_BOUNDS.minZ + LAB_BOUNDS.maxZ) / 2; // -102
+
+  const labApron = new THREE.Mesh(new THREE.BoxGeometry(labW + 8, 0.24, labD + 8), sidewalkMat);
+  labApron.position.set(labCX, 0.12, labCZ);
+  labApron.receiveShadow = true;
+  labGroup.add(labApron);
+
+  const labFloor = new THREE.Mesh(new THREE.BoxGeometry(labW, 0.28, labD), labFloorMat);
+  labFloor.position.set(labCX, 0.18, labCZ);
+  labFloor.receiveShadow = true;
+  labGroup.add(labFloor);
+
+  // Crisp Blue Hallway Guiding Strips painted along the sterile white lab floor!
+  for (const [bx, bz, bw, bd] of [
+    [-7, -96, 56, 0.72],
+    [-7, -76, 56, 0.72],
+    [-14, -98, 0.72, 46],
+    [12, -98, 0.72, 46],
+  ]) {
+    const fStrip = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.04, bd), labBlueStripMat);
+    fStrip.position.set(bx, 0.33, bz);
+    labGroup.add(fStrip);
+  }
+
+  // Helper to build gleaming White Lab Walls with signature dual Blue Horizontal Strips + solid colliders!
+  function addLabWall(x1, z1, x2, z2, height = 6.8, isGlass = false, blueStrips = true, tag = 'lab_wall') {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const cx = (x1 + x2) / 2;
+    const cz = (z1 + z2) / 2;
+    const rotY = -Math.atan2(z2 - z1, x2 - x1);
+    const thickness = isGlass ? 0.28 : 0.62;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(len, height, thickness), isGlass ? labGlassMat : labWhiteMat);
+    wall.position.set(cx, height / 2 + 0.25, cz);
+    wall.rotation.y = rotY;
+    wall.castShadow = !isGlass;
+    wall.receiveShadow = true;
+    labGroup.add(wall);
+
+    if (blueStrips) {
+      for (const sy of [1.25, height - 0.62]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, isGlass ? 0.16 : 0.42, thickness + 0.1), labBlueStripMat);
+        strip.position.set(cx, sy + 0.25, cz);
+        strip.rotation.y = rotY;
+        labGroup.add(strip);
+      }
+    }
+    if (isGlass) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.1, 0.24, thickness + 0.12), labDarkSteelMat);
+      cap.position.set(cx, height + 0.25, cz);
+      cap.rotation.y = rotY;
+      labGroup.add(cap);
+    }
+    addBoxCollider(
+      colliders,
+      Math.min(x1, x2) - 0.36,
+      Math.max(x1, x2) + 0.36,
+      Math.min(z1, z2) - 0.36,
+      Math.max(z1, z2) + 0.36,
+      height + 0.6,
+      tag
+    );
+  }
+
+  // Outer Perimeter Walls (Big White Building with Blue Strips!)
+  // South Entrance Wall (z = -70) with wide glass sliding doors (locked from inside bay, openable entrance lobby)
+  addLabWall(-42, -70, -13, -70, 7.2, false, true);
+  addLabWall(-1, -70, 28, -70, 7.2, false, true);
+  // Glass entrance transom & blue-striped clinical canopy
+  const labCanopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.42, 4.6), labWhiteMat);
+  labCanopy.position.set(-7, 5.4, -67.8);
+  labCanopy.castShadow = true;
+  const labCanopyStrip = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.22, 4.72), labBlueStripMat);
+  labCanopyStrip.position.set(-7, 5.64, -67.8);
+  labGroup.add(labCanopy, labCanopyStrip);
+
+  const labSignTex = createSignTexture('APEX BIO-RESEARCH LAB', 'SPECIMEN OBSERVATION · AUTHORIZED PERSONNEL', '#f4f9ff', '#0b5fd6');
+  const labFrontSign = new THREE.Mesh(
+    new THREE.BoxGeometry(14.5, 2.1, 0.35),
+    new THREE.MeshStandardMaterial({ map: labSignTex, roughness: 0.32 })
+  );
+  labFrontSign.position.set(-7, 6.75, -69.5);
+  labGroup.add(labFrontSign);
+
+  // West Wall (x = -42) & North Wall (z = -134)
+  addLabWall(-42, -134, -42, -70, 7.2, false, true);
+  addLabWall(-42, -134, 28, -134, 7.2, false, true);
+  // East Wall (x = +28) — with openable Exterior Vent #2 Duct gap at z = -131.2 .. -126.8!
+  addLabWall(28, -134, 28, -131.2, 7.2, false, true);
+  addLabWall(28, -126.8, 28, -70, 7.2, false, true);
+
+  // Cutaway White-and-Blue Roof with Rooftop HVAC Chillers, Satellite Dish & Skylights (auto-hides when inside!)
+  const labRoofSlab = new THREE.Mesh(new THREE.BoxGeometry(labW + 1.4, 0.55, labD + 1.4), labWhiteMat);
+  labRoofSlab.position.set(labCX, 7.65, labCZ);
+  labRoofSlab.castShadow = true;
+  const labRoofTrim = new THREE.Mesh(new THREE.BoxGeometry(labW + 1.7, 0.32, labD + 1.7), labBlueStripMat);
+  labRoofTrim.position.set(labCX, 7.42, labCZ);
+  labRoofGroup.add(labRoofSlab, labRoofTrim);
+  for (const [hx, hz] of [[-26, -86], [10, -86], [-18, -114], [14, -114]]) {
+    const hvac = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.2, 4.6), labDuctMat);
+    hvac.position.set(hx, 8.95, hz);
+    hvac.castShadow = true;
+    const hvacStrip = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.25, 4.7), labBlueStripMat);
+    hvacStrip.position.set(hx, 9.7, hz);
+    labRoofGroup.add(hvac, hvacStrip);
+  }
+
+  // Cool Clinical Interior Lighting inside the Lab
+  const labLightA = new THREE.PointLight(0xd8efff, 1.8, 52, 1.4);
+  labLightA.position.set(-24, 6.2, -110);
+  const labLightB = new THREE.PointLight(0xd8efff, 1.8, 52, 1.4);
+  labLightB.position.set(8, 6.2, -98);
+  labGroup.add(labLightA, labLightB);
+
+  // === YOUR GLASS BIO-CONTAINMENT OBSERVATION BAY (x: -36..-18, z: -124..-104) ===
+  // West wall (-36) solid white/blue, East (-18) & South (-104) clear observation glass so scientists study you!
+  addLabWall(-36, -124, -36, -104, 5.8, false, true);
+  addLabWall(-18, -124, -18, -104, 5.8, true, true);
+  addLabWall(-36, -104, -18, -104, 5.8, true, true);
+  // North wall of your bay (z = -124) with Breakable Air Vent #1 gap at x = -29.2 .. -24.8!
+  addLabWall(-36, -124, -29.2, -124, 5.8, false, true);
+  addLabWall(-24.8, -124, -18, -124, 5.8, false, true);
+
+  // Inside your bay: Clinical Observation Pad, Stainless Water Bowl & Glowing ECG Vital Monitor Screen!
+  const bayPad = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.16, 20), new THREE.MeshStandardMaterial({ color: 0xd0e7f7, roughness: 0.6 }));
+  bayPad.position.set(-27, 0.36, -114);
+  const bayRing = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.08, 8, 28), labBlueStripMat);
+  bayRing.rotation.x = Math.PI / 2;
+  bayRing.position.set(-27, 0.38, -114);
+  const ecgTex = createSignTexture('VITALS · SPECIMEN #01', 'BPM 88 · SCANNING · TAG ACTIVE', '#0a1f36', '#4ef7ff');
+  const ecgScreen = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.7, 0.16), new THREE.MeshStandardMaterial({ map: ecgTex, emissive: 0x165e8a, emissiveIntensity: 0.55 }));
+  ecgScreen.position.set(-35.4, 3.1, -114);
+  ecgScreen.rotation.y = Math.PI / 2;
+  labGroup.add(bayPad, bayRing, ecgScreen);
+
+  // === INTERNAL CRAWLABLE 3D LAB VENTILATION TUNNEL (x: -32..28, z: -133.5..-124.5) ===
+  // Runs RIGHT INSIDE the North service wing of the Lab from your bay all the way East to the exit grate!
+  const labTunnelFloor = new THREE.Mesh(new THREE.BoxGeometry(61, 0.2, 8.6), labDuctMat);
+  labTunnelFloor.position.set(-2, 0.36, -129);
+  labTunnelFloor.receiveShadow = true;
+  labGroup.add(labTunnelFloor);
+  // South duct separation wall dividing the Tunnel (z: -134..-124.5) from the Main Lab floor (z: -124..-70)
+  addLabWall(-18, -124.5, 28, -124.5, 5.2, false, true);
+  // Glowing blue LED guide strips & ribbed metal arches inside the Vent Tunnel!
+  for (let tx = -28; tx <= 24; tx += 6.5) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.14, 8, 16, Math.PI), labDarkSteelMat);
+    rib.position.set(tx, 0.4, -129);
+    rib.rotation.y = Math.PI / 2;
+    const led = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.18), labBlueStripMat);
+    led.position.set(tx, 3.4, -129);
+    labGroup.add(rib, led);
+  }
+  // Spinning 3D Ventilation Exhaust Fan inside the Lab Tunnel!
+  const labTunnelFan = new THREE.Group();
+  labTunnelFan.position.set(2, 2.9, -133.3);
+  for (let fb = 0; fb < 4; fb++) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.85, 0.08), labDarkSteelMat);
+    blade.rotation.z = (fb * Math.PI) / 2;
+    labTunnelFan.add(blade);
+  }
+  labGroup.add(labTunnelFan);
+
+  // Breakable Metal Air Vent Grate #1 (Inside Your Containment Bay -> Opens into the Lab Vent Tunnel!)
+  const labVent1Group = new THREE.Group();
+  labVent1Group.position.set(LAB_BOUNDS.vent1X, 1.55, LAB_BOUNDS.vent1Z);
+  const vFrame1 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.7, 0.34), labDarkSteelMat);
+  labVent1Group.add(vFrame1);
+  for (let slat = -0.9; slat <= 0.9; slat += 0.36) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 0.42), new THREE.MeshStandardMaterial({ color: 0x7ef2ff, emissive: 0x1680b8, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.25 }));
+    bar.position.y = slat;
+    labVent1Group.add(bar);
+  }
+  const vSignTex1 = createSignTexture('AIR VENT · HIT (F)', 'BREAK TO ENTER LAB TUNNEL', '#163047', '#7ef7ff');
+  const vSign1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 0.1), new THREE.MeshStandardMaterial({ map: vSignTex1, roughness: 0.4 }));
+  vSign1.position.set(0, 1.8, 0.24);
+  labVent1Group.add(vSign1);
+  labGroup.add(labVent1Group);
+
+  const labVent1Collider = {
+    minX: LAB_BOUNDS.vent1X - 2.35,
+    maxX: LAB_BOUNDS.vent1X + 2.35,
+    minZ: LAB_BOUNDS.vent1Z - 0.55,
+    maxZ: LAB_BOUNDS.vent1Z + 0.55,
+    height: 6.2,
+    tag: 'lab_wall',
+  };
+  colliders.push(labVent1Collider);
+
+  // Breakable Metal Air Vent Grate #2 (East End of Lab Vent Tunnel -> Blasts Open Straight Outside!)
+  const labVent2Group = new THREE.Group();
+  labVent2Group.position.set(LAB_BOUNDS.vent2X, 1.55, LAB_BOUNDS.vent2Z);
+  labVent2Group.rotation.y = Math.PI / 2;
+  const vFrame2 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.7, 0.34), labDarkSteelMat);
+  labVent2Group.add(vFrame2);
+  for (let slat = -0.9; slat <= 0.9; slat += 0.36) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 0.42), new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xb87616, emissiveIntensity: 0.5, metalness: 0.75, roughness: 0.25 }));
+    bar.position.y = slat;
+    labVent2Group.add(bar);
+  }
+  const vSignTex2 = createSignTexture('EXIT VENT · HIT (F)', 'BREAK TO ESCAPE LAB!', '#2b2414', '#ffe57f');
+  const vSign2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 0.1), new THREE.MeshStandardMaterial({ map: vSignTex2, roughness: 0.4 }));
+  vSign2.position.set(0, 1.8, -0.24);
+  vSign2.rotation.y = Math.PI;
+  labVent2Group.add(vSign2);
+  labGroup.add(labVent2Group);
+
+  const labVent2Collider = {
+    minX: LAB_BOUNDS.vent2X - 0.55,
+    maxX: LAB_BOUNDS.vent2X + 0.55,
+    minZ: LAB_BOUNDS.vent2Z - 2.35,
+    maxZ: LAB_BOUNDS.vent2Z + 2.35,
+    height: 6.2,
+    tag: 'lab_wall',
+  };
+  colliders.push(labVent2Collider);
+
+  let labVent1Broken = false;
+  let labVent2Broken = false;
+  function setLabVent1Broken(broken) {
+    labVent1Broken = !!broken;
+    labVent1Group.visible = !labVent1Broken;
+    labVent1Collider.height = labVent1Broken ? -10 : 6.2;
+  }
+  function setLabVent2Broken(broken) {
+    labVent2Broken = !!broken;
+    labVent2Group.visible = !labVent2Broken;
+    labVent2Collider.height = labVent2Broken ? -10 : 6.2;
+  }
+
+  // === 5 OTHER LIVING 3D ANIMALS INSIDE REALISTIC GLASS LAB STUDY BAYS ===
+  const labStudyAnimals = [];
+  const labSpecimenSpecs = [
+    { id: 'red_panda', cx: -6, cz: -115, rx: 1.6, rz: 1.5, phase: 0.3 },
+    { id: 'fox', cx: 8, cz: -115, rx: 1.7, rz: 1.5, phase: 1.4 },
+    { id: 'wolf', cx: 20, cz: -115, rx: 1.6, rz: 1.5, phase: 2.5 },
+    { id: 'owl', cx: 20, cz: -95, rx: 1.5, rz: 1.5, phase: 3.6 },
+    { id: 'platypus', cx: 20, cz: -80, rx: 1.6, rz: 1.4, phase: 4.7 },
+  ];
+  for (const sp of labSpecimenSpecs) {
+    // Glass observation pod enclosure + blue LED base ring + vital monitor
+    const podBase = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.22, 8.2), labWhiteMat);
+    podBase.position.set(sp.cx, 0.34, sp.cz);
+    const podGlass = new THREE.Mesh(new THREE.BoxGeometry(8.0, 4.6, 8.0), labGlassMat);
+    podGlass.position.set(sp.cx, 2.7, sp.cz);
+    const podStrip = new THREE.Mesh(new THREE.BoxGeometry(8.16, 0.22, 8.16), labBlueStripMat);
+    podStrip.position.set(sp.cx, 4.95, sp.cz);
+    labGroup.add(podBase, podGlass, podStrip);
+    addBoxCollider(colliders, sp.cx - 4.1, sp.cx + 4.1, sp.cz - 4.1, sp.cz + 4.1, 5.2, 'lab_wall');
+
+    const rig = buildAnimalModel(sp.id);
+    rig.root.position.set(sp.cx, 0.45, sp.cz);
+    labGroup.add(rig.root);
+    labStudyAnimals.push({ ...sp, rig });
+  }
+
+  // === 6 REALISTIC LAB WORKSTATIONS (Microscopes, Glowing Test Tubes, Monitors, Centrifuges & Carts!) ===
+  const tubeColors = [0x3bf5ff, 0x4cff8f, 0xffd245, 0x5c8aff];
+  for (const [bx, bz] of [
+    [-26, -86], [-10, -86], [4, -86],
+    [-26, -77], [4, -98], [-10, -101],
+  ]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.15, 1.75), labWhiteMat);
+    bench.position.set(bx, 0.85, bz);
+    bench.castShadow = true;
+    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(4.46, 0.12, 1.8), labBlueStripMat);
+    topStrip.position.set(bx, 1.44, bz);
+    // 3D Microscope
+    const mBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.46), labDarkSteelMat);
+    mBase.position.set(bx - 1.2, 1.56, bz);
+    const mArm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.62, 8), labWhiteMat);
+    mArm.position.set(bx - 1.2, 1.9, bz - 0.1);
+    mArm.rotation.x = 0.28;
+    // Dual Holographic/Blue Lab Computer Screen
+    const mon = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.65, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x0e2847, emissive: 0x269eff, emissiveIntensity: 0.85, roughness: 0.2 })
+    );
+    mon.position.set(bx + 0.15, 1.95, bz - 0.35);
+    labGroup.add(bench, topStrip, mBase, mArm, mon);
+    // 4 Glowing Glass Test Tubes in a Steel Rack!
+    for (let ti = 0; ti < 4; ti++) {
+      const tube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 0.42, 8),
+        new THREE.MeshStandardMaterial({ color: tubeColors[ti], emissive: tubeColors[ti], emissiveIntensity: 0.65, transparent: true, opacity: 0.88 })
+      );
+      tube.position.set(bx + 1.15 + ti * 0.2, 1.72, bz + 0.15);
+      labGroup.add(tube);
+    }
+    addBoxCollider(colliders, bx - 2.3, bx + 2.3, bz - 0.95, bz + 0.95, 1.9, 'furniture');
+  }
+
+  // === 10 ANIMATED WHITE-COAT LAB SCIENTISTS INSIDE THE LAB STUDYING YOU & OTHER ANIMALS! ===
+  const labScientists = [];
+  function buildLabScientistMesh(skinHex, hairHex) {
+    const g = new THREE.Group();
+    const coatMat = new THREE.MeshStandardMaterial({ color: 0xf7fbff, roughness: 0.65 });
+    const blueTrim = new THREE.MeshStandardMaterial({ color: 0x1c7ef2, roughness: 0.5 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x4db8ff, roughness: 0.45 });
+    const skinM = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.65 });
+    const hairM = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
+
+    const legs = [];
+    for (const s of [-1, 1]) {
+      const lp = new THREE.Group();
+      lp.position.set(s * 0.15, 0.9, 0);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.65, 6, 8), new THREE.MeshStandardMaterial({ color: 0x2c3c4f, roughness: 0.85 }));
+      leg.position.y = -0.4;
+      lp.add(leg);
+      g.add(lp);
+      legs.push(lp);
+    }
+    // Crisp White Lab Coat with Signature Blue Stripe Trim!
+    const coat = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.68, 8, 12), coatMat);
+    coat.position.y = 1.38;
+    coat.scale.set(1.1, 1.0, 0.78);
+    coat.castShadow = true;
+    const blueBand = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 14), blueTrim);
+    blueBand.scale.set(1.06, 1, 0.78);
+    blueBand.position.y = 1.18;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), skinM);
+    head.position.y = 2.08;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
+    hair.position.y = 2.12;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.06), new THREE.MeshStandardMaterial({ color: 0x8ce8ff, transparent: true, opacity: 0.65 }));
+    visor.position.set(0, 2.1, 0.21);
+
+    const arms = [];
+    for (const s of [-1, 1]) {
+      const ap = new THREE.Group();
+      ap.position.set(s * 0.35, 1.68, 0);
+      const slv = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.45, 6, 8), coatMat);
+      slv.position.y = -0.25;
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), gloveMat);
+      glove.position.y = -0.52;
+      ap.add(slv, glove);
+      g.add(ap);
+      arms.push(ap);
+    }
+    // 3D Lab Clipboard in right hand for studying specimens!
+    const clipboard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.04), new THREE.MeshStandardMaterial({ color: 0x1e6bd6, roughness: 0.55 }));
+    clipboard.position.set(0, -0.45, 0.24);
+    clipboard.rotation.x = -0.6;
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.05), coatMat);
+    paper.position.copy(clipboard.position);
+    paper.rotation.copy(clipboard.rotation);
+    arms[1].add(clipboard, paper);
+
+    g.add(coat, blueBand, head, hair, visor);
+    return { root: g, legs, arms };
+  }
+
+  const scientistDefs = [
+    // 4 Scientists stationed right outside YOUR glass bay watching & studying you!
+    { x: -16.2, z: -115, watchBay: true, skin: 0xf0c29e, hair: 0x2b1d14, name: 'Dr. Vance' },
+    { x: -16.2, z: -110, watchBay: true, skin: 0xd99b72, hair: 0x1a1512, name: 'Dr. Chen' },
+    { x: -24.5, z: -101.8, watchBay: true, skin: 0xe6b58f, hair: 0x6b4226, name: 'Dr. Patel' },
+    { x: -30.5, z: -101.8, watchBay: true, skin: 0x9c6848, hair: 0x141210, name: 'Dr. Brooks' },
+    // 6 Roaming Scientists inspecting workstations & the other 5 animal pods!
+    { x: -12, z: -94, waypoints: [new THREE.Vector3(-12, 0.34, -94), new THREE.Vector3(-16, 0.34, -108), new THREE.Vector3(2, 0.34, -94)], skin: 0xf2c8a4, hair: 0x4f321e, name: 'Dr. Rivera' },
+    { x: 6, z: -105, waypoints: [new THREE.Vector3(6, 0.34, -105), new THREE.Vector3(12, 0.34, -114), new THREE.Vector3(12, 0.34, -92)], skin: 0xc98b63, hair: 0x181512, name: 'Dr. Kim' },
+    { x: 12, z: -84, waypoints: [new THREE.Vector3(12, 0.34, -84), new THREE.Vector3(-4, 0.34, -80), new THREE.Vector3(12, 0.34, -98)], skin: 0xe8b896, hair: 0x7d4c24, name: 'Dr. Novak' },
+    { x: -20, z: -82, waypoints: [new THREE.Vector3(-20, 0.34, -82), new THREE.Vector3(-28, 0.34, -98), new THREE.Vector3(-14, 0.34, -76)], skin: 0xb57c58, hair: 0x1e1815, name: 'Dr. Alvarez' },
+    { x: -4, z: -76, waypoints: [new THREE.Vector3(-4, 0.34, -76), new THREE.Vector3(-16, 0.34, -102), new THREE.Vector3(8, 0.34, -76)], skin: 0xedd0b4, hair: 0x9e7438, name: 'Dr. Lin' },
+    { x: 13, z: -106, waypoints: [new THREE.Vector3(13, 0.34, -106), new THREE.Vector3(13, 0.34, -78), new THREE.Vector3(-2, 0.34, -106)], skin: 0xdba078, hair: 0x261a14, name: 'Dr. Okafor' },
+  ];
+  scientistDefs.forEach((sd, idx) => {
+    const rig = buildLabScientistMesh(sd.skin, sd.hair);
+    const startPos = new THREE.Vector3(sd.x, 0.34, sd.z);
+    rig.root.position.copy(startPos);
+    labGroup.add(rig.root);
+    labScientists.push({
+      ...sd,
+      rig,
+      pos: startPos,
+      wpIdx: 1,
+      phase: idx * 1.1,
+    });
+  });
+
+  // =========================================================================
+  // 16. INTERACTIVE FUN & PHYSICS TOYS (3 Bouncy Trampolines + 6 Kickable 3D Balls!)
+  // =========================================================================
+  const trampolines = [];
+  const trampFrameMat = new THREE.MeshStandardMaterial({ color: 0x2e3844, metalness: 0.72, roughness: 0.35 });
+  const trampPadMat = new THREE.MeshStandardMaterial({ color: 0x1f8fff, roughness: 0.48 });
+  const trampMatMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.85 });
+  for (const [tx, tz, power] of [
+    [-16, -20.5, 20.5], // Owner's House Backyard Trampoline!
+    [30, 6.5, 21.5],    // Neighborhood Park Super-Bouncer!
+    [122, 14, 22.0],    // Sandy Beach Coastal Trampoline!
+  ]) {
+    const ty = getTerrainHeight(tx, tz);
+    const tg = new THREE.Group();
+    tg.position.set(tx, ty, tz);
+    const pad = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.28, 10, 26), trampPadMat);
+    pad.rotation.x = Math.PI / 2;
+    pad.position.y = 0.82;
+    pad.castShadow = true;
+    const matMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.12, 2.12, 0.1, 24), trampMatMat);
+    matMesh.position.y = 0.82;
+    matMesh.receiveShadow = true;
+    tg.add(pad, matMesh);
+    for (let li = 0; li < 6; li++) {
+      const a = (li / 6) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.85, 6), trampFrameMat);
+      leg.position.set(Math.cos(a) * 2.15, 0.42, Math.sin(a) * 2.15);
+      tg.add(leg);
+    }
+    scene.add(tg);
+    trampolines.push({ group: tg, matMesh, x: tx, y: ty, z: tz, radius: 2.35, power, bounceAnim: 0, cooldown: 0 });
+  }
+
+  // 6 Kickable / Bouncing Realistic 3D Balls (Soccer Balls in House Yard & Park, Beach Balls on the Coast!)
+  const physicsBalls = [];
+  const ballSpecs = [
+    { x: -11, z: 18, kind: 'soccer', colorA: 0xf7f7f7, colorB: 0x1b1e24, radius: 0.48 },
+    { x: 10, z: -19, kind: 'soccer', colorA: 0xf7f7f7, colorB: 0x1b1e24, radius: 0.48 },
+    { x: 26, z: 12, kind: 'soccer', colorA: 0xffe44d, colorB: 0x22262e, radius: 0.5 },
+    { x: 132, z: 22, kind: 'beach', colorA: 0xff4c5b, colorB: 0x3bd4ff, radius: 0.62 },
+    { x: 136, z: -6, kind: 'beach', colorA: 0xffcf33, colorB: 0x45e88b, radius: 0.62 },
+    { x: 128, z: 42, kind: 'beach', colorA: 0x9b6bff, colorB: 0xff77aa, radius: 0.62 },
+  ];
+  for (const bs of ballSpecs) {
+    const bg = new THREE.Group();
+    const s1 = new THREE.Mesh(
+      new THREE.SphereGeometry(bs.radius, 16, 14),
+      new THREE.MeshStandardMaterial({ color: bs.colorA, roughness: 0.35, metalness: 0.05 })
+    );
+    s1.castShadow = true;
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(bs.radius * 0.96, bs.radius * 0.14, 8, 18),
+      new THREE.MeshStandardMaterial({ color: bs.colorB, roughness: 0.45 })
+    );
+    const band2 = band.clone();
+    band2.rotation.y = Math.PI / 2;
+    bg.add(s1, band, band2);
+    const by = getTerrainHeight(bs.x, bs.z) + bs.radius;
+    bg.position.set(bs.x, by, bs.z);
+    scene.add(bg);
+    physicsBalls.push({
+      group: bg,
+      kind: bs.kind,
+      radius: bs.radius,
+      pos: new THREE.Vector3(bs.x, by, bs.z),
+      vel: new THREE.Vector3(),
+      kickCooldown: 0,
+    });
+  }
+
+  function updateInteractiveToys(dt, elapsed, playerPos, playerVel, isBurrowed, isUnderwater, onTrampolineBounce, onBallKick) {
+    // 1. Bouncy 3D Trampolines!
+    for (const tr of trampolines) {
+      if (tr.cooldown > 0) tr.cooldown = Math.max(0, tr.cooldown - dt);
+      if (tr.bounceAnim > 0) {
+        tr.bounceAnim = Math.max(0, tr.bounceAnim - dt * 4.5);
+        tr.matMesh.position.y = 0.82 - Math.sin(tr.bounceAnim * Math.PI) * 0.32;
+      } else {
+        tr.matMesh.position.y = 0.82;
+      }
+      if (!isBurrowed && !isUnderwater && tr.cooldown <= 0) {
+        const d = Math.hypot(playerPos.x - tr.x, playerPos.z - tr.z);
+        if (d < tr.radius && playerPos.y >= tr.y - 0.2 && playerPos.y <= tr.y + 1.45 && playerVel.y <= 3.5) {
+          tr.cooldown = 0.55;
+          tr.bounceAnim = 1.0;
+          if (onTrampolineBounce) onTrampolineBounce(tr);
+        }
+      }
+    }
+
+    // 2. Kickable / Bouncing 3D Physics Balls!
+    for (const ball of physicsBalls) {
+      if (ball.kickCooldown > 0) ball.kickCooldown = Math.max(0, ball.kickCooldown - dt);
+      if (!isBurrowed) {
+        const dx = ball.pos.x - playerPos.x;
+        const dz = ball.pos.z - playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        const dy = Math.abs(ball.pos.y - (playerPos.y + 0.5));
+        if (dist < ball.radius + 0.88 && dy < 1.35) {
+          const nx = dist > 0.01 ? dx / dist : Math.sin(elapsed);
+          const nz = dist > 0.01 ? dz / dist : Math.cos(elapsed);
+          const pSpeed = Math.hypot(playerVel.x, playerVel.z);
+          const kickForce = Math.max(10.5, pSpeed * 1.45);
+          ball.vel.x = nx * kickForce + playerVel.x * 0.45;
+          ball.vel.z = nz * kickForce + playerVel.z * 0.45;
+          ball.vel.y = Math.max(ball.vel.y, 4.8 + Math.min(5.5, pSpeed * 0.35));
+          if (ball.kickCooldown <= 0) {
+            ball.kickCooldown = 0.42;
+            if (onBallKick) onBallKick(ball);
+          }
+        }
+      }
+
+      // Gravity, friction, ground bounce & solid wall reflection!
+      ball.vel.y -= 20 * dt;
+      const preX = ball.pos.x + ball.vel.x * dt;
+      const preZ = ball.pos.z + ball.vel.z * dt;
+      ball.pos.x = preX;
+      ball.pos.y += ball.vel.y * dt;
+      ball.pos.z = preZ;
+      resolveCollisions(ball.pos, ball.radius, false);
+      if (Math.abs(ball.pos.x - preX) > 0.02) ball.vel.x *= -0.68;
+      if (Math.abs(ball.pos.z - preZ) > 0.02) ball.vel.z *= -0.68;
+
+      const gy = getTerrainHeight(ball.pos.x, ball.pos.z);
+      const wd = getWaterDepthAt(ball.pos.x, ball.pos.z);
+      const floorY = wd > 0.15 ? WATER_LEVEL + ball.radius * 0.4 : gy + ball.radius;
+      if (ball.pos.y <= floorY) {
+        ball.pos.y = floorY;
+        if (ball.vel.y < -1.8) {
+          ball.vel.y = -ball.vel.y * (ball.kind === 'beach' ? 0.72 : 0.58);
+        } else {
+          ball.vel.y = 0;
+        }
+        const drag = ball.kind === 'beach' ? 1.15 : 1.75;
+        ball.vel.x *= Math.max(0, 1 - drag * dt);
+        ball.vel.z *= Math.max(0, 1 - drag * dt);
+      }
+      ball.group.position.copy(ball.pos);
+      ball.group.rotation.x += (ball.vel.z * dt) / ball.radius;
+      ball.group.rotation.z -= (ball.vel.x * dt) / ball.radius;
+    }
+  }
+
+  // Per-frame world updates (GLSL ocean waves, GPU wind grass, fireplace flicker, road cars + horns, Lab cutaway/scientists/animals, surf waves, birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
+  function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0, onCarHorn = null) {
     waterTex.offset.x = elapsed * 0.036;
     waterTex.offset.y = Math.sin(elapsed * 0.42) * 0.09;
 
@@ -4173,9 +4787,10 @@ export function createWorld(scene, skyScene = scene) {
     kitchenWarmLight.intensity = 1.2 + nightFactor * 1.4;
     headlightMat.emissiveIntensity = 0.8 + nightFactor * 2.2;
 
-    // Drive all 14 realistic 3D neighborhood cars strictly along right-hand road lanes with braking & spinning wheels!
+    // Drive all 14 realistic 3D neighborhood cars strictly along right-hand road lanes with braking, horns & spinning wheels!
     for (let ci = 0; ci < roadCars.length; ci++) {
       const car = roadCars[ci];
+      if (car.hornCd > 0) car.hornCd = Math.max(0, car.hornCd - dt);
       const wp = car.pts[car.wpIdx];
       const cdx = wp[0] - car.pos.x;
       const cdz = wp[1] - car.pos.z;
@@ -4186,13 +4801,21 @@ export function createWorld(scene, skyScene = scene) {
         const fx = cdx / cDist;
         const fz = cdz / cDist;
         let blocked = false;
-        // Politely brake if the player is right on the road ahead of this car!
+        let blockedByPlayer = false;
+        // Politely brake & honk if the player steps right onto the road ahead of this car!
         if (!isBurrowed && playerPos.y < 2.6) {
           const pdx = playerPos.x - car.pos.x;
           const pdz = playerPos.z - car.pos.z;
           const fwdDist = pdx * fx + pdz * fz;
           const latDist = Math.abs(pdx * (-fz) + pdz * fx);
-          if (fwdDist > 1.2 && fwdDist < 7.2 && latDist < 2.2) blocked = true;
+          if (fwdDist > 1.2 && fwdDist < 7.2 && latDist < 2.2) {
+            blocked = true;
+            blockedByPlayer = true;
+          }
+        }
+        if (blockedByPlayer && car.curSpeed > 4.5 && !car.hornCd) {
+          car.hornCd = 3.2;
+          if (onCarHorn) onCarHorn(car);
         }
         // Keep realistic following distance behind any car ahead in the same lane!
         if (!blocked) {
@@ -4235,6 +4858,63 @@ export function createWorld(scene, skyScene = scene) {
         car.collider.maxX = car.pos.x + hx;
         car.collider.minZ = car.pos.z - hz;
         car.collider.maxZ = car.pos.z + hz;
+      }
+    }
+
+    // Spin the Lab Ventilation Tunnel exhaust fan & hide Lab Roof when inside!
+    labTunnelFan.rotation.z = elapsed * 4.8;
+    const insideLabNow = isInsideLab(playerPos.x, playerPos.z) && playerPos.y < 7.2;
+    labRoofGroup.visible = !insideLabNow;
+
+    // Animate the 5 living 3D animals inside the Research Lab's glass study bays!
+    for (const sa of labStudyAnimals) {
+      const t = elapsed * 0.8 + sa.phase;
+      const nx = sa.cx + Math.cos(t) * sa.rx;
+      const nz = sa.cz + Math.sin(t) * sa.rz;
+      sa.rig.root.position.set(nx, 0.46, nz);
+      sa.rig.root.rotation.y = -t;
+      animateAnimal(sa.rig, {
+        time: elapsed + sa.phase,
+        speedRatio: 0.44,
+        isGrounded: true,
+        isFlying: false,
+        isUnderwater: false,
+        isBurrowed: false,
+        isCrouching: false,
+        attackTimer: 0,
+        specialTimer: 0,
+        ragdollTimer: 0,
+        animalId: sa.id,
+      });
+    }
+
+    // Animate all 10 White-Coat Lab Scientists studying you & roaming the Lab!
+    for (const sc of labScientists) {
+      if (sc.watchBay) {
+        // Turn directly toward the player if inside the Lab (or toward the containment pad) & jot clipboard notes!
+        const lookX = insideLabNow ? playerPos.x : LAB_BOUNDS.dropPos.x;
+        const lookZ = insideLabNow ? playerPos.z : LAB_BOUNDS.dropPos.z;
+        sc.rig.root.rotation.y = Math.atan2(lookX - sc.pos.x, lookZ - sc.pos.z);
+        sc.rig.arms[1].rotation.x = -0.65 + Math.sin(elapsed * 4.5 + sc.phase) * 0.14;
+        sc.rig.arms[0].rotation.x = -0.3 + Math.cos(elapsed * 2.2 + sc.phase) * 0.1;
+      } else if (sc.waypoints) {
+        const goal = sc.waypoints[sc.wpIdx];
+        const dx = goal.x - sc.pos.x;
+        const dz = goal.z - sc.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.8) {
+          sc.pos.x += (dx / dist) * 2.6 * dt;
+          sc.pos.z += (dz / dist) * 2.6 * dt;
+          resolveCollisions(sc.pos, 0.48, false);
+          sc.rig.root.position.copy(sc.pos);
+          sc.rig.root.rotation.y = Math.atan2(dx, dz);
+          const sw = Math.sin(elapsed * 6.5 + sc.phase) * 0.42;
+          sc.rig.legs[0].rotation.x = sw;
+          sc.rig.legs[1].rotation.x = -sw;
+          sc.rig.arms[1].rotation.x = -0.52;
+        } else {
+          sc.wpIdx = (sc.wpIdx + 1) % sc.waypoints.length;
+        }
       }
     }
 
@@ -4594,6 +5274,12 @@ export function createWorld(scene, skyScene = scene) {
     isFoodBowlFull: () => foodBowlFull,
     setPoundVentBroken,
     isPoundVentBroken: () => poundVentBroken,
+    setLabVent1Broken,
+    isLabVent1Broken: () => labVent1Broken,
+    setLabVent2Broken,
+    isLabVent2Broken: () => labVent2Broken,
+    updateInteractiveToys,
+    labScientists,
     updateMainAdoptionAdopters,
     spawnBurrowMound,
     resolveCollisions,

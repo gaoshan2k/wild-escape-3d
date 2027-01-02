@@ -1639,6 +1639,30 @@ const LAND_SAFE_AQUATIC_IDS = new Set([
 ]);
 const OCEAN_SPAWN_AMPHIBIOUS_IDS = new Set(['seal', 'penguin', 'turtle', 'walrus', 'sea_lion']);
 
+const BIG_ANIMAL_IDS = new Set([
+  'elephant', 'lion', 'tiger', 'bear', 'polar_bear', 'giraffe', 'hippo', 'rhino', 'dragon',
+  'horse', 'moose', 'bison', 'camel', 'gorilla', 'alligator', 'crocodile', 'zebra', 'elk',
+  'walrus', 'whale', 'orca', 'shark', 'great_white', 'killer_whale', 'blue_whale', 'humpback',
+  'hammerhead', 'tiger_shark', 'cow', 'buffalo', 'yak', 'ostrich', 'panda', 'grizzly_bear',
+  'kodiak_bear', 'komodo_dragon', 'manta_ray', 'narwhal', 'beluga', 'manatee', 'clydesdale',
+]);
+const SMALL_ANIMAL_IDS = new Set([
+  'hamster', 'dwarf_hamster', 'flying_squirrel', 'platypus', 'squirrel', 'rabbit', 'cat',
+  'hedgehog', 'hummingbird', 'crow', 'bat', 'owl', 'falcon', 'pigeon', 'parrot', 'robin',
+  'blue_jay', 'toucan', 'puffin', 'ferret', 'meerkat', 'raccoon', 'red_panda', 'skunk',
+  'badger', 'gecko', 'frog', 'chinchilla', 'guinea_pig', 'mouse', 'chipmunk', 'mole',
+  'sugar_glider', 'clownfish', 'seahorse', 'pufferfish', 'crab', 'lobster', 'axolotl',
+  'duck', 'chicken', 'lemur', 'marmoset', 'fennec_fox', 'kiwi', 'kingfisher', 'canary',
+  'cockatoo', 'macaw', 'pika', 'jerboa', 'shrew', 'weasel', 'stoat', 'mink',
+]);
+
+export function getAnimalSizeClass(spec) {
+  if (!spec) return 'medium';
+  if (BIG_ANIMAL_IDS.has(spec.id) || (spec.scale && spec.scale >= 1.24)) return 'big';
+  if (SMALL_ANIMAL_IDS.has(spec.id) || (spec.scale && spec.scale <= 0.85)) return 'small';
+  return 'medium';
+}
+
 for (const a of ANIMALS) {
   if (SEMI_AQUATIC_EXTRA_SWIMMERS.has(a.id)) {
     a.canDiveUnderwater = true;
@@ -1648,6 +1672,8 @@ for (const a of ANIMALS) {
   a.spawnsInOcean = a.diesOnLand || OCEAN_SPAWN_AMPHIBIOUS_IDS.has(a.id);
   // Everything can pounce EXCEPT water creatures — except Hamsters & Otters CAN pounce!
   a.canPounce = !a.canDiveUnderwater || a.id === 'hamster' || a.id === 'dwarf_hamster' || a.id === 'otter';
+  a.sizeClass = getAnimalSizeClass(a);
+  a.labGrabbersNeeded = a.sizeClass === 'big' ? 4 : a.sizeClass === 'small' ? 1 : 2;
 }
 
 export function getAnimalSpec(id) {

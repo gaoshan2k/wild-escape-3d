@@ -1,4 +1,4 @@
-import { WORLD_RADIUS, getCoastlineX, ADOPTION_BOUNDS, HOUSE_BOUNDS, POUND_BOUNDS, OCEAN_ISLANDS } from './world.js';
+import { WORLD_RADIUS, getCoastlineX, ADOPTION_BOUNDS, HOUSE_BOUNDS, POUND_BOUNDS, LAB_BOUNDS, OCEAN_ISLANDS } from './world.js';
 import { ZOO_BOUNDS } from './zoo_and_prey.js';
 import { CITY_RADIUS, SHELTER_BOUNDS } from './city_server.js';
 
@@ -216,6 +216,27 @@ export function renderMapCanvas(canvas, state, mode = 'world') {
     (POUND_BOUNDS.maxX - POUND_BOUNDS.minX) * scale,
     (POUND_BOUNDS.maxZ - POUND_BOUNDS.minZ) * scale
   );
+
+  // Big Realistic White-and-Blue Bio-Research Lab (x: -42..28, z: -134..-70)
+  ctx.fillStyle = '#f4f9ff';
+  ctx.fillRect(
+    toX(LAB_BOUNDS.minX),
+    toY(LAB_BOUNDS.minZ),
+    (LAB_BOUNDS.maxX - LAB_BOUNDS.minX) * scale,
+    (LAB_BOUNDS.maxZ - LAB_BOUNDS.minZ) * scale
+  );
+  ctx.strokeStyle = '#1b88ff';
+  ctx.lineWidth = 2.0;
+  ctx.strokeRect(
+    toX(LAB_BOUNDS.minX),
+    toY(LAB_BOUNDS.minZ),
+    (LAB_BOUNDS.maxX - LAB_BOUNDS.minX) * scale,
+    (LAB_BOUNDS.maxZ - LAB_BOUNDS.minZ) * scale
+  );
+  ctx.fillStyle = '#0d56b3';
+  ctx.font = 'bold 9px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🧬 LAB', toX(-7), toY(-102) + 3);
 
   // 16 Realistic Neighbor Houses
   ctx.fillStyle = '#d4b48c';

@@ -587,6 +587,78 @@ html, body {
   font-size: 12.5px;
 }
 
+.lab-grab-banner {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(14, 52, 112, 0.96), rgba(18, 92, 168, 0.95));
+  border: 2px solid #7cd8ff;
+  box-shadow: 0 10px 30px rgba(18, 122, 230, 0.55);
+  color: #f4fbff;
+  font-size: 13.5px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.lab-struggle-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #4ade80, #fde047);
+  transition: width 0.08s ease;
+}
+
+.lab-struggle-btn {
+  background: linear-gradient(135deg, #0ea5e9, #22c55e);
+  border-color: #bbf7d0;
+  color: #03211a;
+  font-weight: 900;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+.lab-stab-countdown {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.28);
+  border: 1px solid rgba(252, 165, 165, 0.7);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.challenge-pill {
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(14, 28, 44, 0.76);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.combo-badge {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(239, 68, 68, 0.92));
+  border: 1px solid #fef08a;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+  color: #fffbeb;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
 .action-btn.locked {
   opacity: 0.42;
 }
