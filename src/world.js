@@ -190,6 +190,7 @@ export const LAB_BOUNDS = {
   minZ: -134,
   maxZ: -70,
   dropPos: new THREE.Vector3(-27, 0.35, -114),
+  releasePos: new THREE.Vector3(-7, 0.35, -62),
   bayMinX: -36,
   bayMaxX: -18,
   bayMinZ: -124,
@@ -4590,14 +4591,42 @@ export function createWorld(scene, skyScene = scene) {
     paper.rotation.copy(clipboard.rotation);
     arms[1].add(clipboard, paper);
 
+    // 3D Glowing Medical Syringe in left hand (visible when administering Lab shots & injections!)
+    const syringeMesh = new THREE.Group();
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.048, 0.34, 10),
+      new THREE.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.72, roughness: 0.15 })
+    );
+    barrel.rotation.x = Math.PI / 2;
+    const syringeFluidMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.95, roughness: 0.25 });
+    const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.24, 10), syringeFluidMat);
+    fluid.rotation.x = Math.PI / 2;
+    fluid.position.z = 0.03;
+    const needle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.012, 0.24, 6),
+      new THREE.MeshStandardMaterial({ color: 0xd6e4f0, metalness: 0.9, roughness: 0.15 })
+    );
+    needle.rotation.x = Math.PI / 2;
+    needle.position.z = 0.28;
+    const plunger = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, 0.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1e6bd6, roughness: 0.4 })
+    );
+    plunger.rotation.x = Math.PI / 2;
+    plunger.position.z = -0.22;
+    syringeMesh.add(barrel, fluid, needle, plunger);
+    syringeMesh.position.set(0, -0.48, 0.28);
+    syringeMesh.visible = false;
+    arms[0].add(syringeMesh);
+
     g.add(coat, blueBand, head, hair, visor);
-    return { root: g, legs, arms };
+    return { root: g, legs, arms, syringeMesh, syringeFluidMat };
   }
 
   const scientistDefs = [
     // 4 Scientists stationed right outside YOUR glass bay watching & studying you!
-    { x: -16.2, z: -115, watchBay: true, skin: 0xf0c29e, hair: 0x2b1d14, name: 'Dr. Vance' },
-    { x: -16.2, z: -110, watchBay: true, skin: 0xd99b72, hair: 0x1a1512, name: 'Dr. Chen' },
+    { x: -16.2, z: -115, watchBay: true, injector: true, skin: 0xf0c29e, hair: 0x2b1d14, name: 'Dr. Vance' },
+    { x: -16.2, z: -110, watchBay: true, injector: true, skin: 0xd99b72, hair: 0x1a1512, name: 'Dr. Chen' },
     { x: -24.5, z: -101.8, watchBay: true, skin: 0xe6b58f, hair: 0x6b4226, name: 'Dr. Patel' },
     { x: -30.5, z: -101.8, watchBay: true, skin: 0x9c6848, hair: 0x141210, name: 'Dr. Brooks' },
     // 6 Roaming Scientists inspecting workstations & the other 5 animal pods!
@@ -4616,6 +4645,7 @@ export function createWorld(scene, skyScene = scene) {
     labScientists.push({
       ...sd,
       rig,
+      homePos: startPos.clone(),
       pos: startPos,
       wpIdx: 1,
       phase: idx * 1.1,
@@ -4767,7 +4797,7 @@ export function createWorld(scene, skyScene = scene) {
   }
 
   // Per-frame world updates (GLSL ocean waves, GPU wind grass, fireplace flicker, road cars + horns, Lab cutaway/scientists/animals, surf waves, birds/butterflies/motes, fish, tokens, roof cutaway, bath water, lighthouse, snow, sanctuary)
-  function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0, onCarHorn = null) {
+  function update(dt, elapsed, playerPos, isBurrowed, unlocked, nightFactor = 0, onCarHorn = null, labStudyState = null) {
     waterTex.offset.x = elapsed * 0.036;
     waterTex.offset.y = Math.sin(elapsed * 0.42) * 0.09;
 
@@ -4888,15 +4918,47 @@ export function createWorld(scene, skyScene = scene) {
       });
     }
 
-    // Animate all 10 White-Coat Lab Scientists studying you & roaming the Lab!
+    // Animate all 10 White-Coat Lab Scientists studying you, administering 3D syringe shots & roaming the Lab!
+    const labInjectingNow = !!(labStudyState && labStudyState.injecting && insideLabNow);
+    const labSerumHex = (labStudyState && labStudyState.serumColor) || 0x38bdf8;
     for (const sc of labScientists) {
       if (sc.watchBay) {
-        // Turn directly toward the player if inside the Lab (or toward the containment pad) & jot clipboard notes!
         const lookX = insideLabNow ? playerPos.x : LAB_BOUNDS.dropPos.x;
         const lookZ = insideLabNow ? playerPos.z : LAB_BOUNDS.dropPos.z;
-        sc.rig.root.rotation.y = Math.atan2(lookX - sc.pos.x, lookZ - sc.pos.z);
-        sc.rig.arms[1].rotation.x = -0.65 + Math.sin(elapsed * 4.5 + sc.phase) * 0.14;
-        sc.rig.arms[0].rotation.x = -0.3 + Math.cos(elapsed * 2.2 + sc.phase) * 0.1;
+        if (sc.injector && labInjectingNow) {
+          // Step right up to the specimen inside the bay with glowing 3D syringe to administer shots!
+          const sideOff = sc.name === 'Dr. Vance' ? 1.55 : -1.55;
+          const targetX = THREE.MathUtils.clamp(playerPos.x + sideOff, -34.2, -19.5);
+          const targetZ = THREE.MathUtils.clamp(playerPos.z + (sc.name === 'Dr. Vance' ? -0.6 : 0.7), -122.0, -105.6);
+          sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, targetX, Math.min(1, 4.5 * dt));
+          sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, targetZ, Math.min(1, 4.5 * dt));
+          sc.rig.root.position.copy(sc.pos);
+          sc.rig.root.rotation.y = Math.atan2(playerPos.x - sc.pos.x, playerPos.z - sc.pos.z);
+          if (sc.rig.syringeMesh) {
+            sc.rig.syringeMesh.visible = true;
+            sc.rig.syringeFluidMat.color.setHex(labSerumHex);
+            sc.rig.syringeFluidMat.emissive.setHex(labSerumHex);
+          }
+          // Realistic syringe arm plunging motion toward specimen!
+          sc.rig.arms[0].rotation.x = -1.35 + Math.sin(elapsed * 12 + sc.phase) * 0.24;
+          sc.rig.arms[1].rotation.x = -0.65;
+          const stepSw = Math.sin(elapsed * 6 + sc.phase) * 0.16;
+          sc.rig.legs[0].rotation.x = stepSw;
+          sc.rig.legs[1].rotation.x = -stepSw;
+        } else {
+          // Smoothly return to glass observation post with clipboard
+          if (sc.homePos) {
+            sc.pos.x = THREE.MathUtils.lerp(sc.pos.x, sc.homePos.x, Math.min(1, 3.8 * dt));
+            sc.pos.z = THREE.MathUtils.lerp(sc.pos.z, sc.homePos.z, Math.min(1, 3.8 * dt));
+            sc.rig.root.position.copy(sc.pos);
+          }
+          if (sc.rig.syringeMesh) sc.rig.syringeMesh.visible = false;
+          sc.rig.root.rotation.y = Math.atan2(lookX - sc.pos.x, lookZ - sc.pos.z);
+          sc.rig.arms[1].rotation.x = -0.65 + Math.sin(elapsed * 4.5 + sc.phase) * 0.14;
+          sc.rig.arms[0].rotation.x = -0.3 + Math.cos(elapsed * 2.2 + sc.phase) * 0.1;
+          sc.rig.legs[0].rotation.x = 0;
+          sc.rig.legs[1].rotation.x = 0;
+        }
       } else if (sc.waypoints) {
         const goal = sc.waypoints[sc.wpIdx];
         const dx = goal.x - sc.pos.x;

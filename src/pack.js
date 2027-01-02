@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANIMALS, getAnimalSpec, buildAnimalModel, animateAnimal } from './animals.js';
-import { getTerrainHeight, WATER_LEVEL } from './world.js';
+import { getTerrainHeight, WATER_LEVEL, LAB_BOUNDS } from './world.js';
 
 export const CONQUEST_ZONES = [
   { id: 'house', name: 'Owner\'s House', server: 'wildlands', icon: '🏠' },
@@ -20,12 +20,12 @@ export const CONQUEST_ZONES = [
 
 /**
  * Manages Wild Recruitable 3D NPC Animals, Active Pack Members,
- * Friendly-Fire Immunity (0 damage from packmates!), Pack Combat, and 3D Territory Conquest Flags.
+ * Friendly-Fire Immunity (0 damage from packmates!), Pack Combat, Lab Captures, and 3D Territory Conquest Flags.
  */
 export function createPackManager(scene, wildlandsGroup, cityRoot) {
   let packStarted = false;
   let packName = 'Wild Legends';
-  const members = []; // { id, animalId, spec, rig, pos, yaw, attackCd, attackAnim, server }
+  const members = []; // { id, animalId, spec, rig, pos, yaw, attackCd, attackAnim, server, inLab, labStudyTimer, labShotCount, labTagged, labCaptureCd }
   const wildNpcs = []; // Free-roaming 3D NPC animals you can walk up to and invite!
   const conqueredZones = new Set();
   const flags = []; // 3D planted conquest flags
@@ -84,6 +84,25 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     return packName;
   }
 
+  function attachLabTagToMember(m) {
+    if (!m || !m.rig || m.labTagMesh) return;
+    const tagGroup = new THREE.Group();
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.14, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x1c7ef2, emissive: 0x0e67d6, emissiveIntensity: 0.85, roughness: 0.3 })
+    );
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0x56f5ff })
+    );
+    led.position.set(0.07, 0.04, 0.04);
+    tagGroup.add(plate, led);
+    tagGroup.position.set(0.28, 0.92, 0.18);
+    m.rig.root.add(tagGroup);
+    m.labTagMesh = tagGroup;
+    m.labTagged = true;
+  }
+
   function addPackMember(animalId, spawnPos, activeServer) {
     if (!packStarted) return null;
     if (members.length >= 6) return null;
@@ -118,6 +137,13 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       ragdollTimer: 0,
       tranqOnsetTimer: 0,
       tranqWakeupTimer: 0,
+      inLab: false,
+      labStudyTimer: 0,
+      labShotStage: 0,
+      labTagged: false,
+      labTagMesh: null,
+      labCaptureCd: 0,
+      serumBoostTimer: 0,
       followMode: 'follow', // Alternates between 'follow' and independent 'roam'!
       modeTimer: 8 + Math.random() * 6,
       roamTarget: pos.clone(),
@@ -181,17 +207,83 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
 
   function teleportPackTo(pos) {
     members.forEach((m, idx) => {
-      if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) return; // Leave tranquilized packmates right where they collapsed!
+      if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0 || m.inLab) return; // Leave tranquilized or Lab-contained packmates right where they are!
       const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
       m.pos.set(pos.x + Math.cos(a) * 2.4, pos.y, pos.z + Math.sin(a) * 2.4);
       m.rig.root.position.copy(m.pos);
     });
   }
 
+  function sendMemberToLab(member, slotIdx = 0) {
+    if (!member) return false;
+    const angle = (slotIdx / 6) * Math.PI * 2 + 0.6;
+    const rad = 2.6 + (slotIdx % 2) * 1.4;
+    member.inLab = true;
+    member.server = 'wildlands';
+    member.labStudyTimer = 20.0;
+    member.labShotStage = 0;
+    member.tranqOnsetTimer = 0;
+    member.ragdollTimer = 2.6;
+    member.pos.set(
+      THREE.MathUtils.clamp(LAB_BOUNDS.dropPos.x + Math.cos(angle) * rad, -34.2, -19.8),
+      0.42,
+      THREE.MathUtils.clamp(LAB_BOUNDS.dropPos.z + Math.sin(angle) * rad, -121.8, -106.2)
+    );
+    member.rig.root.position.copy(member.pos);
+    member.rig.root.visible = true;
+    return true;
+  }
+
+  function bringNearbyPackmatesToLab(originPos, maxDist = 18) {
+    let brought = 0;
+    members.forEach((m, idx) => {
+      if (m.inLab) {
+        brought++;
+        return;
+      }
+      const d = Math.hypot(m.pos.x - originPos.x, m.pos.z - originPos.z);
+      if (d <= maxDist || m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) {
+        sendMemberToLab(m, idx);
+        brought++;
+      }
+    });
+    return brought;
+  }
+
+  function releaseMemberFromLab(m, releasePos) {
+    if (!m || !m.inLab) return false;
+    const base = releasePos || LAB_BOUNDS.releasePos || new THREE.Vector3(-7, 0.35, -62);
+    const a = Math.random() * Math.PI * 2;
+    m.inLab = false;
+    m.labStudyTimer = 0;
+    m.ragdollTimer = 0;
+    m.tranqOnsetTimer = 0;
+    m.labCaptureCd = 18.0;
+    m.serumBoostTimer = 15.0;
+    m.pos.set(base.x + Math.cos(a) * 2.4, base.y, base.z + Math.sin(a) * 2.4);
+    m.rig.root.position.copy(m.pos);
+    return true;
+  }
+
+  function releaseAllLabMembers(releasePos) {
+    const released = [];
+    members.forEach((m, idx) => {
+      if (m.inLab) {
+        const base = (releasePos || LAB_BOUNDS.releasePos || new THREE.Vector3(-7, 0.35, -62)).clone();
+        const a = (idx / Math.max(1, members.length)) * Math.PI * 2;
+        base.x += Math.cos(a) * 2.5;
+        base.z += Math.sin(a) * 2.5;
+        releaseMemberFromLab(m, base);
+        released.push(m);
+      }
+    });
+    return released;
+  }
+
   function moveTranquilizedToZoo(dropPos, syncRagdollTimer = 5.0) {
     let moved = 0;
     members.forEach((m, idx) => {
-      if (m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) {
+      if ((m.ragdollTimer > 0 || m.tranqOnsetTimer > 0) && !m.inLab) {
         m.tranqOnsetTimer = 0;
         m.ragdollTimer = syncRagdollTimer;
         m.tranqWakeupTimer = syncRagdollTimer <= 0 ? 5.5 : 0;
@@ -236,6 +328,8 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     timeFrozen,
     onPackAttackEnemy,
     onFriendlyFireShield,
+    onPackmateLabShot,
+    onPackmateLabReleased,
   }) {
     // 1. Animate roaming recruitable Wild 3D NPCs
     if (!timeFrozen) {
@@ -274,13 +368,83 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       }
     }
 
-    // 2. Animate Active Pack Members — independent roaming, realistic dart slowdown -> 60s ragdoll -> slow-to-fast wake-up!
+    // 2. Animate Active Pack Members — independent roaming, Lab study/shots/release, dart slowdown -> 60s ragdoll -> slow-to-fast wake-up!
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
       m.packRing.rotation.z = elapsed * 2.5;
       if (m.attackCd > 0) m.attackCd -= dt;
       if (m.attackAnim > 0) m.attackAnim = Math.max(0, m.attackAnim - dt);
       if (m.sparringCd > 0) m.sparringCd -= dt;
+      if (m.labCaptureCd > 0) m.labCaptureCd = Math.max(0, m.labCaptureCd - dt);
+      if (m.serumBoostTimer > 0) m.serumBoostTimer = Math.max(0, m.serumBoostTimer - dt);
+
+      // Teammate currently inside the White-and-Blue Research Lab (studied, tagged, given shots & injections, then set free!)
+      if (m.inLab) {
+        m.rig.root.visible = activeServer === 'wildlands';
+        m.packRing.material.color.setHex(0x38bdf8);
+        if (!timeFrozen) {
+          if (m.ragdollTimer > 0) {
+            m.ragdollTimer = Math.max(0, m.ragdollTimer - dt);
+          } else {
+            m.labStudyTimer = Math.max(0, m.labStudyTimer - dt);
+            // Stage 1: Tagging at 16s remaining
+            if (m.labShotStage === 0 && m.labStudyTimer <= 16.0) {
+              m.labShotStage = 1;
+              attachLabTagToMember(m);
+              if (onPackmateLabShot) onPackmateLabShot(m, 'tag');
+            }
+            // Stage 2: Shot #1 at 11.5s remaining
+            if (m.labShotStage === 1 && m.labStudyTimer <= 11.5) {
+              m.labShotStage = 2;
+              if (onPackmateLabShot) onPackmateLabShot(m, 'shot1');
+            }
+            // Stage 3: Shot #2 / Serum Injection at 5.8s remaining
+            if (m.labShotStage === 2 && m.labStudyTimer <= 5.8) {
+              m.labShotStage = 3;
+              if (onPackmateLabShot) onPackmateLabShot(m, 'shot2');
+            }
+            // Stage 4: Set teammate back free outside the Research Lab!
+            if (m.labStudyTimer <= 0) {
+              releaseMemberFromLab(m, LAB_BOUNDS.releasePos);
+              if (onPackmateLabReleased) onPackmateLabReleased(m);
+              continue;
+            }
+          }
+        }
+        // Pace realistically inside the Glass Bio-Containment Bay while scientists watch!
+        if (m.ragdollTimer <= 0) {
+          const orbitAng = elapsed * 0.65 + i * 1.9;
+          const tx = LAB_BOUNDS.dropPos.x + Math.cos(orbitAng) * (3.1 + (i % 2) * 1.4);
+          const tz = LAB_BOUNDS.dropPos.z + Math.sin(orbitAng) * (3.0 + (i % 2) * 1.2);
+          const dxL = tx - m.pos.x;
+          const dzL = tz - m.pos.z;
+          const dL = Math.hypot(dxL, dzL);
+          if (dL > 0.25) {
+            m.pos.x = THREE.MathUtils.clamp(m.pos.x + (dxL / dL) * 2.2 * dt, -34.4, -19.6);
+            m.pos.z = THREE.MathUtils.clamp(m.pos.z + (dzL / dL) * 2.2 * dt, -122.2, -105.8);
+            m.yaw = Math.atan2(dxL, dzL);
+          }
+        }
+        m.pos.y = 0.42;
+        m.rig.root.position.copy(m.pos);
+        m.rig.root.rotation.y = m.yaw;
+        m.rig.root.rotation.z = 0;
+        animateAnimal(m.rig, {
+          time: elapsed + i * 0.9,
+          speedRatio: m.ragdollTimer > 0 ? 0 : 0.45,
+          isGrounded: true,
+          isFlying: false,
+          isUnderwater: false,
+          isBurrowed: false,
+          attackTimer: 0,
+          specialTimer: 0,
+          ragdollTimer: m.ragdollTimer,
+          animalId: m.animalId,
+        });
+        continue;
+      }
+
+      m.rig.root.visible = true;
 
       // Stage 2: Tranquilized ragdoll for 60s -> wakes up slow & groggy, then speeds back up!
       if (m.ragdollTimer > 0) {
@@ -311,7 +475,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
       }
 
       // Stage 1 (Onset: getting slower & slower) or Stage 3 (Wake-up: starting slow, then getting faster & faster!)
-      let tranqSpeedMult = 1.0;
+      let tranqSpeedMult = m.serumBoostTimer > 0 ? 1.28 : 1.0;
       let groggySway = 0;
       if (m.tranqOnsetTimer > 0) {
         if (!timeFrozen) {
@@ -333,6 +497,8 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         tranqSpeedMult = 0.22 + 0.78 * Math.pow(recov, 0.85);
         groggySway = Math.sin(elapsed * 5.0 + i) * 0.16 * (1 - recov);
         m.packRing.material.color.setHex(0x7ef5e0);
+      } else if (m.serumBoostTimer > 0) {
+        m.packRing.material.color.setHex(0x4cffb0);
       } else {
         m.packRing.material.color.setHex(0xffdf55);
       }
@@ -352,7 +518,7 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
         }
       }
 
-      // Find nearest enemy (Owner, Zookeeper, Hunter, or City Adopter) within 16m of packmate or player to attack together!
+      // Find nearest enemy (Owner, Zookeeper, Hunter, Lab Worker, or City Adopter) within 16m of packmate or player to attack together!
       let enemyTarget = null;
       let enemyDist = 16;
       if (!isBurrowed && m.tranqOnsetTimer <= 0) {
@@ -476,6 +642,11 @@ export function createPackManager(scene, wildlandsGroup, cityRoot) {
     recruitWildNpc,
     plantConquestFlag,
     teleportPackTo,
+    sendMemberToLab,
+    bringNearbyPackmatesToLab,
+    releaseMemberFromLab,
+    releaseAllLabMembers,
+    attachLabTagToMember,
     moveTranquilizedToZoo,
     resetAll,
     update,

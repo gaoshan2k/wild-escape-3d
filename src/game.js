@@ -180,6 +180,14 @@ export class WildEscapeGame {
     this.playerLabTagged = false;
     this.labTagTimer = 0;
     this.labTagMesh = null;
+    this.labStudyActive = false;
+    this.labStudyElapsed = 0;
+    this.labStudyDuration = 16.5;
+    this.labStudyStageText = '';
+    this.labShotsReceived = 0;
+    this.labInjectAnimTimer = 0;
+    this.labSerumColor = 0x38bdf8;
+    this.labReleaseCooldown = 0;
     this.freeRoamAfterWin = false;
 
     // Fun Wild Combo Streak, Camera Micro-Shake & Dynamic Live Mini-Challenges!
@@ -427,6 +435,12 @@ export class WildEscapeGame {
     this.labStabPhase = false;
     this.playerLabTagged = false;
     this.labTagTimer = 0;
+    this.labStudyActive = false;
+    this.labStudyElapsed = 0;
+    this.labStudyStageText = '';
+    this.labShotsReceived = 0;
+    this.labInjectAnimTimer = 0;
+    this.labReleaseCooldown = 0;
     if (this.labTagMesh && this.labTagMesh.parent) {
       this.labTagMesh.parent.remove(this.labTagMesh);
       this.labTagMesh = null;
@@ -2243,20 +2257,32 @@ export class WildEscapeGame {
       this.ui.onToast('🛏️ You got tranquilized in your house and woke up tucked inside your own Pet Bed! Wait 5s, then press JUMP (Space / Jump) to get out!', 'info');
     } else if (act === 'lab') {
       // Wake up inside your Glass Containment Bay in the Big White-and-Blue Research Lab!
+      const captureOrigin = this.playerPos.clone();
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
       this.playerPos.copy(LAB_BOUNDS.dropPos);
       this.playerVel.set(0, 0, 0);
       this.world.setLabVent1Broken(false);
       this.world.setLabVent2Broken(false);
       this.wasInLab = true;
-      this.ragdollTimer = 3.2;
-      this.labTagTimer = 4.6; // Scientists study you through the glass, then attach your glowing 3D Lab Tracking Tag!
+      this.ragdollTimer = 3.0;
+      this.labStudyActive = true;
+      this.labStudyElapsed = 0;
+      this.labShotsReceived = 0;
+      this.labInjectAnimTimer = 0;
+      this.labSerumColor = 0x38bdf8;
+      this.labStudyStageText = '🔬 Scientists Scanning Vitals...';
       this.invulnTimer = 2.0;
+
+      // Nearby Pack Teammates are ALSO brought into the Research Lab with you (and any already in the Lab are right here!)
+      const teammatesInLab = this.packManager.bringNearbyPackmatesToLab(captureOrigin, 24);
+      const teamNote = teammatesInLab > 0
+        ? ` (${teammatesInLab} Pack Teammate${teammatesInLab > 1 ? 's are' : ' is'} inside the Lab bay with you!)`
+        : '';
       this.ui.onToast(
-        '🧬 WOKE UP INSIDE THE WHITE & BLUE RESEARCH LAB!! Scientists are studying you through the glass — break the North Air Vent (Attack / F) and crawl through the Lab Tunnel to escape!',
+        `🧬 WOKE UP INSIDE THE WHITE & BLUE RESEARCH LAB!${teamNote} Scientists will tag you, give shots & injections, then set you free — or break the North Air Vent (F) to escape early!`,
         'warn'
       );
-      this.ui.onSpeech('🧬 Dr. Vance: "Specimen is waking up! Monitor vitals closely and prep the tracking tag!"');
+      this.ui.onSpeech('🧬 Dr. Vance: "Specimen awake! Begin tagging, vitality shots & serum injections before scheduled wild release!"');
     } else if (act === 'shelter') {
       // Drop into the Connected Main-World Pet Adoption Center so you can escape right back into the Main World!
       if (this.activeServer !== 'wildlands') this.switchServer('wildlands', null, true);
@@ -2289,6 +2315,39 @@ export class WildEscapeGame {
       this.invulnTimer = 2.2;
       this.ui.onToast('💨 Respawned safely on dry land! Stay out of deep water (or pick an aquatic animal / Cosmic Hamster)!', 'info');
     }
+  }
+
+  releaseFromLabByScientists() {
+    this.labStudyActive = false;
+    this.labStudyElapsed = 0;
+    this.labInjectAnimTimer = 0;
+    this.labStudyStageText = '';
+    this.wasInLab = false;
+    this.ragdollTimer = 0;
+    this.labReleaseCooldown = 18.0;
+    this.invulnTimer = 3.0;
+    this.hearts = this.maxHearts;
+    this.speedBoostTimer = Math.max(this.speedBoostTimer, 12.0);
+
+    const rel = LAB_BOUNDS.releasePos || new THREE.Vector3(-7, 0.35, -62);
+    this.playerPos.copy(rel);
+    this.playerVel.set(0, 0, 0);
+
+    const releasedPack = this.packManager.releaseAllLabMembers(rel);
+    sound.playLabRelease();
+    this.spawnShockwave(this.playerPos, 8.5, 0x4cffb0);
+    this.spawnParticles(this.playerPos, 0x56f5ff, 28, 6.2);
+    this.addCombo('Lab Study Complete & Released!', 2);
+    this.completeChallenge('lab');
+
+    const packNote = releasedPack.length > 0
+      ? ` & freed ${releasedPack.length} Pack Teammate${releasedPack.length > 1 ? 's' : ''} with you!`
+      : '!';
+    this.ui.onToast(
+      `🧬 LAB SCIENTISTS FINISHED ALL SHOTS & SET YOU BACK FREE${packNote} (+Full Hearts & Bio-Serum Speed Boost!)`,
+      'success'
+    );
+    this.ui.onSpeech('🧬 Dr. Vance: "Study complete! Tag active, all shots administered — releasing specimen safely back to the wild!"');
   }
 
   spawnFoxDecoy() {
@@ -2411,7 +2470,12 @@ export class WildEscapeGame {
         this.isBurrowed,
         unlocked,
         this.lastNightFactor,
-        () => sound.playCarHorn()
+        () => sound.playCarHorn(),
+        {
+          active: this.labStudyActive,
+          injecting: this.labInjectAnimTimer > 0,
+          serumColor: this.labSerumColor,
+        }
       );
     } else {
       // Keep subterranean burrow chamber synced even when burrowing in Big City Server!
@@ -2616,6 +2680,11 @@ export class WildEscapeGame {
         labGrabCount: this.labGrabCount,
         labGrabTimer: this.labGrabTimer,
         labStruggle: this.labStruggle,
+        labStudyActive: this.labStudyActive && this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z),
+        labStudyStageText: this.labStudyStageText,
+        labStudyRemaining: Math.max(0, this.labStudyDuration - this.labStudyElapsed),
+        labStudyPct: Math.min(100, Math.round((this.labStudyElapsed / this.labStudyDuration) * 100)),
+        labPackCount: this.packManager.members.filter((m) => m.inLab).length,
         playerLabTagged: this.playerLabTagged,
         comboCount: this.comboCount,
         activeChallengeText: activeChal ? activeChal.text : '',
@@ -2676,7 +2745,12 @@ export class WildEscapeGame {
     return {
       started: this.packManager.isPackStarted(),
       name: this.packManager.getPackName(),
-      members: this.packManager.members.map((m) => ({ name: m.spec.name, icon: m.spec.icon })),
+      members: this.packManager.members.map((m) => ({
+        name: m.spec.name,
+        icon: m.spec.icon,
+        inLab: !!m.inLab,
+        labTagged: !!m.labTagged,
+      })),
       conquered: Array.from(this.packManager.conqueredZones),
       zones: CONQUEST_ZONES,
       nearbyWild: nearby ? { name: nearby.spec.name, icon: nearby.spec.icon } : null,
@@ -2782,6 +2856,12 @@ export class WildEscapeGame {
     if (this.camShake > 0) {
       this.camShake = Math.max(0, this.camShake - dt * 2.2);
     }
+    if (this.labReleaseCooldown > 0) {
+      this.labReleaseCooldown = Math.max(0, this.labReleaseCooldown - dt);
+    }
+    if (this.labInjectAnimTimer > 0) {
+      this.labInjectAnimTimer = Math.max(0, this.labInjectAnimTimer - dt);
+    }
     if (this.labGrabActive && this.blackoutTimer <= 0) {
       this.labGrabTimer = Math.max(0, this.labGrabTimer - dt);
       this.labStruggle = Math.max(0, this.labStruggle - dt * 7);
@@ -2791,15 +2871,67 @@ export class WildEscapeGame {
         this.triggerLabDartStab();
       }
     }
-    if (this.labTagTimer > 0 && this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z) && this.blackoutTimer <= 0 && this.ragdollTimer <= 0) {
-      this.labTagTimer = Math.max(0, this.labTagTimer - dt);
-      if (this.labTagTimer <= 0) {
+    if (this.labStudyActive && this.activeServer === 'wildlands' && isInsideLab(this.playerPos.x, this.playerPos.z) && this.blackoutTimer <= 0) {
+      this.labStudyElapsed += dt;
+      // Stage 1 (4.0s): Attach glowing 3D Lab Tracking Tag!
+      if (this.labShotsReceived === 0 && this.labStudyElapsed >= 4.0) {
+        this.labShotsReceived = 1;
         this.playerLabTagged = true;
         this.attachLabTagToRig();
+        this.labStudyStageText = '🏷️ Lab Tag Attached — Preparing Shots...';
         sound.playLabTag();
-        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.75, 0)), 0x38bdf8, 22, 4.8);
-        this.ui.onToast('🏷️ LAB SCIENTISTS TAGGED YOU! Break the North Air Vent (Attack / F) and crawl through the Lab Tunnel to escape!', 'warn');
-        this.ui.onSpeech('🧬 Dr. Vance: "Tracking tag attached! Specimen vitals look extraordinary!"');
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.75, 0)), 0x38bdf8, 20, 4.5);
+        this.ui.onToast('🏷️ LAB SCIENTISTS TAGGED YOU! Now prepping Bio-Research Shots & Injections...', 'warn');
+        this.ui.onSpeech('🧬 Dr. Vance: "Tracking tag clipped on! Dr. Chen, prepare Shot #1!"');
+      }
+      // Stage 2 (6.8s): Shot #1 — Bio-Vitals Sample & Scan Injection (Cyan Serum)
+      if (this.labShotsReceived === 1 && this.labStudyElapsed >= 6.8) {
+        this.labShotsReceived = 2;
+        this.labSerumColor = 0x38bdf8;
+        this.labInjectAnimTimer = 2.1;
+        this.camShake = Math.max(this.camShake, 0.22);
+        this.labStudyStageText = '💉 Taking Shot 1/3 — Bio-Vitals Serum...';
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 3.6, 0x38bdf8);
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x38bdf8, 22, 4.6);
+        this.ui.onToast('💉 LAB SHOT 1/3: Scientists injected Bio-Vitals Serum! (Wait for release or break North Vent with F!)', 'info');
+        this.ui.onSpeech('💉 Dr. Chen: "Administering Shot #1 — Bio-Vitals scan serum injected cleanly!"');
+      }
+      // Stage 3 (9.8s): Shot #2 — Immunization & Vitality Serum (Emerald Serum, heals +2 Hearts!)
+      if (this.labShotsReceived === 2 && this.labStudyElapsed >= 9.8) {
+        this.labShotsReceived = 3;
+        this.labSerumColor = 0x2df5a8;
+        this.labInjectAnimTimer = 2.1;
+        this.camShake = Math.max(this.camShake, 0.22);
+        this.hearts = Math.min(this.maxHearts, this.hearts + 2);
+        this.labStudyStageText = '💉 Taking Shot 2/3 — Vitality Serum Injection...';
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 4.2, 0x2df5a8);
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0x2df5a8, 24, 5.0);
+        this.ui.onToast('💉 LAB SHOT 2/3: Vitality Serum injected! (+2 Hearts restored!)', 'success');
+        this.ui.onSpeech('💉 Dr. Vance: "Shot #2 injected! Specimen heart rate and reflexes are super strong!"');
+      }
+      // Stage 4 (12.8s): Shot #3 — Hyper-Metabolism Tracking Serum (Gold Serum)
+      if (this.labShotsReceived === 3 && this.labStudyElapsed >= 12.8) {
+        this.labShotsReceived = 4;
+        this.labSerumColor = 0xffe066;
+        this.labInjectAnimTimer = 2.1;
+        this.camShake = Math.max(this.camShake, 0.22);
+        this.labStudyStageText = '💉 Taking Shot 3/3 — Tracking Serum Complete!';
+        sound.playLabInject();
+        this.spawnShockwave(this.playerPos, 4.6, 0xffe066);
+        this.spawnParticles(this.playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xffe066, 26, 5.4);
+        this.ui.onToast('💉 LAB SHOT 3/3: Final Tracking Serum injected! Scientists are preparing to set you free...', 'success');
+        this.ui.onSpeech('🧬 Dr. Chen: "All 3 shots & injections complete! Logging data and opening the release airlock!"');
+      }
+      // Stage 5 (15.0s): Pre-release notice
+      if (this.labShotsReceived === 4 && this.labStudyElapsed >= 14.8) {
+        this.labShotsReceived = 5;
+        this.labStudyStageText = '🚪 Opening Release Airlock — Setting You Free!';
+      }
+      // Stage 6 (16.5s): Set you & all teammates in the Lab back FREE outside!
+      if (this.labStudyElapsed >= this.labStudyDuration) {
+        this.releaseFromLabByScientists();
       }
     }
 
@@ -3191,6 +3323,24 @@ export class WildEscapeGame {
         this.spawnParticles(this.playerPos, 0x63f5be, 8, 3.2);
         this.ui.onSpeech(`🛡️ ${member.spec.name} (Pack Member) swiped nearby — 0 damage taken!`);
       },
+      onPackmateLabShot: (member, stage) => {
+        if (this.activeServer === 'wildlands' && Math.hypot(this.playerPos.x - member.pos.x, this.playerPos.z - member.pos.z) < 42) {
+          this.spawnParticles(member.pos.clone().add(new THREE.Vector3(0, 0.7, 0)), stage === 'shot2' ? 0x2df5a8 : 0x38bdf8, 16, 4.2);
+          if (stage === 'tag') {
+            sound.playLabTag();
+            this.ui.onSpeech(`🏷️ Lab Scientists attached a tracking tag to teammate ${member.spec.name}!`);
+          } else {
+            sound.playLabInject();
+            this.ui.onSpeech(`💉 Lab Scientists gave teammate ${member.spec.name} a bio-research shot inside the Lab!`);
+          }
+        }
+      },
+      onPackmateLabReleased: (member) => {
+        sound.playLabRelease();
+        this.spawnParticles(member.pos, 0x4cffb0, 18, 4.8);
+        this.ui.onToast(`🧬 Lab Scientists finished studying & giving shots to teammate ${member.spec.name} and set them back FREE!`, 'success');
+        if (this.packOpen && this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
+      },
     });
 
     // Interactive Fun 3D Physics Toys: 3 Bouncy Trampolines & 6 Kickable Soccer/Beach Balls!
@@ -3230,10 +3380,14 @@ export class WildEscapeGame {
       this.wasInLab = true;
     } else if (this.activeServer === 'wildlands' && this.wasInLab && !isInsideLab(this.playerPos.x, this.playerPos.z)) {
       this.wasInLab = false;
+      this.labStudyActive = false;
+      this.labInjectAnimTimer = 0;
+      const freedPack = this.packManager.releaseAllLabMembers(this.playerPos);
       sound.playVictory();
       this.addCombo('Escaped the Research Lab!', 3);
       this.completeChallenge('lab');
-      this.ui.onToast('🎉 YOU ESCAPED THE WHITE & BLUE RESEARCH LAB THROUGH THE VENT TUNNEL!!', 'success');
+      const teamEscNote = freedPack.length > 0 ? ` (${freedPack.length} Pack Teammate${freedPack.length > 1 ? 's' : ''} crawled out with you!)` : '';
+      this.ui.onToast(`🎉 YOU ESCAPED THE WHITE & BLUE RESEARCH LAB THROUGH THE VENT TUNNEL!!${teamEscNote}`, 'success');
     }
     if (playerInPound) {
       this.wasInPound = true;
@@ -3295,6 +3449,7 @@ export class WildEscapeGame {
       playerLabGrabbersNeeded: this.spec.labGrabbersNeeded || 2,
       labGrabActive: this.labGrabActive,
       labStabPhase: this.labStabPhase,
+      labReleaseCooldown: this.labReleaseCooldown,
       packMembers: this.packManager.members,
       babies: this.babies,
       stealthFactor,
@@ -3306,6 +3461,18 @@ export class WildEscapeGame {
       onLabGrabStart: (cnt) => {
         if (this.invulnTimer > 0) return;
         this.startLabGrab(cnt);
+      },
+      onPackmateLabCapture: (member) => {
+        sound.playDartStab();
+        this.spawnParticles(member.pos, 0x38bdf8, 18, 4.8);
+        const idx = this.packManager.members.indexOf(member);
+        this.packManager.sendMemberToLab(member, Math.max(0, idx));
+        this.ui.onToast(
+          `🧪 LAB WORKERS TOOK TEAMMATE ${member.spec.name} TO THE RESEARCH LAB! Scientists are studying & giving them shots before setting them free!`,
+          'warn'
+        );
+        this.ui.onSpeech(`🧪 Lab Worker: "Got teammate ${member.spec.name}! Transported to the White & Blue Research Lab!"`);
+        if (this.packOpen && this.ui.onPackRefresh) this.ui.onPackRefresh(this.getPackSummary());
       },
       onDartFired: () => sound.playDartShoot(),
       onDartHit: () => {

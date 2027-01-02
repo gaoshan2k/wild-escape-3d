@@ -172,6 +172,17 @@ class SoundEngine {
     setTimeout(() => this.tone(440, 140, 0.16, 'triangle', 0.11), 80);
   }
 
+  playLabInject() {
+    this.tone(1120, 420, 0.14, 'sine', 0.13);
+    setTimeout(() => this.tone(640, 960, 0.18, 'triangle', 0.12), 110);
+  }
+
+  playLabRelease() {
+    this.tone(440, 554, 0.16, 'triangle', 0.13);
+    setTimeout(() => this.tone(554, 659, 0.18, 'triangle', 0.13), 130);
+    setTimeout(() => this.tone(659, 880, 0.3, 'sine', 0.14), 260);
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     return this.muted;

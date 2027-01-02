@@ -8,7 +8,9 @@ import {
   POUND_BOUNDS,
   isInsidePound,
   isInsideLab,
+  isInsideHouse,
 } from './world.js';
+import { isInsideZoo } from './zoo_and_prey.js';
 import { createSignTexture } from './textures.js';
 
 const OWNER_OUTSIDE_LINES = [
@@ -923,6 +925,7 @@ export function createNPCManager(scene, world) {
     playerLabGrabbersNeeded = 2,
     labGrabActive = false,
     labStabPhase = false,
+    labReleaseCooldown = 0,
     packMembers = [],
     babies = [],
     stealthFactor,
@@ -939,6 +942,7 @@ export function createNPCManager(scene, world) {
     onOwnerFedYou,
     onHunterCatch,
     onLabGrabStart,
+    onPackmateLabCapture,
     onPoliceCalled,
     onPoliceCarryUpdate,
     onPoliceDeliveredToPound,
@@ -967,6 +971,7 @@ export function createNPCManager(scene, world) {
       momHoldingPlayer ||
       momBathActive ||
       policeLock ||
+      labReleaseCooldown > 0 ||
       playerInHouse ||
       playerInZoo ||
       playerInPound ||
@@ -1512,6 +1517,20 @@ export function createNPCManager(scene, world) {
         if (npc.rig.labDartMesh) npc.rig.labDartMesh.visible = false;
 
         const chasing = !labGrabActive && labChaseSet.has(npc);
+        let packTarget = null;
+        if (!chasing && !labGrabActive && npc.grabCooldown <= 0 && packMembers && packMembers.length > 0) {
+          let bestD = 22;
+          for (const pm of packMembers) {
+            if (pm.inLab || pm.labCaptureCd > 0 || pm.ragdollTimer > 0 || pm.server !== activeServer) continue;
+            if (isInsideLab(pm.pos.x, pm.pos.z) || isInsideHouse(pm.pos.x, pm.pos.z) || isInsideZoo(pm.pos.x, pm.pos.z)) continue;
+            const dP = Math.hypot(pm.pos.x - npc.pos.x, pm.pos.z - npc.pos.z);
+            if (dP < bestD) {
+              bestD = dP;
+              packTarget = pm;
+            }
+          }
+        }
+
         let goal;
         if (chasing) {
           goal = playerPos;
@@ -1531,6 +1550,15 @@ export function createNPCManager(scene, world) {
             }
           }
           npc.alerted = true;
+        } else if (packTarget) {
+          goal = packTarget.pos;
+          if (!npc.alerted && elapsed - npc.lastSpeechTime > 8.5) {
+            npc.lastSpeechTime = elapsed;
+            if (onSpeech) {
+              onSpeech(npc.name, `🧪 Packmate ${packTarget.spec.name} spotted! Taking it to the Research Lab for shots & study!`, 'lab');
+            }
+          }
+          npc.alerted = true;
         } else {
           npc.alerted = false;
           goal = npc.waypoints[npc.wpIndex];
@@ -1544,21 +1572,30 @@ export function createNPCManager(scene, world) {
         const dx = goal.x - npc.pos.x;
         const dz = goal.z - npc.pos.z;
         const dist = Math.hypot(dx, dz);
-        const spd = npc.speed * (chasing ? 1.12 : 0.6) * owlSlowFactor;
+        const pursuing = chasing || !!packTarget;
+        const spd = npc.speed * (pursuing ? 1.12 : 0.6) * owlSlowFactor;
         if (dist > 1.05) {
           npc.yaw = Math.atan2(dx, dz);
           npc.rig.root.rotation.y = npc.yaw;
           npc.pos.x += (dx / dist) * spd * dt;
           npc.pos.z += (dz / dist) * spd * dt;
           activeWorld.resolveCollisions(npc.pos, 0.58, false);
-          const sw = Math.sin(elapsed * (chasing ? 10.5 : 6.2)) * 0.58;
+          const sw = Math.sin(elapsed * (pursuing ? 10.5 : 6.2)) * 0.58;
           npc.rig.legs[0].rotation.x = sw;
           npc.rig.legs[1].rotation.x = -sw;
-          npc.rig.arms[0].rotation.x = chasing ? -0.95 : -sw * 0.65;
-          npc.rig.arms[1].rotation.x = chasing ? -0.95 : sw * 0.65;
+          npc.rig.arms[0].rotation.x = pursuing ? -0.95 : -sw * 0.65;
+          npc.rig.arms[1].rotation.x = pursuing ? -0.95 : sw * 0.65;
         }
         npc.pos.y = getTerrainHeight(npc.pos.x, npc.pos.z);
         npc.rig.root.position.copy(npc.pos);
+
+        // Capture a Pack Teammate -> inject & transport straight into the White-and-Blue Research Lab!
+        if (packTarget && !chasing && !labGrabActive && npc.grabCooldown <= 0 && dist < 2.45) {
+          npc.grabCooldown = 7.0;
+          if (npc.rig.labDartMesh) npc.rig.labDartMesh.visible = true;
+          if (onPackmateLabCapture) onPackmateLabCapture(packTarget, npc);
+          continue;
+        }
 
         // Trigger hands-on grab once a pursuing Lab Worker reaches you — the full required squad (4 Big / 2 Medium / 1 Small) closes in & grabs you!
         if (chasing && !labGrabActive && npc.grabCooldown <= 0 && dist < 2.25 && Math.abs(playerPos.y - npc.pos.y) < 2.0) {

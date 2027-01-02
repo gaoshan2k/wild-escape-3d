@@ -135,7 +135,12 @@ const game = new WildEscapeGame(canvas, {
 
     const mList = $('pack-member-list');
     mList.innerHTML = p.members.length
-      ? p.members.map((m) => `<span class="pack-member-chip">${m.icon} ${m.name}</span>`).join('')
+      ? p.members
+          .map((m) => {
+            const extra = m.inLab ? ' · 🧬 IN LAB' : m.labTagged ? ' · 🏷️ TAGGED' : '';
+            return `<span class="pack-member-chip${m.inLab ? ' in-lab' : ''}">${m.icon} ${m.name}${extra}</span>`;
+          })
+          .join('')
       : '<span class="pack-desc" style="margin:0">No pack members yet — invite animals below!</span>';
 
     const zList = $('conquest-zone-list');
@@ -214,6 +219,18 @@ const game = new WildEscapeGame(canvas, {
       $('lab-stab-timer').textContent = `💉 ${Math.max(0, s.labGrabTimer || 0).toFixed(1)}s`;
     }
 
+    const labStudying = !!s.labStudyActive;
+    const labStudyEl = $('lab-study-banner');
+    if (labStudyEl) {
+      labStudyEl.classList.toggle('hidden', !labStudying);
+      if (labStudying) {
+        const teamTxt = s.labPackCount > 0 ? ` · 🐺 ${s.labPackCount} Teammate${s.labPackCount > 1 ? 's' : ''} in Lab` : '';
+        $('lab-study-text').textContent = `${s.labStudyStageText || '🔬 Lab Study in Progress...'}${teamTxt}`;
+        $('lab-study-countdown').textContent = `🚪 Free in ${Math.max(0, s.labStudyRemaining || 0).toFixed(1)}s`;
+        $('lab-study-fill').style.width = `${Math.min(100, s.labStudyPct || 0)}%`;
+      }
+    }
+
     const comboEl = $('combo-badge');
     if (comboEl) {
       const hasCombo = (s.comboCount || 0) >= 2;
@@ -255,10 +272,14 @@ const game = new WildEscapeGame(canvas, {
     $('touch-hide-label').textContent = s.isCrouching ? 'Hiding!' : 'Hide';
 
     const statusEl = $('hud-status-pill');
-    const tagSuffix = s.playerLabTagged ? ' · 🏷️ LAB TAGGED' : '';
+    const labPackSuffix = s.labPackCount > 0 ? ` · 🧬 ${s.labPackCount} Teammate${s.labPackCount > 1 ? 's' : ''} in Lab` : '';
+    const tagSuffix = (s.playerLabTagged ? ' · 🏷️ LAB TAGGED' : '') + labPackSuffix;
     if (labGrabbed) {
       statusEl.textContent = `🧪 GRABBED BY ${s.labGrabCount || 1} LAB WORKER${(s.labGrabCount || 1) > 1 ? 'S' : ''} — STRUGGLE NOW!`;
       statusEl.className = 'status-pill danger';
+    } else if (labStudying) {
+      statusEl.textContent = `🧬 LAB STUDY (${s.labStudyStageText || 'Taking Shots...'}) · Free in ${Math.max(0, s.labStudyRemaining || 0).toFixed(0)}s`;
+      statusEl.className = 'status-pill aqua';
     } else if (s.policeCaptureStage) {
       statusEl.textContent =
         s.policeCaptureStage === 'driving'
